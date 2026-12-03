@@ -24,6 +24,7 @@ export const composer = {
   "attach.failed": "Couldn't process this image",
   "attachment.remove": "Remove",
   "attachment.paste": "Pasted text #{n}",
+  "attachment.image": "Image #{n}",
   "attachment.inline": "Expand into text",
   "chip.lines": "lines",
   "chip.chars": "chars",

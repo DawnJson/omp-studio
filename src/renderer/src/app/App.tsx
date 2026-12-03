@@ -17,7 +17,7 @@ import { getVisibleTaskIds } from "../features/sidebar/visible-order-store.ts";
 import { Composer } from "../features/composer/index.ts";
 import { BtwPanel } from "../features/btw/index.ts";
 import { SessionTreePanel } from "../features/conversation/index.ts";
-import { releaseTspDocument, TspView } from "../features/tsp/index.ts";
+import { releaseTspDocument, TspView, ZoomHost } from "../features/tsp/index.ts";
 import { NoticeLayer } from "../features/dialogs/index.ts";
 import { DropOverlay, EmptyState, startDraft } from "../features/empty/index.ts";
 import { focusSidebarFiles, usePreviewPanel } from "../features/file-preview/index.ts";
@@ -552,6 +552,7 @@ export function App() {
       <SessionInfoHost />
       <DeleteSessionHost />
       <CloseTabHost />
+      <ZoomHost />
       <NoticeLayer />
       <CommandPalette />
       <OmpSetupView />

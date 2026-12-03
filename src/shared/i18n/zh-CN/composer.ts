@@ -23,6 +23,7 @@ export const composer = {
   "attach.failed": "这张图片没能处理",
   "attachment.remove": "移除",
   "attachment.paste": "粘贴的文字 #{n}",
+  "attachment.image": "图片 #{n}",
   "attachment.inline": "展开成文字",
   "chip.lines": "行",
   "chip.chars": "字符",

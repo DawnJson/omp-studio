@@ -1,4 +1,4 @@
-// image 节点的 zoom 动作（规范 Data/image "Zoom"）：点一张图在大图查看器里看，同一个父节点下的其它 blob 图可以左右翻。
+// 大图查看器（规范 Data/image "Zoom"）：对话里点一张图，同一个父节点下的其它 blob 图可以左右翻；输入框里点附件缩略图，同一条草稿的图片左右翻。
 // 打开 / 关闭用 View Transitions：缩略图和大图临时共用 `view-transition-name`，大图从缩略图位置长出来、关时缩回去
 // （样式在 tsp.css 的 `::view-transition-*(tsp-zoom)`；整窗淡入淡出沿用 root 的快照，时长只对这一次生效）。
 import { flushSync } from "react-dom";
@@ -7,8 +7,8 @@ import { createStore, useStoreValue } from "../../store/create-store.ts";
 export interface ZoomItem {
   src: string;
   alt: string;
-  /** 缩略图所在 image 节点的 id（`.tsp-image[data-id]`）；没有就找不到缩略图，开合只淡入淡出。 */
-  id?: string;
+  /** 缩略图的 CSS 选择器（大图从它的位置长出来、关时缩回去）；没有就只淡入淡出。 */
+  thumb?: string;
 }
 
 export interface ZoomState {
@@ -25,12 +25,10 @@ const namedAttr = "data-tsp-zoom-named";
 const largeSelector = ".tsp-zoom img";
 let generation = 0;
 
-/** 这一项在对话里的缩略图；卸载了或已滚出视口就是 null。藏着的别的任务的对话区（App.tsx 的 Activity）里可能有同 id 的节点，取看得见的那个。 */
+/** 这一项的缩略图；卸载了或已滚出视口就是 null。藏着的别的任务（App.tsx 的 Activity）里可能有同样的节点，取看得见的那个。 */
 function thumbnailOf(item: ZoomItem | undefined): HTMLElement | null {
-  if (item?.id === undefined) return null;
-  const candidates = document.querySelectorAll<HTMLElement>(
-    `.tsp-image[data-id="${CSS.escape(item.id)}"] .tsp-img-frame`,
-  );
+  if (item?.thumb === undefined) return null;
+  const candidates = document.querySelectorAll<HTMLElement>(item.thumb);
   for (const el of candidates) {
     const box = el.getBoundingClientRect();
     const visible =

@@ -1,4 +1,4 @@
-// TspView 里常驻的两个小浮层：节点 `actions.menu` 的右键菜单、image 的 zoom 大图查看器。
+// 节点 `actions.menu` 的右键菜单（TspView 里常驻）和大图查看器（App 里常驻一个：对话里的图、输入框里的附件图都用它）。
 import { useEffect, useMemo } from "react";
 import { useT } from "../../i18n/use-t.ts";
 import { Close } from "../../icons.tsx";
@@ -11,7 +11,7 @@ import { useReducedMotion } from "./use-clock.ts";
 import { closeZoom, stepZoom, useZoom } from "./zoom-store.ts";
 
 /** 右键菜单用公共的 Menu（spec §4.23）：贴边时翻到右键点另一侧、夹在窗口里、太高自己滚；Esc / 点外面关，焦点回到原处。 */
-function TspMenuHost() {
+export function TspMenuHost() {
   const t = useT();
   const menu = useTspMenu();
   // 每次右键是一个新锚点（Menu 按锚点变没变决定要不要重新打开）；关闭后焦点回到右键前的元素。
@@ -56,7 +56,8 @@ function TspMenuHost() {
   );
 }
 
-function TspZoomHost() {
+/** 大图查看器。App 层只挂一个：草稿页没有 TspView，输入框附件图也要能放大。 */
+export function ZoomHost() {
   const t = useT();
   const zoom = useZoom();
   const reduced = useReducedMotion();
@@ -64,13 +65,17 @@ function TspZoomHost() {
   useTitleBarDim(zoom !== null, "zoom");
   useEffect(() => {
     if (!zoom) return;
+    // 捕获阶段先拿到并消耗掉：焦点可能在输入框里，Esc 不能再被"停止任务"、菜单收起拿去，←/→ 不能挪光标、不转发给 omp。
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === "Escape") closeZoom(reduced);
       else if (event.key === "ArrowLeft") stepZoom(-1);
       else if (event.key === "ArrowRight") stepZoom(1);
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [zoom, reduced]);
   if (!zoom) return null;
   const item = zoom.items[zoom.index];
@@ -93,14 +98,5 @@ function TspZoomHost() {
         <Close size={16} />
       </button>
     </div>
-  );
-}
-
-export function TspHosts() {
-  return (
-    <>
-      <TspMenuHost />
-      <TspZoomHost />
-    </>
   );
 }

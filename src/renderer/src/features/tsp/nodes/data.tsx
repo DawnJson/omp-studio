@@ -344,19 +344,21 @@ export function Image(props: NodeProps) {
   const zoom = (): void => {
     if (src === null) return;
     const parent = node.parent === null ? null : peekTspNode(ctx.taskId, ctx.sf, node.parent);
-    const items: { src: string; alt: string; id: string }[] = [];
+    const frame = (id: string) => `.tsp-image[data-id="${CSS.escape(id)}"] .tsp-img-frame`;
+    const items: { src: string; alt: string; thumb: string }[] = [];
     for (const id of parent?.c ?? [node.id]) {
       const sibling = peekTspNode(ctx.taskId, ctx.sf, id);
       if (sibling?.k !== "image") continue;
       const key = figureKey(ctx.taskId, ctx.sf, sibling);
       const svg = key === null ? null : peekFigureSource(ctx.taskId, key.signature, key.ordinal);
       const siblingBlob = peekTspBlob(ctx.taskId, asString(sibling.p.blob));
-      if (svg !== null) items.push({ src: themedSvgUrl(svg, palette), alt: asString(sibling.p.alt) ?? "", id });
+      const siblingAlt = asString(sibling.p.alt) ?? "";
+      if (svg !== null) items.push({ src: themedSvgUrl(svg, palette), alt: siblingAlt, thumb: frame(id) });
       else if (siblingBlob && (siblingBlob.mime ?? "").startsWith("image/"))
-        items.push({ src: imageSrc(siblingBlob, palette), alt: asString(sibling.p.alt) ?? "", id });
+        items.push({ src: imageSrc(siblingBlob, palette), alt: siblingAlt, thumb: frame(id) });
     }
-    const index = items.findIndex((item) => item.id === node.id);
-    openZoom(index >= 0 ? items : [{ src, alt, id: node.id }], Math.max(index, 0), reduced);
+    const index = items.findIndex((item) => item.thumb === frame(node.id));
+    openZoom(index >= 0 ? items : [{ src, alt, thumb: frame(node.id) }], Math.max(index, 0), reduced);
   };
 
   const dom = nodeDomProps(props, "tsp-image", {

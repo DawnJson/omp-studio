@@ -689,6 +689,74 @@ test("发图片用 omp 自己的附件：输入框顶部卡片 + #1 芯片；发
   }
 });
 
+test("输入框附件图点开放大：草稿页也能看，←/→ 在这条草稿的图片间切换；查看器开着时方向键和 Esc 不落到输入框", async () => {
+  test.setTimeout(90_000);
+  const { launched, cleanup } = await start("image-attach");
+  try {
+    const { page } = launched;
+    const input = page.getByTestId("composer-input");
+    await input.click();
+    await input.pressSequentially("看图 ");
+    await pasteImage(page, solidPng(40, 30));
+    await pasteImage(page, solidPng(20, 60));
+    const thumbs = page.getByTestId("attachment-zoom");
+    await expect(thumbs).toHaveCount(2);
+    // 光标放到最后，下面看它有没有被方向键挪动。
+    await input.press("End");
+
+    await thumbs.nth(1).click();
+    const zoom = page.getByTestId("tsp-zoom");
+    await expect(zoom).toBeVisible();
+    // 查看器开着时焦点在输入框里（比如点完缩略图又点回输入框）：方向键要是落到输入框，光标会越过一个芯片。
+    await input.focus();
+    await expect(zoom).toBeVisible();
+    const second = await page.getByTestId("tsp-zoom-image").getAttribute("src");
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(() => page.getByTestId("tsp-zoom-image").getAttribute("src")).not.toBe(second);
+    await page.keyboard.press("Escape");
+    await expect(zoom).toHaveCount(0);
+
+    // 光标还在最后：接着打的字在两个芯片后面（方向键落到输入框的话 Z 会跑到第二个芯片前面），附件都还在。
+    await page.keyboard.type("Z");
+    await expect(input).toHaveValue(/Z$/);
+    await expect(thumbs).toHaveCount(2);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("任务运行中点开对话里的图，焦点在输入框时按 Esc 只关大图，不停止任务", async () => {
+  test.setTimeout(90_000);
+  // 原速回放：发出带图的消息后，录制里 omp 回答这一轮要跑几秒，期间任务在运行。
+  const { launched, received, receivedKeys, cleanup } = await start("image-attach", {}, 1);
+  try {
+    const { page } = launched;
+    const input = page.getByTestId("composer-input");
+    await input.click();
+    await input.pressSequentially("Describe the color of this image in one short sentence.");
+    await pasteImage(page, solidPng(40, 30));
+    await input.press("Enter");
+    const thumb = role(page, "omp.user.images").getByTestId("tsp-img-frame");
+    await expect(thumb).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.getByTestId("stop-button")).toBeVisible();
+    await thumb.click();
+    await expect(page.getByTestId("tsp-zoom")).toBeVisible();
+    await page.getByTestId("composer-input").focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("tsp-zoom")).toHaveCount(0);
+    // 停止任务会往伪终端写一个单独的 Esc。用一条稍后发送（Ctrl+Enter）当对照：渲染进程的 IPC 按顺序到主进程，
+    // 等这条消息到了 omp，前面那次 Esc 要是漏到了"停止任务"，它的 Esc 早该写出去了。
+    await page.keyboard.type("later");
+    await page.keyboard.press("Control+Enter");
+    await expect
+      .poll(async () => (await received()).filter((event) => String(event["text"]).includes("later")).length)
+      .toBe(1);
+    expect((await receivedKeys()).filter((data) => data === "\x1b")).toEqual([]);
+  } finally {
+    await cleanup();
+  }
+});
+
 // omp 让模型画的 SVG（提问表单里的内联 <svg>、ask 工具的图片）颜色写的是 `var(--surface)` 这类主题变量；<img> 里读不到页面的
 // CSS 变量，直接用 blob URL 显示整块变黑（2026-11-10 仓库所有者截图）。SVG blob 要先换成当前主题的颜色再显示。
 test("omp 发来的 SVG 图片按当前主题换好颜色再显示：<img> 里没有 var(--…)，不是整块黑", async () => {

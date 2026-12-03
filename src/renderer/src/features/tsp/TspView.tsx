@@ -30,7 +30,7 @@ import { useStickToBottom } from "../conversation/use-stick-to-bottom.ts";
 import { ColumnResizer, columnsHeld, onColumnsReleased } from "./ColumnResizer.tsx";
 import { ConversationLine } from "./ConversationLine.tsx";
 import type { TspContext } from "./node-props.ts";
-import { TspHosts } from "./TspHosts.tsx";
+import { TspMenuHost } from "./TspHosts.tsx";
 import { showHrefContextMenu } from "./actions.ts";
 import { TspChildren } from "./TspChildren.tsx";
 import { MainFlow } from "./MainFlow.tsx";
@@ -434,7 +434,7 @@ export const TspView = memo(function TspView({ taskId, parked }: { taskId: TaskI
                 <div className="tsp-empty" role="status" />
               )}
               {screen && <ScreenSurface key={`${taskId}:${screen.id}`} taskId={taskId} sf={screen.id} />}
-              <TspHosts />
+              <TspMenuHost />
             </CodePreviewCtx.Provider>
           </CodeQuoteCtx.Provider>
         </TspEndedAtCtx.Provider>
