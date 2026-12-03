@@ -5,7 +5,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { HandlerGroup, ProjectFilesTarget } from "../../shared/ipc.ts";
 import { listDirectory } from "../files/list-directory.ts";
-import { ProjectFileIndex, parseFileQuery } from "../files/project-files.ts";
+import { matchPathSuffix, ProjectFileIndex, parseFileQuery } from "../files/project-files.ts";
 import { getTaskPool } from "../tasks/runtime.ts";
 import { chatsDir } from "../tasks/chats-dir.ts";
 import { readPreviewFile } from "../files/preview-file.ts";
@@ -37,6 +37,12 @@ export async function targetCwd(target: ProjectFilesTarget): Promise<string> {
   const project = pool.listProjects().find((candidate) => candidate.id === target.projectId);
   if (!project) throw new Error("unknown project");
   return project.path;
+}
+
+/** 文件链接指向的文件不在时，在这些根（任务目录 + 加入的工作区）的 `@` 补全索引里按路径尾段找唯一的那个；读不了的根当作没有文件。 */
+export async function findBySuffix(roots: readonly string[], requested: string): Promise<string | null> {
+  const lists = await Promise.all(roots.map(async (root) => ({ root, files: await index.list(root).catch(() => []) })));
+  return matchPathSuffix(lists, requested);
 }
 
 export const fileHandlers: HandlerGroup<"listProjectFiles" | "readPreviewFile" | "listDirectory"> = {

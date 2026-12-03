@@ -180,6 +180,61 @@ describe("文件链接直接预览", () => {
     }
     await expect(previewHandlers.readLinkedPreviewFile(target.taskId, link)).rejects.toThrow("escapes");
   });
+
+  describe("原路径不在时按路径尾段找", () => {
+    beforeEach(async () => {
+      await mkdir(path.join(mocks.cwd, "src", "deep"), { recursive: true });
+      await writeFile(path.join(mocks.cwd, "src", "deep", "found.md"), "# found");
+    });
+
+    it("别的克隆里的绝对路径：在任务目录里找到尾段唯一对上的文件，返回真实路径", async () => {
+      const stale = path.join(scratch, "旧克隆", "src", "deep", "found.md");
+      expect(await previewHandlers.readLinkedPreviewFile(target.taskId, stale)).toMatchObject({
+        kind: "text",
+        path: path.join(mocks.cwd, "src", "deep", "found.md"),
+        text: "# found",
+      });
+    });
+
+    it("只写了文件名：按文件名找；写了目录时至少要对上两段", async () => {
+      expect(await previewHandlers.readLinkedPreviewFile(target.taskId, "found.md")).toMatchObject({
+        kind: "text",
+        path: path.join(mocks.cwd, "src", "deep", "found.md"),
+      });
+      const wrongDir = path.join(scratch, "别处", "found.md");
+      expect(await previewHandlers.readLinkedPreviewFile(target.taskId, wrongDir)).toMatchObject({
+        kind: "missing",
+        path: wrongDir,
+      });
+    });
+
+    it("对上的不止一个：不猜，照常是文件不在", async () => {
+      await mkdir(path.join(mocks.cwd, "copy", "deep"), { recursive: true });
+      await writeFile(path.join(mocks.cwd, "copy", "deep", "found.md"), "# copy");
+      const stale = path.join(scratch, "旧克隆", "deep", "found.md");
+      expect(await previewHandlers.readLinkedPreviewFile(target.taskId, stale)).toMatchObject({
+        kind: "missing",
+        path: stale,
+      });
+    });
+
+    it("加入的工作区也找；它在任务目录里面时同一个文件不算两个", async () => {
+      mocks.workspaceDirs = [path.join(mocks.cwd, "src")];
+      const stale = path.join(scratch, "旧克隆", "deep", "found.md");
+      expect(await previewHandlers.readLinkedPreviewFile(target.taskId, stale)).toMatchObject({
+        kind: "text",
+        path: path.join(mocks.cwd, "src", "deep", "found.md"),
+      });
+    });
+
+    it.runIf(process.platform === "win32")("Windows 上 `/C:/…` 当作 `C:/…`", async () => {
+      const slashed = `/${requested.replaceAll("\\", "/")}`;
+      expect(await previewHandlers.readLinkedPreviewFile(target.taskId, slashed)).toMatchObject({
+        kind: "text",
+        text: "# requested",
+      });
+    });
+  });
 });
 
 describe("原生文件右键菜单", () => {

@@ -3,18 +3,17 @@ import path from "node:path";
 import { realpath } from "node:fs/promises";
 import { clipboard, Menu, shell } from "electron";
 import { createT } from "../../shared/i18n/index.ts";
-import { limits, type HandlerGroup } from "../../shared/ipc.ts";
+import { limits, type HandlerGroup, type PreviewFile, type ProjectFilesTarget } from "../../shared/ipc.ts";
 import { readPreviewFile } from "../files/preview-file.ts";
 import { resolveLocale } from "../settings/settings-store.ts";
 import { getMainWindow } from "../window/main-window.ts";
 import { registerPreview, releasePreview } from "../window/preview-protocol.ts";
 import { getTaskPool } from "../tasks/runtime.ts";
-import { fileHandlers, parseFilesTarget, targetCwd } from "./file-handlers.ts";
+import { fileHandlers, findBySuffix, parseFilesTarget, targetCwd } from "./file-handlers.ts";
 import { assertLocalFilePath, isInside } from "./task-file-path.ts";
 import { parseString, parseTaskId } from "./validate.ts";
 
-function localPreviewPath(cwd: string, input: unknown): string {
-  const requested = parseString(input, "path", 1024);
+function localPreviewPath(cwd: string, requested: string): string {
   // 先看原文：POSIX 上 path.resolve 会把 `//server` 收成 `/server`，盘符相对路径（`C:foo`）会拼到该盘的当前目录上。
   if (/^[\\/]{2}/.test(requested) || /^[a-z]:(?![\\/])/i.test(requested))
     throw new Error("file preview only supports local absolute paths");
@@ -23,11 +22,23 @@ function localPreviewPath(cwd: string, input: unknown): string {
   return file;
 }
 
+/** 读链接指向的一个文件：在任务目录或已加入的工作区里走工作区读取（符号链接越界照常拒绝，额外根带回 root）；否则只读这一个文件。 */
+async function readLinked(roots: readonly string[], target: ProjectFilesTarget, file: string): Promise<PreviewFile> {
+  if (roots.some((root) => isInside(root, file)))
+    return { ...(await fileHandlers.readPreviewFile(target, file)), path: file };
+  return {
+    ...(await readPreviewFile(path.dirname(file), path.basename(file))),
+    path: file,
+    external: true,
+    canOpen: false,
+  };
+}
+
 export const previewHandlers: HandlerGroup<
   "registerHtmlPreview" | "releaseHtmlPreview" | "readLinkedPreviewFile" | "showFileContextMenu"
 > = {
   async showFileContextMenu(target, input) {
-    const file = localPreviewPath(await targetCwd(parseFilesTarget(target)), input);
+    const file = localPreviewPath(await targetCwd(parseFilesTarget(target)), parseString(input, "path", 1024));
     const window = getMainWindow();
     if (!window) return;
     const t = createT(resolveLocale());
@@ -61,16 +72,16 @@ export const previewHandlers: HandlerGroup<
     const id = parseTaskId(taskId);
     const pool = await getTaskPool();
     const cwd = pool.taskCwd(id);
-    const file = localPreviewPath(cwd, input);
-    // 在任务目录或已加入的工作区里：走工作区读取（符号链接越界照常拒绝，额外根带回 root）；否则只读这一个文件。
-    if ([cwd, ...pool.taskWorkspaceDirs(id)].some((root) => isInside(root, file)))
-      return { ...(await fileHandlers.readPreviewFile({ kind: "task", taskId: id }, file)), path: file };
-    return {
-      ...(await readPreviewFile(path.dirname(file), path.basename(file))),
-      path: file,
-      external: true,
-      canOpen: false,
-    };
+    const roots = [cwd, ...pool.taskWorkspaceDirs(id)];
+    const target = { kind: "task", taskId: id } as const;
+    let requested = parseString(input, "path", 1024);
+    // Windows 上模型常把 file URL 的路径部分原样写出来：`/C:/x` 就是 `C:/x`。
+    if (process.platform === "win32" && /^[\\/][a-z]:[\\/]/i.test(requested)) requested = requested.slice(1);
+    const linked = await readLinked(roots, target, localPreviewPath(cwd, requested));
+    if (linked.kind !== "missing") return linked;
+    // 原路径不在：按路径尾段在任务的根里找唯一的那个（file-preview.md）；找不到或不唯一就照常是"文件不在"。
+    const found = await findBySuffix(roots, requested);
+    return found === null ? linked : readLinked(roots, target, found);
   },
   async registerHtmlPreview(html) {
     return registerPreview(parseString(html, "html", limits.htmlPreviewMaxChars, { allowEmpty: true }));

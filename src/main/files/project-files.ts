@@ -102,6 +102,33 @@ export function matchProjectFiles(files: readonly IndexedFile[], query: string, 
   return top.map((entry) => entry.file.path);
 }
 
+/**
+ * 文件链接指向的文件不在时（模型写了别的克隆、旧 worktree 的绝对路径，或相对路径起点不对），按路径尾段在这些根的索引里找。
+ * 从最长的尾段往短试，第一档有命中时：恰好 1 个就是它，多个就不猜（返回 null）。至少要对上两段，
+ * 链接本来就只有一个文件名时才按文件名找。`..` 之前的段不算。返回绝对路径。
+ */
+export function matchPathSuffix(
+  roots: readonly { root: string; files: readonly IndexedFile[] }[],
+  requested: string,
+): string | null {
+  const all = requested.split(/[\\/]+/).filter((segment) => segment !== "" && segment !== ".");
+  const segments = all.slice(all.lastIndexOf("..") + 1).filter((segment) => !/^[a-z]:$/i.test(segment));
+  const shortest = segments.length === 1 ? 1 : 2;
+  for (let length = segments.length; length >= shortest; length -= 1) {
+    const suffix = segments.slice(-length).join("/").toLowerCase();
+    // 加入的工作区可能就在任务目录里：同一个文件从两个根各找到一次，按绝对路径去重。
+    const hits = new Set(
+      roots.flatMap(({ root, files }) =>
+        files
+          .filter((file) => file.lower === suffix || file.lower.endsWith(`/${suffix}`))
+          .map((file) => path.join(root, file.path)),
+      ),
+    );
+    if (hits.size > 0) return hits.size === 1 ? [...hits][0]! : null;
+  }
+  return null;
+}
+
 /** 路径里有空白的不收：`@a b.ts` 会在空格处断开，补全出来的引用是错的。 */
 function usable(file: string): boolean {
   return file !== "" && !/\s/.test(file);
