@@ -43,18 +43,22 @@ describe("stats.db 位置", () => {
 });
 
 describe("近一年每日消耗", () => {
-  it("把 omp stats.db 的小时桶按本地日期合并，一年以前的不要，库不存在时说明没有库", () => {
+  it("把 omp stats.db 的小时桶按本地日期合并，一年以前的不要；今天按模型合计；库不存在时说明没有库", () => {
     const now = new Date(2026, 9, 18, 15, 0).getTime();
     const dbPath = path.join(dir, "stats.db");
     const db = new DatabaseSync(dbPath);
     // 只建 readHeatmap 用到的列；omp 的真实表还有更多列（见 omp-usage.md）。
-    db.exec("CREATE TABLE message_rollup (bucket INTEGER, requests INTEGER, total_tokens INTEGER, cost_total REAL)");
-    const insert = db.prepare("INSERT INTO message_rollup VALUES (?, ?, ?, ?)");
-    insert.run(noon(0, now), 2, 1000, 0.5);
-    insert.run(noon(0, now) + 3_600_000, 1, 500, 0.25); // 同一天的另一个小时
-    insert.run(noon(3, now), 4, 4000, 1);
-    insert.run(noon(364, now), 1, 10, 0.01); // 窗口的第一天
-    insert.run(noon(366, now), 9, 9, 9); // 窗口之外
+    db.exec(
+      "CREATE TABLE message_rollup (bucket INTEGER, model TEXT, provider TEXT, requests INTEGER, total_tokens INTEGER, cost_total REAL)",
+    );
+    const insert = db.prepare("INSERT INTO message_rollup VALUES (?, ?, ?, ?, ?, ?)");
+    insert.run(noon(0, now), "small", "p1", 2, 1000, 0.5);
+    insert.run(noon(0, now) + 3_600_000, "small", "p1", 1, 500, 0.25); // 同一天的另一个小时
+    insert.run(noon(0, now), "big", "p2", 1, 3000, 2);
+    insert.run(noon(0, now), "idle", "p2", 1, 0, 0); // 今天没有消耗：不出现在按模型里
+    insert.run(noon(3, now), "small", "p1", 4, 4000, 1);
+    insert.run(noon(364, now), "small", "p1", 1, 10, 0.01); // 窗口的第一天
+    insert.run(noon(366, now), "small", "p1", 9, 9, 9); // 窗口之外
     db.close();
 
     const heatmap = readHeatmap(dbPath, now);
@@ -62,12 +66,21 @@ describe("近一年每日消耗", () => {
     expect(heatmap.days).toEqual([
       { date: "2025-10-19", requests: 1, tokens: 10, costUsd: 0.01 },
       { date: "2026-10-15", requests: 4, tokens: 4000, costUsd: 1 },
-      { date: "2026-10-18", requests: 3, tokens: 1500, costUsd: 0.75 },
+      { date: "2026-10-18", requests: 5, tokens: 4500, costUsd: 2.75 },
+    ]);
+    // token 多的在前；只算今天（3 天前的 small 不算）。
+    expect(heatmap.todayModels).toEqual([
+      { model: "big", provider: "p2", requests: 1, tokens: 3000, costUsd: 2 },
+      { model: "small", provider: "p1", requests: 3, tokens: 1500, costUsd: 0.75 },
     ]);
     expect(heatmap.from).toBe("2025-10-19");
     expect(heatmap.to).toBe("2026-10-18");
 
-    expect(readHeatmap(path.join(dir, "不存在.db"), now)).toMatchObject({ hasDatabase: false, days: [] });
+    expect(readHeatmap(path.join(dir, "不存在.db"), now)).toMatchObject({
+      hasDatabase: false,
+      days: [],
+      todayModels: [],
+    });
   });
 });
 
@@ -322,7 +335,9 @@ describe("热力图读 stats.db 前的表结构自检", () => {
   it("message_rollup 缺列：报明确错误，不是一页空白", () => {
     const dbPath = path.join(dir, "缺列.db");
     const db = new DatabaseSync(dbPath);
-    db.exec("CREATE TABLE message_rollup (bucket INTEGER, requests INTEGER, total_tokens INTEGER)"); // 没有 cost_total
+    db.exec(
+      "CREATE TABLE message_rollup (bucket INTEGER, model TEXT, provider TEXT, requests INTEGER, total_tokens INTEGER)",
+    ); // 没有 cost_total
     db.close();
     expect(() => readHeatmap(dbPath, now)).toThrow(/schema mismatch: table message_rollup has no column cost_total/);
   });

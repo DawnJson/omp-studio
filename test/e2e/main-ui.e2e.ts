@@ -481,6 +481,7 @@ test("空状态、对话里的用量", async () => {
                   from: "2025-12-02",
                   to: "2026-12-01",
                   days: [{ date: "2026-11-30", tokens: 1000, costUsd: 1, requests: 2 }],
+                  todayModels: [],
                   hasDatabase: true,
                 }),
               1500,
@@ -703,6 +704,50 @@ test("空状态、对话里的用量", async () => {
     // 文件夹标签不画成胶囊：没有底色。
     await expect(draftStatus.getByTestId("empty-project")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.locator("[data-composer-input]").focus();
+  } finally {
+    await cleanup();
+  }
+});
+
+test("新任务页用量卡片：模型页签列出今天每个模型的 token 和费用，多的在前；标题跟着页签换", async () => {
+  const { launched, cleanup } = await start();
+  try {
+    const { page } = launched;
+    await launched.app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler("studio:getUsageHeatmap");
+      ipcMain.handle("studio:getUsageHeatmap", () => ({
+        from: "2025-12-04",
+        to: "2026-12-03",
+        days: [{ date: "2026-12-03", requests: 3, tokens: 4000, costUsd: 3 }],
+        todayModels: [
+          { model: "big-model", provider: "p2", requests: 1, tokens: 3000, costUsd: 2 },
+          { model: "small-model", provider: "p1", requests: 2, tokens: 1000, costUsd: 1 },
+        ],
+        hasDatabase: true,
+      }));
+    });
+    // 卡片在挂载时读一次热力图：重载窗口让它读到上面的数据。
+    await page.reload();
+    const card = page.getByTestId("empty-usage");
+    await expect(card).toHaveAttribute("data-state", "ready");
+    await expect(card.getByTestId("empty-usage-chart")).toBeVisible();
+    await expect(card.getByTestId("empty-usage-models")).toBeHidden();
+
+    await card.getByTestId("empty-usage-tabs-models").click();
+    await expect(card.getByRole("heading")).toHaveText(/今天用量|Today/);
+    await expect(card.getByTestId("empty-usage-today-total")).toHaveText("4K tok");
+    const rows = card.getByTestId("empty-usage-model");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText("big-model");
+    await expect(rows.nth(0)).toContainText("3K");
+    await expect(rows.nth(0)).toContainText("$2.00");
+    await expect(rows.nth(1)).toContainText("small-model");
+    await expect(card.getByTestId("empty-usage-chart")).toBeHidden();
+    await expectNoOverflow(card);
+
+    await card.getByTestId("empty-usage-tabs-overview").click();
+    await expect(card.getByRole("heading")).toHaveText(/本周用量|This week/);
+    await expect(card.getByTestId("empty-usage-chart")).toBeVisible();
   } finally {
     await cleanup();
   }

@@ -14,6 +14,8 @@
 
 `omp stats --json` 只返回默认 24 小时的汇总（CLI 没有 range 参数），不够一年，所以热力图直接查库。
 
+新任务页用量卡片的"模型"页签（今天按模型）也出自 `readHeatmap`：同一个库、同一次读取，按 `bucket, model, provider` 分组后只留本地日期是 `to` 那天的桶，和按日合计同一口径（各模型加起来就是今天那一格）。`model`、`provider` 两列照 omp 19.4.1 的真实库，自检时一起查（`stats-schema.ts`）。
+
 ## 重要：`stats.db` 不会自己更新
 
 实测：跑完一轮对话后 `messages` 表还是 0 行，运行 `omp stats --json`（先"Syncing session files…"）之后才有。所以**刷新 = 让 omp 自己跑一次 `omp stats --json`**（读会话文件、加锁、写库都是 omp 的事，studio 不碰），再只读地查。

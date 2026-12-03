@@ -9,9 +9,9 @@ class StatsSchemaError extends Error {
   override name = "StatsSchemaError";
 }
 
-/** 每张表 studio 读到的列（名字照 omp 18.12.6 实测的真实库）。 */
+/** 每张表 studio 读到的列（名字照 omp 18.12.6 实测的真实库；`message_rollup` 的 model、provider 照 omp 19.4.1 的真实库）。 */
 const STATS_TABLES = {
-  message_rollup: ["bucket", "requests", "total_tokens", "cost_total"],
+  message_rollup: ["bucket", "model", "provider", "requests", "total_tokens", "cost_total"],
   messages: [
     "id",
     "session_file",

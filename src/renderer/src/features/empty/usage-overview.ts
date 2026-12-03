@@ -1,6 +1,6 @@
-// 新任务页"本周用量"卡片的数据（纯函数，可单测）：近 7 天的 token / 费用合计、今天的 token、点阵每天一列的高度。
-// "今天"取热力图的 to（主进程按本地时区算好的最后一天），不在渲染进程另取时钟。
-import type { UsageHeatmap } from "../../../../shared/ipc.ts";
+// 新任务页用量卡片的数据（纯函数，可单测）：概览页是近 7 天的 token / 费用合计、今天的 token、点阵每天一列的高度；
+// 模型页是今天按模型的行。"今天"取热力图的 to（主进程按本地时区算好的最后一天），不在渲染进程另取时钟。
+import type { UsageHeatmap, UsageModelToday } from "../../../../shared/ipc.ts";
 
 /** 点阵画几周（每天一列）。 */
 export const OVERVIEW_WEEKS = 12;
@@ -62,4 +62,51 @@ export function usageOverview(heatmap: Pick<UsageHeatmap, "to" | "days">): Usage
     todayTokens: days[total - 1]?.tokens ?? 0,
     columns: days.map(({ date, tokens, recent }) => ({ date, tokens, dots: dotCount(tokens, max), recent })),
   };
+}
+
+/** 模型页最多几行；模型更多时前面 MODEL_ROWS - 1 个各一行，其余合成"其他 N 个"一行。 */
+export const MODEL_ROWS = 5;
+
+export interface ModelRow {
+  /** null = 合并的"其他 N 个"。 */
+  model: UsageModelToday | null;
+  /** 合并了几个模型（单个模型是 1）。 */
+  count: number;
+  tokens: number;
+  costUsd: number;
+  /** 占今天 token 合计的比例，0–1。 */
+  share: number;
+}
+
+export interface TodayModels {
+  tokens: number;
+  costUsd: number;
+  rows: ModelRow[];
+}
+
+/** `models` 已经按 token 从多到少排好（主进程 readHeatmap）。 */
+export function todayModels(models: readonly UsageModelToday[]): TodayModels {
+  const tokens = models.reduce((sum, model) => sum + model.tokens, 0);
+  const costUsd = models.reduce((sum, model) => sum + model.costUsd, 0);
+  const share = (value: number) => (tokens > 0 ? value / tokens : 0);
+  const shown = models.length > MODEL_ROWS ? models.slice(0, MODEL_ROWS - 1) : models;
+  const rows: ModelRow[] = shown.map((model) => ({
+    model,
+    count: 1,
+    tokens: model.tokens,
+    costUsd: model.costUsd,
+    share: share(model.tokens),
+  }));
+  const rest = models.slice(shown.length);
+  if (rest.length > 0) {
+    const restTokens = rest.reduce((sum, model) => sum + model.tokens, 0);
+    rows.push({
+      model: null,
+      count: rest.length,
+      tokens: restTokens,
+      costUsd: rest.reduce((sum, model) => sum + model.costUsd, 0),
+      share: share(restTokens),
+    });
+  }
+  return { tokens, costUsd, rows };
 }

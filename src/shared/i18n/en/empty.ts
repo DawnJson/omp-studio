@@ -20,4 +20,10 @@ export const empty = {
   usageNoDatabase: "No usage yet",
   usageChart: "Daily tokens over the last {weeks} weeks: {week} this week, {today} today",
   usageLoading: "Loading usage",
+  usageTabs: "Usage view",
+  usageTabOverview: "Overview",
+  usageTabModels: "Models",
+  usageTodayTitle: "Today",
+  usageModelsEmpty: "No usage today",
+  usageModelsOther: "{count} more",
 } satisfies Record<keyof typeof zhCN, MessageEntry>;

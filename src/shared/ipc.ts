@@ -944,11 +944,22 @@ export interface UsageDay {
   costUsd: number;
 }
 
+/** 今天（本地时区）一个模型的用量。 */
+export interface UsageModelToday {
+  model: string;
+  provider: string;
+  requests: number;
+  tokens: number;
+  costUsd: number;
+}
+
 /** 近 365 天每日消耗（omp 的 stats.db，只读）。hasDatabase=false：omp 还没建过这个库（从没跑过 `omp stats`）。 */
 export interface UsageHeatmap {
   from: string;
   to: string;
   days: UsageDay[];
+  /** 今天（`to` 那天）按模型的用量，token 多的在前；token 和花费都是 0 的不出现。 */
+  todayModels: UsageModelToday[];
   hasDatabase: boolean;
 }
 

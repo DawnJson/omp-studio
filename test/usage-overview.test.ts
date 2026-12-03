@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   dotCount,
   MAX_DOTS,
+  MODEL_ROWS,
   OVERVIEW_WEEKS,
+  todayModels,
   usageOverview,
 } from "../src/renderer/src/features/empty/usage-overview.ts";
 
@@ -51,5 +53,34 @@ describe("usageOverview", () => {
     expect(overview.todayTokens).toBe(0);
     expect(overview.columns[0]?.date).toBe("2025-10-12");
     expect(overview.columns.every((column) => column.dots === 0)).toBe(true);
+  });
+});
+
+describe("todayModels", () => {
+  const model = (name: string, tokens: number, costUsd = 0) => ({
+    model: name,
+    provider: "p",
+    requests: 1,
+    tokens,
+    costUsd,
+  });
+
+  it("合计和每个模型占今天 token 的比例；没有模型时没有行", () => {
+    const today = todayModels([model("a", 300, 1), model("b", 100, 0.5)]);
+    expect(today).toMatchObject({ tokens: 400, costUsd: 1.5 });
+    expect(today.rows.map((row) => [row.model?.model, row.share])).toEqual([
+      ["a", 0.75],
+      ["b", 0.25],
+    ]);
+    expect(todayModels([])).toEqual({ tokens: 0, costUsd: 0, rows: [] });
+  });
+
+  it(`超过 ${MODEL_ROWS} 个模型：前面的各一行，其余合成"其他 N 个"一行；刚好 ${MODEL_ROWS} 个不合并`, () => {
+    const many = Array.from({ length: MODEL_ROWS + 2 }, (_, i) => model(`m${i}`, 100 - i, 0.1));
+    const rows = todayModels(many).rows;
+    expect(rows).toHaveLength(MODEL_ROWS);
+    expect(rows.at(-1)).toMatchObject({ model: null, count: 3, tokens: 96 + 95 + 94 });
+    expect(rows.at(-1)!.costUsd).toBeCloseTo(0.3);
+    expect(todayModels(many.slice(0, MODEL_ROWS)).rows.every((row) => row.model !== null)).toBe(true);
   });
 });
