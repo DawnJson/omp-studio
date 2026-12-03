@@ -379,7 +379,6 @@ export const PetSprite = memo(function PetSprite({
       data-mood={mood}
       data-stage={stage}
       data-branch={branch ?? undefined}
-      data-shiny={bones.shiny || undefined}
       data-evolving={from !== null || undefined}
       data-testid="pet-sprite"
       style={{ "--pet-glow": element.glow, "--pet-glow-strength": aura.glow } as CSSProperties}

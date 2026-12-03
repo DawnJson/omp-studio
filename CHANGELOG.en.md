@@ -10,6 +10,21 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- The usage card on the new-task page has a "Models" tab: how many tokens each model used today and what it cost, biggest first.
+- Click an image attachment in the input box to view it full size; ←/→ switch between this message's images. Works on the draft page too.
+
+### Fixed
+
+- Typing `/` after a space when the input box already has text now opens the skill picker too; picking one replaces only that word.
+- When a file link in the conversation has the wrong path (another clone, an old worktree, or a `/C:/…` path), the file is found in the task folder by the end of its path and opened; if more than one matches, it isn't guessed.
+- While a task is running, Esc on a full-size image now only closes the image instead of also stopping the task.
+
+### Changed
+
+- Shiny pets no longer cycle through rainbow colors; the stats card still says "Shiny".
+
 ## [0.13.0] - 2026-11-27
 
 ### Added

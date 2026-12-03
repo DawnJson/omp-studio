@@ -94,11 +94,6 @@
   image-rendering: pixelated;
 }
 
-/* 闪光：彩虹色相循环（约每秒 30 帧）。 */
-.pet-sprite[data-shiny] .pet-pixels {
-  animation: pet-shiny 3s steps(90) infinite;
-}
-
 /* 属性气势（elements.ts）：Lv35 起身体外面一圈属性色的光，越往后越亮；粒子从身边慢慢往上飘、淡出，一颗接一颗。 */
 .pet-art[data-glow] {
   filter: drop-shadow(
@@ -226,11 +221,6 @@
   }
   96% {
     visibility: visible;
-  }
-}
-@keyframes pet-shiny {
-  to {
-    filter: hue-rotate(360deg);
   }
 }
 
