@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-02
+
 ### Added
 
 - The usage card on the new-task page has a "Models" tab: how many tokens each model used today and what it cost, biggest first.
