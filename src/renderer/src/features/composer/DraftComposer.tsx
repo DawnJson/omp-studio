@@ -27,7 +27,8 @@ import { DraftStatusLine } from "./ComposerStatus.tsx";
 import { SessionCost } from "./SessionCost.tsx";
 import { FileMenu } from "./FileMenu.tsx";
 import { SlashMenu } from "./SlashMenu.tsx";
-import { draftSlashRunner, useDraftSlashMenu } from "./use-draft-slash.ts";
+import { draftSlashRunner, useDraftSlashCommandList } from "./use-draft-slash.ts";
+import { useSlashMenu } from "./use-slash-menu.ts";
 import { useAttach } from "./use-attach.ts";
 import { useDraftView } from "./use-draft-view.ts";
 import { useFileMenu } from "./use-file-menu.ts";
@@ -64,16 +65,27 @@ export function DraftComposer({ project }: { project: Project | null }) {
 
   const { model, levels, thinkingLevel } = resolved;
 
+  const writeView = (next: string) => setDraftText(key, viewToText(next, getDraft(key)));
   // `@` 文件引用补全：目录是这个项目的目录；没有项目 = 默认文件夹（主进程解析，目录还没建时没有候选）。
   const fileMenu = useFileMenu(
     projectId === null ? { kind: "defaultFolder" } : { kind: "project", projectId },
     view.text,
     true,
     fieldRef,
-    (next) => setDraftText(key, viewToText(next, getDraft(key))),
+    writeView,
   );
   // `/` 命令菜单：服务进程的命令列表加草稿页能用的 studio 命令（use-draft-slash.ts）。
-  const slashMenu = useDraftSlashMenu(draft.text, (next) => setDraftText(key, next), fieldRef, t);
+  const slashMenu = useSlashMenu(
+    useDraftSlashCommandList(t),
+    view.text,
+    fileMenu.caret,
+    true,
+    (next, caret) => {
+      fileMenu.placeCaret(caret);
+      writeView(next);
+    },
+    fieldRef,
+  );
 
   const send = async () => {
     const current = getDraft(key);

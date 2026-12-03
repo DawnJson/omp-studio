@@ -34,7 +34,7 @@ async function sentEvents(log: string): Promise<Record<string, unknown>[]> {
     .map((record) => record.body as Record<string, unknown>);
 }
 
-test("斜杠菜单：任务目录里的项目命令出现；/plan 等终端版命令不被守卫拦；/exit 不在菜单里", async () => {
+test("斜杠菜单：任务目录里的项目命令出现；/plan 等终端版命令不被守卫拦；/exit 不在菜单里；正文中间的 / 只列 skill", async () => {
   test.skip((await findOmpOnPath().catch(() => null)) === null, "PATH 上没有 omp");
   test.setTimeout(120_000);
   const work = await mkdtemp(path.join(os.tmpdir(), "omp composer e2e-"));
@@ -56,6 +56,12 @@ test("斜杠菜单：任务目录里的项目命令出现；/plan 等终端版�
   await writeFile(
     path.join(project, ".omp", "commands", "deploy-staging.md"),
     "---\ndescription: 部署到预发环境\n---\nDeploy $ARGUMENTS\n",
+    "utf8",
+  );
+  await mkdir(path.join(project, ".omp", "skills", "review-notes"), { recursive: true });
+  await writeFile(
+    path.join(project, ".omp", "skills", "review-notes", "SKILL.md"),
+    "---\nname: review-notes\ndescription: 审阅笔记\n---\nReview the notes.\n",
     "utf8",
   );
   const launched = await launchApp({ PI_CODING_AGENT_DIR: agentDir });
@@ -87,6 +93,13 @@ test("斜杠菜单：任务目录里的项目命令出现；/plan 等终端版�
     await expect(page.getByTestId("slash-guard")).toHaveCount(0);
     await input.fill("/dep");
     await expect(page.getByTestId("slash-menu")).toContainText("deploy-staging");
+    // 输入框已经有字时，空白之后的 / 也开菜单，只列 skill；Tab 只换这个词。用户自己的 skill（~/.agents/skills）也会列出来，查询词取得够独特。
+    await input.fill("帮我看下 /review-no");
+    await expect(page.getByTestId("slash-menu").getByRole("option", { name: /^\/skill:review-notes\b/ })).toBeVisible();
+    await expect(page.getByTestId("slash-menu")).not.toContainText("deploy-staging");
+    await input.press("Tab");
+    await expect(input).toHaveValue("帮我看下 /skill:review-notes ");
+    await expect(page.getByTestId("slash-menu")).not.toBeVisible();
   } finally {
     await launched.close();
     await rm(work, { recursive: true, force: true, maxRetries: 5 });

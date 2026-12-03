@@ -10,7 +10,7 @@ import { ApprovalChip } from "./ApprovalChip.tsx";
 import { SessionTogglesMenu } from "../session-toggles/SessionTogglesMenu.tsx";
 import { getDraft, setDraftText, useDraft } from "./draft-store.ts";
 import { ModelChip } from "./ModelChip.tsx";
-import { matchSlash, slashQuery } from "./slash-match.ts";
+import { useSlashMenu } from "./use-slash-menu.ts";
 import { SlashMenu } from "./SlashMenu.tsx";
 import { ComposerTop } from "./ComposerTop.tsx";
 import { ComposerInput, keepFieldFocus } from "./ComposerInput.tsx";
@@ -81,30 +81,28 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
     () => (ompCommands.length === 0 ? ompCommands : withStudioSlash(ompCommands, studioSlashCommands, t)),
     [ompCommands, t],
   );
-  const [slashIndex, setSlashIndex] = useState(0);
-  const [slashClosedFor, setSlashClosedFor] = useState<string | null>(null);
   // 刚用 ↑↓ 翻出来的历史文本：这段文本上不开斜杠/@ 菜单，免得抢走后面的 ↑↓。
   const [recalled, setRecalled] = useState<string | null>(null);
   const menusEnabled = recalled !== draft.text;
-  const query = slashQuery(draft.text);
-  const slashOpen = menusEnabled && query !== null && slashClosedFor !== draft.text && commands.length > 0;
-  const slashMatches = slashOpen && query !== null ? matchSlash(commands, query) : [];
-  const slashActive = Math.min(slashIndex, Math.max(slashMatches.length - 1, 0));
+  const writeView = (next: string) => setDraftText(taskId, viewToText(next, getDraft(taskId)));
+  // `@` 词和 `/` 词都是光标前的那个词，不会同时成立：两个菜单互斥。
+  const fileMenu = useFileMenu({ kind: "task", taskId }, view.text, menusEnabled, fieldRef, writeView);
+  const slash = useSlashMenu(
+    commands,
+    view.text,
+    fileMenu.caret,
+    menusEnabled,
+    (next, caret) => {
+      fileMenu.placeCaret(caret);
+      writeView(next);
+    },
+    fieldRef,
+  );
   // 用户开始敲 `/`：重新取一次命令表（项目里刚建的 skill / 自定义命令不用重启就出现）。
-  const slashJustTyped = query === "";
+  const slashJustTyped = slash.token?.query === "";
   useEffect(() => {
     if (slashJustTyped) refreshSlashCommands(taskId);
   }, [slashJustTyped, taskId]);
-
-  const completeSlash = (name: string) => {
-    setDraftText(taskId, `/${name} `);
-    setSlashIndex(0);
-    fieldRef.current?.focus();
-  };
-
-  const fileMenu = useFileMenu({ kind: "task", taskId }, view.text, menusEnabled && !slashOpen, fieldRef, (next) =>
-    setDraftText(taskId, viewToText(next, getDraft(taskId))),
-  );
 
   const running = task?.status === "running" || task?.status === "needs_you";
   const gate = (task?.dialogs.length ?? 0) > 0;
@@ -250,39 +248,7 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const composing = event.nativeEvent.isComposing || event.keyCode === 229;
-    if (slashOpen && !composing) {
-      const picked = slashMatches[slashActive];
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        const count = Math.max(slashMatches.length, 1);
-        setSlashIndex((slashActive + (event.key === "ArrowDown" ? 1 : count - 1)) % count);
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setSlashClosedFor(draft.text);
-        return;
-      }
-      // Tab 总是补全；Enter 只在候选是前缀匹配、且还没输完整命令名时补全。只是"包含"匹配
-      // （/tree 命中别名 worktree 的 /wt）时 Enter 照常发送，交给斜杠命令守卫，不能悄悄换成别的命令。
-      const prefixHit =
-        picked !== undefined &&
-        query !== null &&
-        [picked.name, ...(picked.aliases ?? [])].some((name) => name.toLowerCase().startsWith(query.toLowerCase()));
-      if (
-        picked &&
-        (event.key === "Tab" ||
-          (event.key === "Enter" &&
-            !event.shiftKey &&
-            !primaryMod(event) &&
-            prefixHit &&
-            draft.text !== `/${picked.name}`))
-      ) {
-        event.preventDefault();
-        completeSlash(picked.name);
-        return;
-      }
-    }
+    if (slash.onKeyDown(event)) return;
     if (fileMenu.onKeyDown(event)) return;
     // Ctrl+R：输入历史搜索（studio 自己持久化的历史）。焦点在输入框时 omp 自己的 Ctrl+R 到不了 omp（这里已处理，转发判定看 defaultPrevented）；
     // 焦点在过程区时照常转发给 omp，它的历史选择器选中的文字由主进程搬回这里（`composerPrefill`）。
@@ -396,12 +362,12 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
       >
         <SlashMenu
           id="slash-menu"
-          open={slashOpen}
+          open={slash.open}
           host="task"
-          commands={slashMatches}
-          active={slashActive}
-          onHover={setSlashIndex}
-          onPick={(command) => completeSlash(command.name)}
+          commands={slash.matches}
+          active={slash.active}
+          onHover={slash.setActive}
+          onPick={slash.pick}
         />
         <HistorySearch
           open={historyOpen}
@@ -427,10 +393,10 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
           fieldRef={fieldRef}
           placeholder={placeholder}
           disabled={worktreeGone}
-          controls={slashOpen ? "slash-menu" : fileMenu.open ? "file-menu-list" : undefined}
+          controls={slash.open ? "slash-menu" : fileMenu.open ? "file-menu-list" : undefined}
           activeDescendant={
-            slashOpen && slashMatches.length > 0
-              ? `slash-menu-${slashActive}`
+            slash.open && slash.matches.length > 0
+              ? `slash-menu-${slash.active}`
               : fileMenu.open
                 ? `file-menu-list-${fileMenu.active}`
                 : undefined
@@ -439,7 +405,7 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
           refuseImages={attach.refuseImages}
           onEdit={(caret) => {
             fileMenu.trackCaret(caret);
-            setSlashIndex(0);
+            slash.reset();
             resetHistoryCursor(taskId);
           }}
           onCaret={fileMenu.trackCaret}

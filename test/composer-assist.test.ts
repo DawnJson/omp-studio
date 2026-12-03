@@ -11,7 +11,7 @@ import {
   stepHistory,
 } from "../src/renderer/src/features/composer/input-history.ts";
 import { decideSlashSend, leadingSlashName } from "../src/renderer/src/features/composer/slash-guard.ts";
-import { matchSlash } from "../src/renderer/src/features/composer/slash-match.ts";
+import { matchSlashToken, slashToken } from "../src/renderer/src/features/composer/slash-match.ts";
 
 const commands: AvailableSlashCommand[] = [
   { name: "compact", source: "builtin", aliases: ["c"] },
@@ -46,7 +46,7 @@ describe("斜杠菜单不再截断到 8 条", () => {
       name: `cmd${i}`,
       source: "builtin" as const,
     }));
-    expect(matchSlash(many, "cmd")).toHaveLength(20);
+    expect(matchSlashToken(many, slashToken("/cmd", 4)!)).toHaveLength(20);
   });
 });
 

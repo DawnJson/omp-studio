@@ -10,7 +10,8 @@
 - 推送：池里的进程在 `spawn` 之后同步挂 `onFrame`（`IdleOmp.onSpawn`，不漏握手期间的帧），收到 `available_commands_update` 就记进缓存，按目录找任务，发 `slashCommands` 事件；渲染进程整份替换。用户敲 `/` 时再主动取一次（`refreshSlashCommands`）：输入没变就给缓存，新建了命令、skill 时指纹变了才现取，不用重启。
 - TUI 才有的命令：TSP 任务跑的是 TUI，`/plan` `/vibe` `/loop` `/queue` 等能用，但 rpc-ui 列表只含有 `handle` 的内置命令。`src/shared/omp-tui-commands.ts` 是从 omp 18.12.6 `slash-commands/builtin-*.ts`（只有 `handleTui`、没有 `handle`）整理的表，渲染进程 `slash-commands.ts` 发布列表时合并（`mergeTuiCommands`）。**omp 升级后要重新对一遍。**
 - 守卫（`slash-guard.ts`）：只有这张合并表和 studio 接管的命令里都没有的才提示"没有这个命令"。
-- 菜单里隐藏会结束或重启 omp 进程的命令（`MENU_HIDDEN_COMMANDS`；依据 omp 18.12.6 `builtin-control.ts`、`builtin-lifecycle.ts`）。只过滤菜单（`slash-match.ts` 的 `matchSlash`）；守卫仍认得它们，手敲照常发给 omp。`/new` `/delete` 由 studio 接管，`/clear` 只清上下文，不在此列。
+- 菜单里隐藏会结束或重启 omp 进程的命令（`MENU_HIDDEN_COMMANDS`；依据 omp 18.12.6 `builtin-control.ts`、`builtin-lifecycle.ts`）。只过滤菜单（`slash-match.ts` 的 `matchSlashToken`）；守卫仍认得它们，手敲照常发给 omp。`/new` `/delete` 由 studio 接管，`/clear` 只清上下文，不在此列。
+- 正文里的 skill：omp 认空白分隔的 `/skill:<名字>`，不止行首；草稿以别的 `/` 命令或 `!` `$` 开头时不认（据 `omp://skills.md`，omp 19.4.1，未实测）。所以光标前的词以 `/` 开头且前面是空白时菜单也打开，只列 `source: "skill"` 的命令（去掉 `skill:` 的名字也参与前缀匹配，敲 `/rev` 先出 `skill:review…`），补全只换这个词；没有匹配的 skill（比如敲的是路径 `/usr/bin`）时不开。判定在 `slash-match.ts` 的 `slashToken`，菜单状态在 `use-slash-menu.ts`（任务输入框和草稿页共用）。
 
 ## 2. 按参数接管（`composer/slash-args.ts`）
 

@@ -57,6 +57,8 @@ export interface FileMenu {
    * 输入法组合态不处理。已经敲完整个文件名时 Enter 不再补全（放行给发送），Tab 仍补全。
    */
   onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): boolean;
+  /** 记下的光标位置（输入框里显示文本的坐标）；斜杠菜单也用它。 */
+  caret: number;
   /** 记下光标位置（onChange / onSelect 时调）。 */
   trackCaret(position: number): void;
   /** 文本被程序换掉后（翻历史等），下一次提交时把光标放到 position。 */
@@ -112,6 +114,7 @@ export function useFileMenu(
     open,
     files,
     active,
+    caret,
     setActive: setIndex,
     pick: (file) => void complete(file, caret),
     trackCaret: setCaret,

@@ -83,24 +83,67 @@ describe("发送行为表", () => {
   });
 });
 
-import { matchSlash, slashQuery } from "../src/renderer/src/features/composer/slash-match.ts";
+import {
+  applySlashCompletion,
+  matchSlashToken,
+  slashToken,
+} from "../src/renderer/src/features/composer/slash-match.ts";
 
 describe("斜杠菜单匹配", () => {
   const commands = [
     { name: "compact", source: "builtin" as const },
     { name: "model", source: "builtin" as const, aliases: ["m"] },
     { name: "security", source: "extension" as never },
+    { name: "skill:pdf", source: "skill" as const },
+    { name: "skill:docx", source: "skill" as const },
   ];
-  it("只在草稿是 /命令名（还没有空格）时触发", () => {
-    expect(slashQuery("/co")).toBe("co");
-    expect(slashQuery("/")).toBe("");
-    expect(slashQuery("/compact ")).toBeNull();
-    expect(slashQuery("hi /co")).toBeNull();
-    expect(slashQuery("/a/b")).toBeNull();
+  const query = (text: string, caret = text.length) => slashToken(text, caret)?.query ?? null;
+  const names = (text: string, caret = text.length) =>
+    matchSlashToken(commands, slashToken(text, caret)!).map((c) => c.name);
+  it("行首形式：整段草稿是 /命令名（还没有空格）", () => {
+    expect(query("/co")).toBe("co");
+    expect(query("/")).toBe("");
+    expect(query("/compact ")).toBeNull();
+    expect(query("/a/b")).toBeNull();
+    expect(slashToken("/co", 0)?.inline).toBe(false);
+  });
+  it("正文形式：光标前空白之后的 /词，只列 skill", () => {
+    const token = slashToken("帮我看下 /sk", 8);
+    expect(token).toEqual({ start: 5, end: 8, query: "sk", inline: true });
+    expect(matchSlashToken(commands, token!).map((c) => c.name)).toEqual(["skill:pdf", "skill:docx"]);
+    expect(names("hi /")).toEqual(["skill:pdf", "skill:docx"]);
+    // 去掉 skill: 的名字也算前缀匹配，排在只是包含的前面。
+    expect(names("hi /d")).toEqual(["skill:docx", "skill:pdf"]);
+    expect(names("hi /pd")).toEqual(["skill:pdf"]);
+    expect(names("hi /co")).toEqual([]);
+    // 光标在词中间：词包括光标后面的部分。
+    expect(slashToken("hi /skill:p more", 7)).toEqual({ start: 3, end: 11, query: "ski", inline: true });
+  });
+  it("正文形式不成立的情况", () => {
+    expect(query("hi/co")).toBeNull();
+    expect(query("hi /co x")).toBeNull();
+    // 草稿以别的命令或 ! $ 开头时 omp 不把正文里的 /skill: 当调用。
+    expect(query("/model x /sk")).toBeNull();
+    expect(query("!ls /sk")).toBeNull();
+    expect(query("$print /sk")).toBeNull();
+    // 芯片里的文件名不算命令词。
+    expect(query("a \u2061file /x\u2064")).toBeNull();
+  });
+  it("补全：行首换掉整段，正文只换这个词并补空格", () => {
+    expect(applySlashCompletion("/co", slashToken("/co", 3)!, "compact")).toEqual({ text: "/compact ", caret: 9 });
+    expect(applySlashCompletion("hi /pd", slashToken("hi /pd", 6)!, "skill:pdf")).toEqual({
+      text: "hi /skill:pdf ",
+      caret: 14,
+    });
+    const mid = "hi /p rest";
+    expect(applySlashCompletion(mid, slashToken(mid, 5)!, "skill:pdf")).toEqual({
+      text: "hi /skill:pdf rest",
+      caret: 14,
+    });
   });
   it("前缀匹配在前、包含匹配在后，别名也算", () => {
-    expect(matchSlash(commands, "co").map((c) => c.name)).toEqual(["compact"]);
-    expect(matchSlash(commands, "m").map((c) => c.name)).toEqual(["model", "compact"]);
-    expect(matchSlash(commands, "zzz")).toEqual([]);
+    expect(names("/co")).toEqual(["compact"]);
+    expect(names("/m")).toEqual(["model", "compact"]);
+    expect(names("/zzz")).toEqual([]);
   });
 });
