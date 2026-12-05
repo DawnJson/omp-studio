@@ -4,6 +4,7 @@ import type { login as zhCN } from "../zh-CN/login.ts";
 export const login = {
   signIn: "Sign in",
   signOut: "Sign out",
+  signOutUnconfirmed: "Signed out here, but the provider didn't confirm revoking this sign-in",
   addAccount: "Add account",
   unavailable: "Unavailable right now",
   opening: "Opening your browser…",

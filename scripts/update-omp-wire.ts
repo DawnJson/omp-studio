@@ -18,8 +18,9 @@ const files = [
   { source: "wire/src/tsp.ts", target: "tsp/tsp.generated.ts" },
   { source: "wire/src/shell-viz.ts", target: "tsp/shell-viz.generated.ts" },
   { source: "wire/src/shell-trace.ts", target: "tsp/shell-trace.generated.ts" },
+  { source: "wire/src/rich-text.ts", target: "tsp/rich-text.generated.ts" },
 ];
-const siblings = new Set(["tsp", "shell-viz", "shell-trace"]);
+const siblings = new Set(["tsp", "shell-viz", "shell-trace", "rich-text"]);
 
 // 先全部下载成功再写，免得只换了一半。
 const bodies = await Promise.all(
@@ -34,7 +35,8 @@ const bodies = await Promise.all(
   }),
 );
 
-for (const [index, { target }] of files.entries()) {
+// 先把所有文件都处理、检查完再写：有一个引用了没拷的文件就一个都不写。
+const outputs = files.map(({ target }, index) => {
   const { url, text } = bodies[index]!;
   const body = text.replace(/from "\.\/([\w-]+)"/g, (whole, name: string) =>
     siblings.has(name) ? `from "./${name}.generated.ts"` : whole,
@@ -44,6 +46,10 @@ for (const [index, { target }] of files.entries()) {
     console.error(`${target} 引用了没拷的文件：${unresolved[0]}，把它加进 files`);
     process.exit(1);
   }
+  return { target, url, body };
+});
+
+for (const { target, url, body } of outputs) {
   const header = [
     `// omp-studio：此文件从 omp v${version} 原样拷贝（只给相对 import 补了扩展名），不要手改。`,
     `// 来源：${url}`,

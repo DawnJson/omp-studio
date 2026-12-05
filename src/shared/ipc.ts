@@ -348,6 +348,14 @@ interface SessionUsage {
   wholeTokens?: number;
   /** 订阅计费的会话才有。 */
   credits?: SessionCredits;
+  /** 服务端报的 AI 额度（omp 19.4.1 起，Copilot 等按额度计费的 provider）：omp 费用段里的 "1.25 cr"；没有时不带。 */
+  aiCredits?: AiCredits;
+}
+
+/** 本会话（含子代理）用掉的 AI 额度。partial：有调用的账单没回来，credits 是下限（omp 写成 "1.25+ cr"）。 */
+export interface AiCredits {
+  credits: number;
+  partial: boolean;
 }
 
 /** 会话文件里一个模型的累计用量（assistant 消息的 usage 相加）。 */
@@ -1457,7 +1465,11 @@ export interface StudioInvokeApi {
   /** 取消正在进行的 MCP 登录（关进程，startMcpReauth 以 cancelled 结束）；没有时什么都不做。 */
   cancelMcpReauth(): Promise<void>;
   listAccounts(providerId: string): Promise<LogoutAccount[]>;
-  logout(providerId: string, credentialId: number): Promise<void>;
+  /**
+   * 删掉这个账号的凭据。返回 omp 的 `signOutError`（omp 19.4.1 起：provider 没确认吊销这次登录，本机凭据照样删了，
+   * 但 token 在 provider 那边可能还有效）；没有时 null。
+   */
+  logout(providerId: string, credentialId: number): Promise<string | null>;
   /**
    * 设置某个 provider 的 API key：主进程经 `omp auth import` 存进 omp 自己的凭据库（和终端版共用），替换这个 provider 已有的 key，
    * OAuth 凭据不动。之后它是一条 `type: "api_key"` 的账号（listAccounts），清除走 logout。

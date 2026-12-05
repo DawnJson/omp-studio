@@ -32,6 +32,7 @@
 - 元信息里的变量名来自 `shared/provider-keys.ts`；搜索服务 `tavily` / `exa` / `kagi` / `parallel` 也在表里（`environment-variables.md` §3）。实测（omp 18.12.6，真实配置只读，`omp -p --no-session --tools web_search` + 一次性 `--config` 把 `modelRoles.web` 定成 `web/tavily`、`retry.fallbackChains.web: []`）：key 只在 agent 目录 `.env` 的 `TAVILY_API_KEY` 时，内置 `web_search` 走 Tavily（`authMode: api_key`），和装没装 Tavily 的 MCP 服务器无关。
 - `logout`：1 个账号直接退出，多个先让用户选（`login.chooseAccount`）；`LogoutAccount.active` 为 true（omp 说它正被使用）的带"正在使用"徽标（`account-active-<credentialId>`），只有 1 个账号时不弹选择、看不到徽标。
 - 清除 API key 就是退出那条 `api_key` 账号：只有 key 账号时按钮写 `清除 key`，有 OAuth 账号时写 `退出登录`。只有环境变量 / 配置文件的没有退出按钮。
+- 退出时 provider 没确认吊销这次登录（omp 19.4.1 起 `logout` 应答带 `signOutError`）：本机凭据照样删了，弹一条警告 toast `login.signOutUnconfirmed`，omp 的原文放悬停里（`accounts-store.ts` 的 `signOutAccount`）；token 在 provider 那边可能还有效，要用户自己去账号页撤销。没有真机触发过（要 provider 的吊销接口出错）。
 
 ## 多个账号
 
@@ -54,6 +55,7 @@
 
 - 列表（`features/settings/ProvidersSection.tsx`，纯函数在 `src/shared/ui/provider-list.ts`）：搜索按名称和 id 过滤（多个词都要命中）；已配置的（`authenticated`）排前面，组内保持 omp 的顺序。
 - 登录方式（`src/shared/provider-login.ts`）：`get_login_providers` 只有 `{id, name, available, authenticated}`，**没有登录方式字段**（实测 omp 18.12.2，84 个 provider 的 `available` 全是 true），所以按实测分类。方法：隔离 agent 目录、`omp --mode rpc-ui --no-session`、对每个 provider 发 `login`，看 open_url 之后要什么：授权码 / 等浏览器或设备授权 = `oauth`；"Paste your … API key" 输入框 = `api-key`；直接以 "requires interactive prompts which are not supported in RPC mode" 失败 = `terminal`。表里没有的新 provider 按 `oauth` 处理（保留登录按钮，失败有原因）；omp 升级后要重测更新表。
+  - 最近一次重测：omp 19.4.4（2026-12-05），列表 102 个 provider，表外的 22 个逐个发 `login`：10 个粘贴 key、`otari` 要终端，其余是 oauth / 设备授权。`devin-cli` 读本机 Devin CLI 的凭据，没装时 omp 直接报"Run `devin auth login`"，按 oauth 留着按钮，失败原因原样显示。
 - 界面：能填 key 的（`acceptsApiKey`）都有"设置 API key"（已有 `api_key` 账号时"更换 key"），走 `omp auth import`；`oauth` 另有"登录"；`terminal` 的"登录"走"应用内登录"，元信息写"多步登录"。`api-key` 类不走 omp 的 `login`，和"设置 API key"合并。
 
 ## 模型列表

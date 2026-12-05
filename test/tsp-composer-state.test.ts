@@ -5,6 +5,7 @@ import {
   findComposerTargets,
   findPicker,
   parseContextMeter,
+  parseAiCredits,
   parseCost,
   parseSubagentCost,
   parseTokenCount,
@@ -111,6 +112,18 @@ describe("解析函数", () => {
     expect(parseSubagentCost("S629.85 (+1,234.50) ★ 3")).toBe(1234.5);
     expect(parseSubagentCost("$0.01 ↑ ★ 3")).toBe(0);
     expect(parseSubagentCost("(sub)")).toBe(0);
+  });
+
+  it('AI 额度（omp 19.4.1 的 "1.25 cr"）不当美元；只有额度时花费是 0；方括号里分叉前的花费和额度都不算', () => {
+    expect(parseCost("★ 3 1.25 cr")).toBe(0);
+    expect(parseCost("1.25+ cr")).toBe(0);
+    expect(parseCost("(sub) 2.00 cr")).toBe(0);
+    expect(parseCost("$0.42 1.25 cr")).toBe(0.42);
+    expect(parseCost("$0.00 [$3.10 4.00 cr]")).toBe(0);
+    expect(parseAiCredits("★ 3 1,234.50 cr")).toEqual({ credits: 1234.5, partial: false });
+    expect(parseAiCredits("$0.42 1.25+ cr [$3.10 9.00 cr]")).toEqual({ credits: 1.25, partial: true });
+    expect(parseAiCredits("$0.42 [$3.10 9.00 cr]")).toBeNull();
+    expect(parseAiCredits("$0.42 (+0.02)")).toBeNull();
   });
 });
 

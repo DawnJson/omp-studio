@@ -2,11 +2,13 @@
 // 在模块里保存上次结果：再次进入设置页时立即显示，同时后台刷新（登录、退出、终端里改过都会在刷新后体现）。
 // 第一次读（没有缓存）才显示加载态；后台刷新失败不盖掉已有内容，只有没有缓存时才显示错误。
 import { useEffect } from "react";
+import type { TFunction } from "../../../../shared/i18n/index.ts";
 import type { ModelOption, RunnerModel } from "../../../../shared/ipc.ts";
 import type { LoginProvider, LogoutAccount } from "../../../../shared/omp-wire/rpc-wire.generated.ts";
 import type { ProviderKeyEnv } from "../../../../shared/provider-keys.ts";
 import { createCachedLoader, type CachedLoad } from "../../../../shared/ui/cached-loader.ts";
 import { createStore, useStoreValue } from "../../store/create-store.ts";
+import { pushToast } from "../dialogs/toast-store.ts";
 import type { ModelSources } from "./role-options.ts";
 
 interface AccountData {
@@ -55,6 +57,15 @@ export function loadAccounts(force = false): Promise<void> {
 
 export function useAccountLoad(): AccountLoad {
   return useStoreValue(store, (state) => state);
+}
+
+/**
+ * 退出一个账号。provider 没确认吊销登录时（omp 的 `signOutError`）本机凭据已经删了，弹一条警告，
+ * omp 的原文放悬停里：token 在 provider 那边可能还有效，用户要知道去 provider 的账号页撤销。
+ */
+export async function signOutAccount(t: TFunction, providerId: string, credentialId: number): Promise<void> {
+  const unconfirmed = await window.studio.logout(providerId, credentialId);
+  if (unconfirmed !== null) pushToast({ level: "warning", message: t("login.signOutUnconfirmed"), title: unconfirmed });
 }
 
 // 非对话模型单独读：要起一次 omp 命令行（几秒），读不出来也不影响提供商页和对话模型。

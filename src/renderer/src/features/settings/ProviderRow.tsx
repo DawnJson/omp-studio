@@ -14,6 +14,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { KeyIcon, SignIn, SignOut, UserPlus } from "../../icons.tsx";
 import { Badge, Button, IconButton, ListRow } from "../../ui/controls.tsx";
 import { reportError } from "../../ui/errors.ts";
+import { signOutAccount } from "./accounts-store.ts";
 import type { FlowAction } from "./ProviderFlowDialog.tsx";
 import { ProviderLogo } from "./ProviderLogo.tsx";
 import { useAsyncAction } from "./use-async-action.ts";
@@ -73,7 +74,7 @@ export function ProviderRow({
   const signOut = () =>
     accounts.length === 1 && accounts[0]
       ? void run(async () => {
-          await window.studio.logout(provider.id, accounts[0]?.credentialId ?? 0);
+          await signOutAccount(t, provider.id, accounts[0]?.credentialId ?? 0);
           onChanged();
         })
       : onFlow(provider, "accounts");

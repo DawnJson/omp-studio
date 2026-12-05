@@ -8,6 +8,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { Button } from "../../ui/controls.tsx";
 import { Dialog } from "../../ui/Dialog.tsx";
 import { describeError } from "../../ui/errors.ts";
+import { signOutAccount } from "./accounts-store.ts";
 import { AccountsBody, FailedBody, KeyBody, LoginBody, type Flow } from "./ProviderPanels.tsx";
 import { TerminalLoginBody } from "./TerminalLoginBody.tsx";
 import { useAsyncAction } from "./use-async-action.ts";
@@ -142,7 +143,7 @@ export function ProviderFlowDialog({
 
   const signOut = (credentialId: number) =>
     run(async () => {
-      await window.studio.logout(provider.id, credentialId);
+      await signOutAccount(t, provider.id, credentialId);
       finish();
     });
 

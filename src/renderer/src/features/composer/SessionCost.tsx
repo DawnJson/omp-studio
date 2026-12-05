@@ -1,6 +1,6 @@
 // 工具行里发送键左边的本会话费用（omp 状态栏的 cost 段）：get_session_stats 的 cost，按模型目录价格估算，
 // 订阅登录的模型也照样累计（等价 API 价格），并像 omp 一样在后面标 "(sub)"。子代理的花费写在括号里 "(0.12)"
-// （omp 的第一个数不含子代理）。一直显示：新任务草稿、还没有统计时是 $0.00；
+// （omp 的第一个数不含子代理）；服务端报了 AI 额度（Copilot 等，omp 19.4.1 起）时像 omp 一样再写 "1.25 cr"。一直显示：新任务草稿、还没有统计时是 $0.00；
 // 悬停给 token 明细，点开是居中的用量对话框（汇总 + 订阅额度 + 每日用量，UsageDialog）；`/usage`、命令面板"用量"打开的也是它（usage-store）。
 import type { TaskState } from "../../../../shared/ipc.ts";
 import { useT } from "../../i18n/use-t.ts";
@@ -25,6 +25,7 @@ export function SessionCost({
   const open = useUsageDialogOpen();
   const subscription = useSubscription(provider);
   const subagents = usage?.subagentCost ?? 0;
+  const credits = usage?.aiCredits;
   const detail = [
     t(subscription ? "composer.usage.costTipSub" : "composer.usage.costTip"),
     ...(subagents > 0 ? [t("composer.usage.subagents", { cost: formatMoney(subagents) })] : []),
@@ -65,6 +66,13 @@ export function SessionCost({
           <span className="session-cost-sub" data-testid="usage-sub">
             {" "}
             (sub)
+          </span>
+        )}
+        {credits && (
+          <span className="session-cost-sub" data-testid="usage-ai-credits">
+            {" "}
+            {credits.credits.toFixed(2)}
+            {credits.partial ? "+" : ""} cr
           </span>
         )}
       </button>

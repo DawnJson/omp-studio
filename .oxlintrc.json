@@ -159,6 +159,7 @@
     "src/shared/tsp/tsp.generated.ts",
     "src/shared/tsp/shell-viz.generated.ts",
     "src/shared/tsp/shell-trace.generated.ts",
+    "src/shared/tsp/rich-text.generated.ts",
     "src/main/client-accounts/extension/vendor/**"
   ]
 }

@@ -73,13 +73,24 @@ const apiKeyLogin: Readonly<Record<string, true>> = Object.fromEntries(
     "singularityapi-dev",
     "singularityapi-tech",
     "coralbricks",
+    // 实测 omp 19.4.4（2026-12-05）新列出的粘贴 key 的 provider
+    "google",
+    "arkanecloud",
+    "refuseless",
+    "chutes",
+    "bifrost",
+    "liquid",
+    "nace",
+    "modular",
+    "scaleway",
+    "verda",
   ].map((id) => [id, true]),
 );
 
 /**
  * omp 在 RPC 里登录走不完、要走应用内终端登录（`startTerminalLogin`）的 provider：
  * 多数直接拒绝、要求多步交互提示（企业域名、区域、设备码......）；`antigravity-cli` 在 open_url 之后用 secret 提示要授权码，
- * RPC 拒绝后 omp 只报"sign-in failed"（实测 omp 19.1.1，issue #24）。
+ * RPC 拒绝后 omp 只报"sign-in failed"（实测 omp 19.1.1，issue #24；omp 19.4.4 起直接让去终端界面登录）；`otari` 实测 omp 19.4.4 直接拒绝。
  */
 const terminalLogin: Readonly<Record<string, true>> = Object.fromEntries(
   [
@@ -91,6 +102,7 @@ const terminalLogin: Readonly<Record<string, true>> = Object.fromEntries(
     "lm-studio",
     "kiro",
     "antigravity-cli",
+    "otari",
   ].map((id) => [id, true]),
 );
 

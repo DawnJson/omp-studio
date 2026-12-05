@@ -1,5 +1,5 @@
-// omp-studio：此文件从 omp v19.2.1 原样拷贝（只给相对 import 补了扩展名），不要手改。
-// 来源：https://raw.githubusercontent.com/can1357/oh-my-pi/v19.2.1/packages/wire/src/shell-trace.ts
+// omp-studio：此文件从 omp v19.4.4 原样拷贝（只给相对 import 补了扩展名），不要手改。
+// 来源：https://raw.githubusercontent.com/can1357/oh-my-pi/v19.4.4/packages/wire/src/shell-trace.ts
 // 更新：npm run omp:update-wire -- <omp 版本>
 // Copyright (c) 2025 Mario Zechner; Copyright (c) 2025-2026 Can Bölük; Copyright (c) 2026 Stencil Labs, Inc.
 // MIT License，全文见 src/shared/oh-my-pi-LICENSE.txt（随安装包分发到 resources/licenses/oh-my-pi-MIT.txt）。
@@ -125,7 +125,7 @@ export interface ShellTraceUnit {
 	syntax?: unknown;
 	/** Compiler-known wrapper bytes removed from this unit's displayed source. */
 	projection?: number;
-	/** Script a callout (`timeout`, `git`, `xargs`, …) ran for its operands; its calling command stands for it. */
+	/** Script a callout (`timeout`, `git`, `xargs`, …) ran for its operands, or a script file run in place of the program a command named (`ENOEXEC`); its calling command stands for it. */
 	callout?: boolean;
 	/** Command (unit index, node id) that ran this unit's script when the script is not literal in it: `eval "$x"`, `.`, a nested shell's file. */
 	runner?: { unit: number; node: number };
@@ -227,7 +227,10 @@ export interface ShellTrace {
 	t_ns: number;
 	/** The command text given at construction. */
 	script: string;
-	/** Compiled units, in announce order. */
+	/** Compiled units, in announce order. Scripts read at runtime (`.`, `eval`, a nested
+	 * shell's file) are kept for their first 1,024 syntax nodes and 64 KiB of source; every
+	 * later such unit, and every function defined in one, shares one unit without source,
+	 * syntax or nodes, whose events are not journaled. */
 	units: ShellTraceUnit[];
 	/** Newest ≤20,000 semantic/output records, ≤2 MiB visible output and ≤8 MiB retained payload.
 	 * Adjacent output from the same execution may coalesce; its seq changes

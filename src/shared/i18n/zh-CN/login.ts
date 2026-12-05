@@ -3,6 +3,7 @@ import type { MessageEntry } from "../index.ts";
 export const login = {
   signIn: "登录",
   signOut: "退出登录",
+  signOutUnconfirmed: "已在本机退出，但 provider 没确认吊销这次登录",
   addAccount: "添加账号",
   unavailable: "当前不可用",
   opening: "正在打开浏览器…",

@@ -10,6 +10,23 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- Settings → General → Network has a proxy field (http or socks5): checking for updates and downloading omp go through it, so you don't have to turn on the system proxy; leave it empty to keep following the system proxy. (#30)
+- The usage dialog (click the cost in the input box) has a "By model" section: what each model cost and how many tokens it used today, over 7 days, 30 days or the year, biggest spend first; click a day on the heatmap to see just that day.
+- With models billed in AI credits (such as Copilot), the cost in the input box also shows the credits this session used (like `1.25 cr`), as the terminal does.
+- Signing out of a provider now warns you when the provider didn't confirm revoking the sign-in, so you know to revoke it from the provider's account page.
+
+### Fixed
+
+- With models billed in AI credits (such as Copilot), the cost no longer shows the credit count as dollars.
+- Providers new in omp 19.4 that sign in with an API key (Google Gemini, Chutes, Scaleway and others) now show "Set API key" in Settings, and `otari` signs in through the in-app login.
+
+### Changed
+
+- Chinese text in code blocks, tool output and the built-in terminal now uses the monospaced Maple Mono CN: each character is exactly two Latin characters wide, so tables and comments with Chinese stay aligned.
+- The usage card on the new-task page no longer has a "Models" tab; per-model usage now lives in the usage dialog.
+
 ## [0.13.1] - 2026-12-02
 
 ### Added

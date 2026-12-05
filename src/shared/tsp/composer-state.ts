@@ -22,6 +22,7 @@ import {
   type DocSurface,
   type TspDocument,
 } from "./document.ts";
+import type { AiCredits } from "../ipc.ts";
 
 export const COMPOSER_ROLE = "omp.editor";
 const MODEL_ROLE = "omp.composer.model";
@@ -59,6 +60,8 @@ export interface TspComposerInfo {
   cost: number | null;
   /** 子代理的花费：括号里的 "(+0.02)"；没有括号是 0，没有费用节点为 null。 */
   subagentCost: number | null;
+  /** 服务端报的 AI 额度（omp 19.4.1 起，Copilot 等）：费用段里的 "1.25 cr"；没有为 null。 */
+  aiCredits: AiCredits | null;
   /** 模型名后面有闪电图标 = `/fast` 开着。 */
   fast: boolean;
 }
@@ -132,12 +135,20 @@ export function parseContextMeter(props: Readonly<Record<string, unknown>>): Tsp
 }
 
 /**
- * 本会话花费：第一个带小数点的数（omp 总是保留两位小数；`$`、订阅记号 "S" 或图标在它前面）；括号里的子代理增量、★ 高级请求数在后面，不取。
- * 只有 "(sub)" = 订阅、还没花费，算 0。都没有为 null。
+ * omp 费用段里不算美元的部分：方括号里分叉 / 分支前的花费（omp 19.4："$0.42 [$3.10]"）和 AI 额度（omp 19.4.1，
+ * Copilot 这类按服务端额度计费的："1.25 cr"，账单没回来的调用让它成为下限时 "1.25+ cr"）。
+ */
+const FORK_BASELINE = /\[[^\]]*\]/g;
+const AI_CREDITS = /([\d,]*\d\.\d+)(\+?) cr\b/;
+
+/**
+ * 本会话花费：第一个带小数点的数（omp 总是保留两位小数；`$`、订阅记号 "S" 或图标在它前面）；括号里的子代理增量、★ 高级请求数、
+ * 方括号里分叉前的花费、AI 额度都不取。只有 "(sub)" = 订阅、还没花费，或只有 AI 额度，算 0。都没有为 null。
  */
 export function parseCost(text: string): number | null {
-  const match = /(?<![\d(+])([\d,]*\d\.\d+)/.exec(text);
-  if (!match) return /\(sub\)/.test(text) ? 0 : null;
+  const own = text.replace(FORK_BASELINE, "").replace(new RegExp(AI_CREDITS.source, "g"), "");
+  const match = /(?<![\d(+])([\d,]*\d\.\d+)/.exec(own);
+  if (!match) return /\(sub\)/.test(own) || own !== text ? 0 : null;
   const value = Number.parseFloat(match[1]!.replaceAll(",", ""));
   return Number.isFinite(value) ? value : null;
 }
@@ -147,6 +158,14 @@ export function parseSubagentCost(text: string): number {
   const match = /\(\+([\d,]*\d(?:\.\d+)?)\)/.exec(text);
   const value = match ? Number.parseFloat(match[1]!.replaceAll(",", "")) : 0;
   return Number.isFinite(value) ? value : 0;
+}
+
+/** 本会话（含子代理）用掉的 AI 额度："1.25 cr" / "1.25+ cr"（partial：有调用的账单没回来，是下限）；方括号里分叉前的不算。没有为 null。 */
+export function parseAiCredits(text: string): AiCredits | null {
+  const match = AI_CREDITS.exec(text.replace(FORK_BASELINE, ""));
+  if (!match) return null;
+  const credits = Number.parseFloat(match[1]!.replaceAll(",", ""));
+  return Number.isFinite(credits) ? { credits, partial: match[2] === "+" } : null;
 }
 
 /** 文档里的 omp 输入框卡片：dock 里 role `omp.editor` 的节点。composer 被提问/审批替换时没有。 */
@@ -181,6 +200,7 @@ export function deriveComposerInfo(doc: TspDocument): TspComposerInfo | null {
     context: contextNode ? parseContextMeter(contextNode.p) : null,
     cost: usageText === null ? null : parseCost(usageText),
     subagentCost: usageText === null ? null : parseSubagentCost(usageText),
+    aiCredits: usageText === null ? null : parseAiCredits(usageText),
   };
 }
 

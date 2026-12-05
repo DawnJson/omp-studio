@@ -174,6 +174,7 @@ describe("setThinkingLevel：按 omp 的循环点到目标档位", () => {
         context: null,
         cost: null,
         subagentCost: null,
+        aiCredits: null,
         fast: false,
       }),
       chosenKey: () => null,

@@ -74,8 +74,9 @@ const TSP_TERMINAL_FEATURES = ["blobs", "settle", "adopt", "dock", "reduce-motio
  * - `web`（omp 19）：回复里单独一行的 `<iframe src>` 发成 `web` 节点（omp 看 `supports("web")`，否则只是一行说明文字），nodes/web.tsx 画
  *   （沙箱 iframe，安全规则见 docs/architecture/security.md「回答里的内嵌网页」）。
  * 拷新版 tsp.generated.ts 时新种类默认会被声明：先排除，写了组件再放开；出问题时把种类加回这里，omp 就退回旧形状。
+ * - `attachment`（omp 19.4.1，文件名 + 类型图标 + 动作按钮的附件卡）：还没有组件；omp 看 `supports("attachment")`，不声明时照旧发图片卡片和文件链接。
  */
-const UNSUPPORTED_KINDS: ReadonlySet<string> = new Set(["json"]);
+const UNSUPPORTED_KINDS: ReadonlySet<string> = new Set(["json", "attachment"]);
 const TSP_DECLARED_KINDS = TSP_KINDS.filter((kind) => !UNSUPPORTED_KINDS.has(kind));
 
 /** 一个伪终端。和 node-pty 的 IPty 结构兼容（onData 在 `encoding: null` 时给 Buffer）。 */

@@ -69,6 +69,7 @@ export class TspComposerObserver {
     context: null,
     cost: null,
     subagentCost: null,
+    aiCredits: null,
     fast: false,
   };
   #derived: DerivedComposerState = {
@@ -234,7 +235,7 @@ export class TspComposerObserver {
    * 读到之前 token 是 0。不用 stats.db 的 session_rollup：它只在 `omp stats` 运行时才同步，
    * 对正在进行的会话是旧的；会话信息对话框里才用它（session-info/session-stats.ts）。
    */
-  #sessionUsageFor({ cost, subagentCost }: TspComposerInfo): TaskState["sessionUsage"] {
+  #sessionUsageFor({ cost, subagentCost, aiCredits }: TspComposerInfo): TaskState["sessionUsage"] {
     if (cost === null) return null;
     const totals = this.#totals;
     return {
@@ -242,6 +243,7 @@ export class TspComposerObserver {
       cost,
       subagentCost: subagentCost ?? 0,
       premiumRequests: 0,
+      ...(aiCredits !== null && { aiCredits }),
       ...(totals && { requests: totals.requests, wholeTokens: totals.wholeTokens }),
     };
   }
@@ -312,6 +314,7 @@ export class TspComposerObserver {
       context: info.context ?? previous.context,
       cost: info.cost ?? previous.cost,
       subagentCost: info.subagentCost ?? previous.subagentCost,
+      aiCredits: info.aiCredits ?? previous.aiCredits,
       fast: info.fast,
     };
     this.#composer = composer;
