@@ -1,6 +1,6 @@
 import type { MessageEntry } from "../index.ts";
 
-// 用量对话框（点发送键左边的费用打开）：汇总条 + 订阅账号额度 + 近一年每日花费热力图。
+// 用量对话框（点发送键左边的费用打开）：汇总条 + 订阅账号额度 + 近一年每日花费热力图 + 按模型的花费。
 export const usage = {
   loading: "正在读取…",
   "updated.now": "刚刚更新",
@@ -45,4 +45,16 @@ export const usage = {
   "heatmap.less": "少",
   "heatmap.more": "多",
   "heatmap.none": "无",
+  models: "按模型",
+  "models.period": "时段",
+  "models.period.today": "今天",
+  "models.period.week": "7 天",
+  "models.period.month": "30 天",
+  "models.period.year": "一年",
+  "models.clearDay": "取消选中这一天",
+  "models.tokens": "{value} token",
+  "models.count": "{count} 个模型",
+  "models.other": "其他 {count} 个",
+  "models.emptyToday": "今天还没有用量",
+  "models.empty": "这段时间没有用量",
 } as const satisfies Record<string, MessageEntry>;

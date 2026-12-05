@@ -14,7 +14,7 @@
 
 `omp stats --json` 只返回默认 24 小时的汇总（CLI 没有 range 参数），不够一年，所以热力图直接查库。
 
-新任务页用量卡片的"模型"页签（今天按模型）也出自 `readHeatmap`：同一个库、同一次读取，按 `bucket, model, provider` 分组后只留本地日期是 `to` 那天的桶，和按日合计同一口径（各模型加起来就是今天那一格）。`model`、`provider` 两列照 omp 19.4.1 的真实库，自检时一起查（`stats-schema.ts`）。
+用量对话框的"按模型"一节也出自 `readHeatmap`：同一个库、同一次读取，按 `bucket, model, provider` 分组后再按本地日期合并成每天每个模型一条（`modelDays`），和按日合计同一口径（同一天各模型加起来就是那一格）。选时段、点某天只是在渲染进程里对 `modelDays` 按日期范围求和（`shared/ui/usage-models.ts`），不再查库。`model`、`provider` 两列照 omp 19.4.1 的真实库，自检时一起查（`stats-schema.ts`）。
 
 ## 重要：`stats.db` 不会自己更新
 

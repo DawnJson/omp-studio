@@ -1,5 +1,5 @@
-// 用量对话框（点发送键左边的费用打开）的视图：汇总条、账号额度块、每日花费热力图。
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+// 用量对话框（点发送键左边的费用打开）的视图：汇总条、账号额度块、每日花费热力图、按模型的花费。
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type {
   Locale,
   QuotaAccount,
@@ -18,8 +18,10 @@ import {
   summarizeUsage,
   tightestQuota,
 } from "../../../../shared/ui/usage-summary.ts";
+import { modelUsage, periodRange, usagePeriods, type UsagePeriod } from "../../../../shared/ui/usage-models.ts";
 import { useLocale, useT } from "../../i18n/use-t.ts";
-import { Badge } from "../../ui/controls.tsx";
+import { Close } from "../../icons.tsx";
+import { Badge, IconButton, Segmented } from "../../ui/controls.tsx";
 import { useCoarseNow } from "../sidebar/task-time.ts";
 import "./usage.css";
 
@@ -331,8 +333,20 @@ const weekdayRows = new Set([0, 2, 4]);
 /**
  * 热力图本体（不带外框）：左边星期、上面月份、中间格子（按花费着色）、下面"N 天有记录 · 最长连续 N 天"和图例。
  * 画全部周（一年 53 周），格子边长按容器宽度算（铺满、不出横向滚动条）。
+ * 给了 onSelectDay 时点格子选那一天（按模型一节只看那天），再点一次取消；selected 那格加一圈描边。
+ * dim 给了范围时，范围外的格子变淡（按模型一节选了 7 天 / 30 天）。
  */
-export function HeatmapView({ heatmap }: { heatmap: UsageHeatmap }) {
+export function HeatmapView({
+  heatmap,
+  selected = null,
+  dim = null,
+  onSelectDay,
+}: {
+  heatmap: UsageHeatmap;
+  selected?: string | null;
+  dim?: { from: string; to: string } | null;
+  onSelectDay?: (date: string) => void;
+}) {
   const t = useT();
   const locale = useLocale();
   const root = useRef<HTMLDivElement>(null);
@@ -389,7 +403,17 @@ export function HeatmapView({ heatmap }: { heatmap: UsageHeatmap }) {
               </span>
             ))}
           </div>
-          <div className="usage-grid" role="img" aria-label={t("usage.heatmap")}>
+          {/* 点格子是鼠标的快捷方式：键盘用按模型一节的时段按钮，所以格子不做成按钮（一年 365 个 Tab 停留点）。 */}
+          <div
+            className="usage-grid"
+            role="img"
+            aria-label={t("usage.heatmap")}
+            data-selectable={onSelectDay !== undefined || undefined}
+            onClick={(event) => {
+              const date = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset["date"];
+              if (date !== undefined) onSelectDay?.(date);
+            }}
+          >
             {weeks.map((week) => (
               <div key={week[0]?.date} className="usage-week">
                 {week.map(({ date, day, inWindow }) => (
@@ -398,6 +422,9 @@ export function HeatmapView({ heatmap }: { heatmap: UsageHeatmap }) {
                     className="usage-cell"
                     data-level={level(day)}
                     data-empty={!inWindow || undefined}
+                    data-date={inWindow ? date : undefined}
+                    data-selected={date === selected || undefined}
+                    data-dim={(inWindow && dim !== null && (date < dim.from || date > dim.to)) || undefined}
                     title={
                       inWindow
                         ? t("usage.heatmap.day", {
@@ -428,4 +455,113 @@ export function HeatmapView({ heatmap }: { heatmap: UsageHeatmap }) {
       </div>
     </div>
   );
+}
+
+/**
+ * 按模型一节：左边时段（今天 / 7 天 / 30 天 / 一年；热力图上点了某天时前面多一个"那天 ×"，时段按钮都不选中），
+ * 右边这段时间的花费 · token · 模型数；下面每个模型一行：名字（悬停 provider/模型 · 请求数）、比例条（按花费，最长的一行占满）、
+ * token、花费、占比。花费多的在前，最多 MODEL_ROWS 行，更多时最后一行合成灰色的"其他 N 个"。
+ */
+export function ModelUsageView({
+  heatmap,
+  period,
+  day,
+  onPeriod,
+  onClearDay,
+}: {
+  heatmap: UsageHeatmap;
+  period: UsagePeriod;
+  day: string | null;
+  onPeriod: (period: UsagePeriod) => void;
+  onClearDay: () => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const usage = useMemo(() => {
+    const range = day === null ? periodRange(heatmap, period) : { from: day, to: day };
+    return modelUsage(heatmap.modelDays, range.from, range.to);
+  }, [heatmap, period, day]);
+  const top = Math.max(0, ...usage.rows.map((row) => row.share));
+  const dayLabel =
+    day === null ? null : new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(parseDate(day));
+  return (
+    <section className="qm-panel uq-models" data-testid="models-section" aria-label={t("usage.models")}>
+      <div className="uq-models-head">
+        {dayLabel !== null && (
+          <span className="uq-models-day" data-testid="usage-models-day">
+            {dayLabel}
+            <IconButton label={t("usage.models.clearDay")} onClick={onClearDay} testId="usage-models-day-clear">
+              <Close size={12} />
+            </IconButton>
+          </span>
+        )}
+        <Segmented<UsagePeriod | "day">
+          size="sm"
+          value={day === null ? period : "day"}
+          options={usagePeriods.map((value) => ({ value, label: t(`usage.models.period.${value}`) }))}
+          onChange={(next) => {
+            if (next !== "day") onPeriod(next);
+          }}
+          label={t("usage.models.period")}
+          testId="usage-models-period"
+        />
+        <span className="uq-models-total" data-testid="usage-models-total">
+          <strong>{money(locale, usage.costUsd)}</strong>
+          {` · ${t("usage.models.tokens", { value: compact(locale, usage.tokens) })} · ${t("usage.models.count", { count: usage.modelCount })}`}
+        </span>
+      </div>
+      {usage.rows.length === 0 ? (
+        <p className="ctx-note" data-testid="usage-models-empty">
+          {t(day === null && period === "today" ? "usage.models.emptyToday" : "usage.models.empty")}
+        </p>
+      ) : (
+        <ul className="uq-models-list">
+          {usage.rows.map((row, index) => {
+            // 比例条的长度和颜色（主题的图表色，一行一种；合并的"其他"是灰的）走 CSS 变量。
+            const bar = {
+              "--uq-bar": `${top > 0 ? (row.share / top) * 100 : 0}%`,
+              "--uq-bar-color": row.model === null ? "var(--border-strong)" : `var(--chart-${index + 1})`,
+            } as CSSProperties;
+            return (
+              <li
+                key={row.model === null ? "other" : `${row.model.provider}\0${row.model.model}`}
+                className="uq-model"
+                data-testid="usage-model"
+                data-other={row.model === null || undefined}
+                style={bar}
+                title={
+                  row.model === null
+                    ? undefined
+                    : `${row.model.provider}/${row.model.model} · ${t("usage.summary.requests", { count: row.requests, value: compact(locale, row.requests) })}`
+                }
+              >
+                <span className="uq-model-name">
+                  {row.model === null ? (
+                    t("usage.models.other", { count: row.count })
+                  ) : (
+                    <>
+                      <span className="uq-model-id">{row.model.model}</span>
+                      <span className="uq-model-provider">{row.model.provider}</span>
+                    </>
+                  )}
+                </span>
+                <span className="uq-model-bar" aria-hidden="true" />
+                <span className="uq-model-tokens">
+                  {t("usage.models.tokens", { value: compact(locale, row.tokens) })}
+                </span>
+                <span className="uq-model-cost">{money(locale, row.costUsd)}</span>
+                <span className="uq-model-share">{share(row.share)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** 占比：不到 1% 写 "<1%"，不写成 0%。 */
+function share(value: number): string {
+  if (value <= 0) return "0%";
+  return value < 0.005 ? "<1%" : `${Math.round(value * 100)}%`;
 }

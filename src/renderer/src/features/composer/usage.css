@@ -326,6 +326,117 @@
   align-items: center;
   gap: var(--uq-gap);
 }
+/* 热力图点格子选一天（UsageDialog 的按模型一节）：可点的格子是手形，选中那格一圈描边；选了 7 天 / 30 天时范围外的格子变淡 */
+.usage-grid[data-selectable] .usage-cell[data-date] {
+  cursor: pointer;
+}
+.usage-cell[data-selected] {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 0 0 1.5px var(--text);
+}
+.usage-cell[data-dim] {
+  opacity: 0.35;
+}
+
+/* 按模型一节（ModelUsageView）：和热力图之间一条分隔线。头一行 [那天 ×] 时段分段 …… 合计；
+   下面每个模型一行：名字 | 比例条（按花费，最长的一行占满；颜色是主题的图表色，--uq-bar / --uq-bar-color 从 TSX 传进来）| token | 花费 | 占比。
+   各行用 subgrid 共用一套列，数字列上下对齐。 */
+.uq-models {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.uq-models-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.uq-models-day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: var(--control-h-sm);
+  padding-left: var(--space-2-5);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.uq-models-day .ui-icon-btn {
+  color: inherit;
+}
+.uq-models-total {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.uq-models-total strong {
+  color: var(--text);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-strong);
+}
+.uq-models-list {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(4rem, 1fr) max-content max-content max-content;
+  row-gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.uq-model {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: var(--space-4);
+  min-height: var(--control-h-sm);
+  font-size: var(--fs-sm);
+}
+.uq-model-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.uq-model-id {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+}
+.uq-model-provider {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.uq-model[data-other] .uq-model-name {
+  color: var(--text-3);
+}
+.uq-model-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--uq-bar-color) var(--uq-bar), var(--border-subtle) var(--uq-bar));
+}
+.uq-model-tokens,
+.uq-model-cost,
+.uq-model-share {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+.uq-model-tokens,
+.uq-model-share {
+  color: var(--text-2);
+}
+.uq-model-cost {
+  color: var(--text);
+}
 
 /* ───────── 费用点开的用量对话框（UsageDialog：ui/Dialog lg 再加宽到 --dialog-w-xl，className usage-dialog）─────────
    高度跟内容走，没有额度账号时不留空。放不下时只有中间的账号额度滚（2026-11-10 仓库所有者定）：汇总条和热力图钉在上下，

@@ -43,7 +43,7 @@ describe("stats.db 位置", () => {
 });
 
 describe("近一年每日消耗", () => {
-  it("把 omp stats.db 的小时桶按本地日期合并，一年以前的不要；今天按模型合计；库不存在时说明没有库", () => {
+  it("把 omp stats.db 的小时桶按本地日期合并，一年以前的不要；每天按模型合计；库不存在时说明没有库", () => {
     const now = new Date(2026, 9, 18, 15, 0).getTime();
     const dbPath = path.join(dir, "stats.db");
     const db = new DatabaseSync(dbPath);
@@ -68,18 +68,28 @@ describe("近一年每日消耗", () => {
       { date: "2026-10-15", requests: 4, tokens: 4000, costUsd: 1 },
       { date: "2026-10-18", requests: 5, tokens: 4500, costUsd: 2.75 },
     ]);
-    // token 多的在前；只算今天（3 天前的 small 不算）。
-    expect(heatmap.todayModels).toEqual([
-      { model: "big", provider: "p2", requests: 1, tokens: 3000, costUsd: 2 },
-      { model: "small", provider: "p1", requests: 3, tokens: 1500, costUsd: 0.75 },
+    // 每天按模型合计（同一天两个小时桶合并），按日期排（同一天里的先后不管）；没有消耗的不出现。
+    expect(heatmap.modelDays.map((entry) => entry.date)).toEqual([
+      "2025-10-19",
+      "2026-10-15",
+      "2026-10-18",
+      "2026-10-18",
     ]);
+    expect(heatmap.modelDays).toEqual(
+      expect.arrayContaining([
+        { date: "2025-10-19", model: "small", provider: "p1", requests: 1, tokens: 10, costUsd: 0.01 },
+        { date: "2026-10-15", model: "small", provider: "p1", requests: 4, tokens: 4000, costUsd: 1 },
+        { date: "2026-10-18", model: "small", provider: "p1", requests: 3, tokens: 1500, costUsd: 0.75 },
+        { date: "2026-10-18", model: "big", provider: "p2", requests: 1, tokens: 3000, costUsd: 2 },
+      ]),
+    );
     expect(heatmap.from).toBe("2025-10-19");
     expect(heatmap.to).toBe("2026-10-18");
 
     expect(readHeatmap(path.join(dir, "不存在.db"), now)).toMatchObject({
       hasDatabase: false,
       days: [],
-      todayModels: [],
+      modelDays: [],
     });
   });
 });

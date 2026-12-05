@@ -19,10 +19,4 @@ export const empty = {
   usageNoDatabase: "暂无用量",
   usageChart: "近 {weeks} 周每天的 token 用量：本周 {week}，今天 {today}",
   usageLoading: "正在读取用量",
-  usageTabs: "用量视图",
-  usageTabOverview: "概览",
-  usageTabModels: "模型",
-  usageTodayTitle: "今天用量",
-  usageModelsEmpty: "今天还没有用量",
-  usageModelsOther: "其他 {count} 个",
 } satisfies Record<string, MessageEntry>;

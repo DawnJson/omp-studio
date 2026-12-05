@@ -13,7 +13,7 @@ const heatmap = (days: UsageDay[], from = "2025-10-20", to = "2026-10-19"): Usag
   from,
   to,
   days,
-  todayModels: [],
+  modelDays: [],
   hasDatabase: true,
 });
 

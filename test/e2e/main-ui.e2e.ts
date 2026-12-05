@@ -511,7 +511,7 @@ test("空状态、对话里的用量", async () => {
                   from: "2025-12-02",
                   to: "2026-12-01",
                   days: [{ date: "2026-11-30", tokens: 1000, costUsd: 1, requests: 2 }],
-                  todayModels: [],
+                  modelDays: [],
                   hasDatabase: true,
                 }),
               1500,
@@ -659,7 +659,7 @@ test("空状态、对话里的用量", async () => {
     const bodyMetrics = await scrollMetrics(dialogBody);
     expect(bodyMetrics.scrollHeight).toBeLessThanOrEqual(bodyMetrics.clientHeight + 1);
     expect((await overview.boundingBox())?.height ?? 0).toBeLessThan(600 - 96 + 1);
-    const pinned = [overview.getByTestId("usage-summary"), overview.getByTestId("heatmap-section")];
+    const pinned = ["usage-summary", "heatmap-section", "models-section"].map((id) => overview.getByTestId(id));
     const pinnedBefore = await Promise.all(pinned.map((locator) => locator.boundingBox()));
     await quotaScroll.hover();
     await page.mouse.wheel(0, 400);
@@ -673,7 +673,7 @@ test("空状态、对话里的用量", async () => {
     await expectNoOverflow(overview);
     await setLocale(page, "zh-CN");
     await page.setViewportSize({ width: 1200, height: 600 });
-    // 没有额度账号：对话框高度跟内容走，热力图下面不留空。
+    // 没有额度账号：对话框高度跟内容走，最后一块（按模型）下面不留空。
     await launched.app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler("studio:getUsageQuota");
       ipcMain.handle("studio:getUsageQuota", () => ({ generatedAt: Date.now(), accounts: [], unavailable: [] }));
@@ -683,7 +683,7 @@ test("空状态、对话里的用量", async () => {
     await expect(head.getByTestId("usage-syncing")).toHaveCount(0, { timeout: 30_000 });
     const [emptyDialogBox, emptyHeatBox] = await Promise.all([
       overview.boundingBox(),
-      overview.getByTestId("heatmap-section").boundingBox(),
+      overview.getByTestId("models-section").boundingBox(),
     ]);
     // 允许的空 = 正文下内边距（--space-5）+ 12 的余量。
     expect(
@@ -739,45 +739,74 @@ test("空状态、对话里的用量", async () => {
   }
 });
 
-test("新任务页用量卡片：模型页签列出今天每个模型的 token 和费用，多的在前；标题跟着页签换", async () => {
+test("用量对话框按模型：默认今天、花费多的在前；切时段换范围，点热力图某天只看那天", async () => {
   const { launched, cleanup } = await start();
   try {
     const { page } = launched;
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await launched.app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler("studio:getUsageHeatmap");
       ipcMain.handle("studio:getUsageHeatmap", () => ({
         from: "2025-12-04",
         to: "2026-12-03",
-        days: [{ date: "2026-12-03", requests: 3, tokens: 4000, costUsd: 3 }],
-        todayModels: [
-          { model: "big-model", provider: "p2", requests: 1, tokens: 3000, costUsd: 2 },
-          { model: "small-model", provider: "p1", requests: 2, tokens: 1000, costUsd: 1 },
+        days: [
+          { date: "2026-11-20", requests: 1, tokens: 500, costUsd: 5 },
+          { date: "2026-12-03", requests: 5, tokens: 10_000, costUsd: 2.5 },
+        ],
+        modelDays: [
+          { date: "2026-11-20", model: "old-model", provider: "p3", requests: 1, tokens: 500, costUsd: 5 },
+          { date: "2026-12-03", model: "big-model", provider: "p2", requests: 1, tokens: 1000, costUsd: 2 },
+          { date: "2026-12-03", model: "token-heavy", provider: "p1", requests: 4, tokens: 9000, costUsd: 0.5 },
         ],
         hasDatabase: true,
       }));
     });
-    // 卡片在挂载时读一次热力图：重载窗口让它读到上面的数据。
+    // 热力图在新任务页挂载时读一次：重载窗口让它读到上面的数据。
     await page.reload();
-    const card = page.getByTestId("empty-usage");
-    await expect(card).toHaveAttribute("data-state", "ready");
-    await expect(card.getByTestId("empty-usage-chart")).toBeVisible();
-    await expect(card.getByTestId("empty-usage-models")).toBeHidden();
-
-    await card.getByTestId("empty-usage-tabs-models").click();
-    await expect(card.getByRole("heading")).toHaveText(/今天用量|Today/);
-    await expect(card.getByTestId("empty-usage-today-total")).toHaveText("4K tok");
-    const rows = card.getByTestId("empty-usage-model");
+    await page.getByTestId("draft-composer").getByTestId("usage-cost").click();
+    const dialog = page.getByRole("dialog", { name: /用量与额度|Usage and quota/ });
+    const section = dialog.getByTestId("models-section");
+    const period = section.getByTestId("usage-models-period");
+    const rows = section.getByTestId("usage-model");
+    // 默认今天，按花费排：token 少但花费多的 big-model 在前。
+    await expect(period.getByRole("radio", { name: /今天|Today/ })).toHaveAttribute("aria-checked", "true");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("big-model");
-    await expect(rows.nth(0)).toContainText("3K");
     await expect(rows.nth(0)).toContainText("$2.00");
-    await expect(rows.nth(1)).toContainText("small-model");
-    await expect(card.getByTestId("empty-usage-chart")).toBeHidden();
-    await expectNoOverflow(card);
-
-    await card.getByTestId("empty-usage-tabs-overview").click();
-    await expect(card.getByRole("heading")).toHaveText(/本周用量|This week/);
-    await expect(card.getByTestId("empty-usage-chart")).toBeVisible();
+    await expect(rows.nth(0)).toContainText("80%");
+    await expect(rows.nth(1)).toContainText("token-heavy");
+    await expect(section.getByTestId("usage-models-total")).toContainText("$2.50");
+    // 7 天：范围外的格子变淡，11-20 那天不算。
+    await period.getByRole("radio", { name: /7/ }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(dialog.locator('.usage-cell[data-date="2026-11-20"]')).toHaveAttribute("data-dim", "true");
+    await expect(dialog.locator('.usage-cell[data-date="2026-12-03"]')).not.toHaveAttribute("data-dim");
+    // 30 天：11-20 的 old-model 花费最多，排到最前。
+    await period.getByRole("radio", { name: /30/ }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("old-model");
+    await expect(section.getByTestId("usage-models-total")).toContainText("$7.50");
+    // 点热力图那一天：只看那天，前面多一个日期 ×，时段按钮都不选中；× 回到 30 天。
+    const cell = dialog.locator('.usage-cell[data-date="2026-11-20"]');
+    await cell.click();
+    await expect(cell).toHaveAttribute("data-selected", "true");
+    await expect(section.getByTestId("usage-models-day")).toBeVisible();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.nth(0)).toContainText("old-model");
+    await expect(period.locator('[aria-checked="true"]')).toHaveCount(0);
+    await section.getByTestId("usage-models-day-clear").click();
+    await expect(section.getByTestId("usage-models-day")).toHaveCount(0);
+    await expect(period.getByRole("radio", { name: /30/ })).toHaveAttribute("aria-checked", "true");
+    await expect(rows).toHaveCount(3);
+    // 再点同一格两次：选中又取消。没有用量的日子点了是空的。
+    await cell.click();
+    await cell.click();
+    await expect(section.getByTestId("usage-models-day")).toHaveCount(0);
+    await dialog.locator('.usage-cell[data-date="2026-11-01"]').click();
+    await expect(section.getByTestId("usage-models-empty")).toBeVisible();
+    await expectNoOverflow(dialog);
+    await setLocale(page, "en");
+    await expectNoOverflow(dialog);
   } finally {
     await cleanup();
   }
