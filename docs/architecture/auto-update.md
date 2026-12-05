@@ -21,6 +21,17 @@ omp-studio 自己的版本更新，和 omp 的更新是两套（omp 的见 `omp-
 - `STUDIO_UPDATE_URL` 写成 `userData/app-update.yml`（`provider: generic` + 地址 + `updaterCacheDirName`）交给 electron-updater；本机目录由 `src/main/update/local-feed.ts` 在 `127.0.0.1` 的随机端口上只读提供（只给目录第一层的文件），用本机目录时关掉差分下载（这个小服务不支持 Range）。
 - 0.4.16 及以前的版本不会自动更新到用 GitHub 源的版本，要手动装一次。
 
+## 网络代理
+
+设置 -> 通用 -> 网络 -> 代理（issue #30）：`StudioSettings.proxy`，http / https / socks5 地址（`shared/proxy.ts` 校验和规范写法），空着跟随系统代理。`src/main/network/proxy.ts` 在 `loadSettings` 之后把它设到两个 session 上，之后跟着设置变（换代理时关掉旧连接）：
+
+- `defaultSession`：下载 omp（`omp-manager`）、读自定义模型列表。
+- electron-updater 自己的 partition（`autoUpdater.netSession`，`electron-updater`）：检查和下载更新。`startUpdates` 等代理设好再开始第一次检查。
+
+只管 studio 自己联网（仓库所有者定，2026-12-05）：内置浏览器面板（自己的 partition）不走它；omp 子进程不注入 `PI_PROXY`，AI 对话照旧由 omp 读用户自己设的 `PI_PROXY` / `HTTPS_PROXY`（omp 跑在 Bun 上，Bun 的 fetch 不认 `socks5://`）。Chromium 的 socks5 不支持认证，所以地址不收账号密码。
+
+启动参数 `--proxy-server=<地址>` 同样作用于这两个 session，设置里填了代理时以设置为准（Electron 44.10 实测 `resolveProxy`，2026-12-05）。
+
 ## 发一个新版本（装好的应用会自己更新）
 
 1. 在 `CHANGELOG.md` 的"未发布"和 `CHANGELOG.en.md` 的"Unreleased"里记好改动，`npm run release -- <新版本>`（先 `--dry-run`）：改版本号、CHANGELOG、提交、打 tag、`npm run dist`（electron-builder 同时生成 `release\latest.yml`、安装包和 `.blockmap`）。

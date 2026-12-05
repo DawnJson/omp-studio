@@ -5,11 +5,12 @@
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { app } from "electron";
+import { app, type Session } from "electron";
 import type { AppUpdater } from "electron-updater";
 import type { UpdateState } from "../../shared/ipc.ts";
 import { emitEvent } from "../ipc/events.ts";
 import { log } from "../log/log.ts";
+import { proxyReady } from "../network/proxy.ts";
 import { writeFileAtomic } from "../tasks/atomic-write.ts";
 import { finishShutdown } from "../window/shutdown.ts";
 import { localFeedDir, serveFeedDir } from "./local-feed.ts";
@@ -34,6 +35,11 @@ let latest: UpdateState = {
 /** 设置页随时可能读到；服务启动前返回初始状态。 */
 export function getUpdateState(): UpdateState {
   return latest;
+}
+
+/** electron-updater 发请求用的 session（它自己的 partition），代理要单独设（network/proxy.ts）。 */
+export function updaterSession(): Session {
+  return autoUpdater.netSession;
 }
 
 /**
@@ -88,6 +94,8 @@ export async function startUpdates(): Promise<void> {
     log: (message) => log.info(message),
   });
   latest = service.state();
+  // 设置里的代理要先设到 electron-updater 的 session 上，启动后的第一次检查才走它。
+  await proxyReady();
   service.start();
 }
 

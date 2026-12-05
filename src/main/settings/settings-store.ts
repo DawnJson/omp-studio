@@ -18,6 +18,7 @@ import {
   parseFontSize,
   parseOneOf,
   parseLocalePreference,
+  parseProxy,
   parseRecord,
   parseString,
   parseThemePreference,
@@ -41,6 +42,7 @@ const defaults: StudioSettings = {
   toolHeadsOnly: false,
   groupToolCalls: true,
   terminalShell: null,
+  proxy: null,
   fontSize: defaultFontSize,
   petEnabled: true,
   petTalk: true,
@@ -157,6 +159,7 @@ function sanitize(raw: unknown): StudioSettings {
       defaults.groupToolCalls,
     ),
     terminalShell: field(parseTerminalShell, record["terminalShell"], defaults.terminalShell),
+    proxy: field(parseProxy, record["proxy"], defaults.proxy),
     fontSize: field(parseFontSize, record["fontSize"], defaults.fontSize),
     yoloConfirmed: field(
       (value) => parseBoolean(value, "yoloConfirmed"),

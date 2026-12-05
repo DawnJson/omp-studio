@@ -246,6 +246,8 @@ export interface StudioSettings {
   groupToolCalls: boolean;
   /** 内置终端起哪个 shell（可执行文件的绝对路径）；null = 自动（Windows 先 pwsh 再 Windows PowerShell，其他平台 $SHELL）。只影响 studio 的终端，omp 的 bash 工具不受影响。 */
   terminalShell: string | null;
+  /** 应用自己联网（检查更新、下载 omp、读模型列表）用的代理，规范写法 `scheme://host[:port]`（shared/proxy.ts）；null = 跟随系统代理。内置浏览器和 omp 子进程不受影响（issue #30）。 */
+  proxy: string | null;
   /** 整个软件的字号（正文 pt，fontSizeSteps 之一），默认 15；页面缩放 = fontSize / 15。 */
   fontSize: number;
   /** 用户确认过"全自动"。 */
@@ -1158,6 +1160,8 @@ export interface StudioInvokeApi {
   setGlass(on: boolean): Promise<void>;
   /** 整个软件的字号（正文 pt，fontSizeSteps 之一）：主进程 webContents.setZoomFactor(字号 / 15)。 */
   setFontSize(size: number): Promise<void>;
+  /** 应用自己联网用的代理（http / https / socks5 地址，见 shared/proxy.ts）；null 跟随系统代理。地址不合法时 reject。 */
+  setProxy(url: string | null): Promise<void>;
   /** 用系统浏览器打开链接；只接受 http/https。 */
   openExternal(url: string): Promise<void>;
   /** 在资源管理器里打开 userData/logs。 */
@@ -1837,6 +1841,7 @@ export const invokeNames = {
   chooseBackdropImage: true,
   setGlass: true,
   setFontSize: true,
+  setProxy: true,
   openExternal: true,
   openLogsFolder: true,
   exportDiagnostics: true,

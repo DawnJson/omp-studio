@@ -15,6 +15,7 @@ import {
   type TaskThinkingLevel,
 } from "../../shared/ipc.ts";
 import { isThemeName, type ThemePreference } from "../../shared/themes.ts";
+import { normalizeProxyUrl } from "../../shared/proxy.ts";
 import {
   parseBuiltinCommand,
   parseTaskCommand,
@@ -146,6 +147,15 @@ export function parseExternalUrl(value: unknown): string {
   if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:"))
     throw new IpcValidationError("url 只能是 http 或 https");
   return parsed.href;
+}
+
+/** 设置里的代理：null（跟随系统代理）或 http / https / socks5 地址；返回规范写法。 */
+export function parseProxy(value: unknown): string | null {
+  if (value === null) return null;
+  const normalized = normalizeProxyUrl(parseString(value, "proxy", limits.urlMaxChars));
+  if (normalized === null)
+    throw new IpcValidationError("proxy 必须是 http / https / socks5 地址（不带账号密码和路径）");
+  return normalized;
 }
 
 const imageMimeTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;

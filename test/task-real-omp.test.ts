@@ -75,6 +75,7 @@ describe.skipIf(!enabled)("真实 omp", () => {
         toolHeadsOnly: false,
         groupToolCalls: true,
         terminalShell: null,
+        proxy: null,
         fontSize: 15,
         yoloConfirmed: false,
         petEnabled: false,

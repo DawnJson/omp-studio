@@ -99,6 +99,11 @@ export const settings = {
   terminalShell: "Shell",
   "terminalShell.auto": "Automatic",
   "terminalShell.choose": "Choose file…",
+  network: "Network",
+  proxy: "Proxy",
+  "proxy.desc":
+    "Used to check for updates and download omp. Leave empty to use the system proxy. AI chats and the built-in browser aren't affected.",
+  "proxy.invalid": "Use http://host:port or socks5://host:port",
   fontSize: "Text size",
   search: "Search settings",
   "search.hint": "Search by name, description or key",

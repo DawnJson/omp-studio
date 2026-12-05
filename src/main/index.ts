@@ -1,17 +1,18 @@
 // 主进程入口：单实例、userData 测试覆盖、设置、会话安全、注册 IPC、打开主窗口、托盘常驻、退出流程。
-import { app, Menu } from "electron";
+import { app, Menu, session } from "electron";
 import { prepareAccountExtension } from "./client-accounts/prepare.ts";
 import { registerIpcHandlers } from "./ipc/register.ts";
 import { applyOmpStartupDefaults } from "./ipc/omp-handlers.ts";
 import { initLog } from "./log/instance.ts";
 import { prewarmToolbarData } from "./service/default-model.ts";
 import { log } from "./log/log.ts";
+import { installProxy } from "./network/proxy.ts";
 import { fixLoginPath } from "./platform/darwin/login-path.ts";
 import { holdSpawnsUntil } from "./platform/spawn-gate.ts";
 import { loadSettings } from "./settings/settings-store.ts";
 import { startPet } from "./pet/pet-service.ts";
 import { getTaskPool } from "./tasks/runtime.ts";
-import { startUpdates } from "./update/instance.ts";
+import { startUpdates, updaterSession } from "./update/instance.ts";
 import { installAppProtocol, registerAppScheme } from "./window/app-protocol.ts";
 import { installPreviewProtocol } from "./window/preview-protocol.ts";
 import { installHideOnClose } from "./window/hide-on-close.ts";
@@ -64,6 +65,7 @@ if (!app.requestSingleInstanceLock()) {
     installPreviewProtocol();
     installSessionSecurity(isAppUrl);
     loadSettings();
+    installProxy([session.defaultSession, updaterSession()]);
     // 下面两件事和窗口同时做，不挡首帧；起子进程（omp、git、终端）的地方先等它们做完（platform/spawn-gate.ts）。
     // 账号型 provider 的扩展写进 omp 的扩展目录：之后起的 omp 进程自动加载它。
     holdSpawnsUntil(prepareAccountExtension());

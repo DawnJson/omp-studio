@@ -3,6 +3,7 @@
 import { app, net } from "electron";
 import path from "node:path";
 import { emitEvent } from "../ipc/events.ts";
+import { proxyReady } from "../network/proxy.ts";
 import { findOmpOnPath, inspectOmp, type OmpInstall } from "../omp/discover.ts";
 import { addToUserPath, pathContains, readUserPath } from "../platform/win32/user-path.ts";
 import { spawnsReady } from "../platform/spawn-gate.ts";
@@ -61,9 +62,14 @@ export function ompManager(): OmpManager {
   manager ??= new OmpManager({
     root: managedRoot(),
     stateFile: path.join(app.getPath("userData"), "omp-studio-state.json"),
-    // net.fetch 走 Chromium 网络栈，自动用系统代理（国内常见）。
-    fetch: (url, init) =>
-      net.fetch(url, { ...(init?.headers && { headers: init.headers }), ...(init?.signal && { signal: init.signal }) }),
+    // net.fetch 走 Chromium 网络栈：用设置里的代理，没设时用系统代理（国内常见）。
+    fetch: async (url, init) => {
+      await proxyReady();
+      return net.fetch(url, {
+        ...(init?.headers && { headers: init.headers }),
+        ...(init?.signal && { signal: init.signal }),
+      });
+    },
     baseUrl: process.env["PI_BUILD_URL"],
     findOnPath: () => findOmpOnPath(),
     inspect: (exePath) => inspectOmp(exePath, startupCache()),

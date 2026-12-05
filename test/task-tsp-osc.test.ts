@@ -37,6 +37,7 @@ const settings = (): StudioSettings => ({
   toolHeadsOnly: false,
   groupToolCalls: true,
   terminalShell: null,
+  proxy: null,
   fontSize: 15,
   yoloConfirmed: false,
   petEnabled: false,

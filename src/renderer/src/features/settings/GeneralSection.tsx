@@ -1,5 +1,5 @@
 // 设置 -> 通用：外观（主题画廊；背景图、浓度、毛玻璃、语言、字号、减少动效、选中即复制）；桌面宠物（显示、说话、花费）；通知与回顾（omp 的 ask / completion / error 通知、空闲回顾 + studio 的完成提示音）；
-// 任务运行中发消息的方式（studio 的 Enter + omp 的插话/稍后处理方式）；终端 shell；快捷键（只读；studio 的键，加转发给 omp 的键）。
+// 任务运行中发消息的方式（studio 的 Enter + omp 的插话/稍后处理方式）；终端 shell；网络（应用自己联网用的代理）；快捷键（只读；studio 的键，加转发给 omp 的键）。
 // 各组共用一套列（Cells.tsx 的 Groups），只占一行的小组并排；格子排法见 settings.css 的 .st-cells。
 import { Fragment, useEffect, useState } from "react";
 import {
@@ -12,11 +12,12 @@ import {
 } from "../../../../shared/ipc.ts";
 import type { MessageKey } from "../../../../shared/i18n/index.ts";
 import type { PetSpend, VoiceSpend } from "../../../../shared/pet/model.ts";
+import { normalizeProxyUrl } from "../../../../shared/proxy.ts";
 import { chordKeys } from "../../../../shared/tsp/omp-keybindings.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { shortcutKeys } from "../../app/platform-keys.ts";
 import { useAppInfo, useSettings } from "../../store/index.ts";
-import { Badge, Button, Row, SectionHead, Segmented, Switch } from "../../ui/controls.tsx";
+import { Badge, Button, Row, SectionHead, Segmented, Switch, TextField } from "../../ui/controls.tsx";
 import { reportError } from "../../ui/errors.ts";
 import { Select } from "../../ui/Select.tsx";
 import { formatCount, formatMoney } from "../composer/usage-format.ts";
@@ -107,6 +108,55 @@ const shortcuts: { label: MessageKey; keys: string[] }[] = [
   { label: "shortcut.reviewHunks", keys: ["N / P"] },
   { label: "shortcut.reviewLayout", keys: ["V"] },
 ];
+
+/** 代理地址：失焦或 Enter 时保存（边打边存会把半截地址设上去）；格式不对就地报错、不存；清空 = 跟随系统代理。 */
+function ProxyRow({ value }: { value: string | null }) {
+  const t = useT();
+  const saved = value ?? "";
+  const [draft, setDraft] = useState(saved);
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    setDraft(saved);
+    setInvalid(false);
+  }, [saved]);
+  const commit = () => {
+    const normalized = draft.trim() === "" ? null : normalizeProxyUrl(draft);
+    const bad = draft.trim() !== "" && normalized === null;
+    setInvalid(bad);
+    if (bad) return;
+    setDraft(normalized ?? "");
+    if (normalized !== value) void window.studio.setProxy(normalized).catch((error: unknown) => reportError(t, error));
+  };
+  return (
+    <Row label={t("settings.proxy")} info={t("settings.proxy.desc")}>
+      {(labelId) => (
+        <>
+          <TextField
+            size="sm"
+            mono
+            width={260}
+            value={draft}
+            invalid={invalid}
+            placeholder="http://127.0.0.1:7890"
+            aria-labelledby={labelId}
+            onChange={(next) => {
+              setDraft(next);
+              setInvalid(false);
+            }}
+            onBlur={commit}
+            onKeyDown={(event) => event.key === "Enter" && commit()}
+            testId="setting-proxy"
+          />
+          {invalid && (
+            <span className="cfg-note cfg-error" role="alert" data-testid="setting-proxy-error">
+              {t("settings.proxy.invalid")}
+            </span>
+          )}
+        </>
+      )}
+    </Row>
+  );
+}
 
 export function GeneralSection() {
   const t = useT();
@@ -397,6 +447,12 @@ export function GeneralSection() {
               </>
             )}
           </Row>
+        </Cells>
+      </Group>
+      <Group>
+        <SectionHead title={t("settings.network")} />
+        <Cells>
+          <ProxyRow value={settings?.proxy ?? null} />
         </Cells>
       </Group>
       <Group id="settings-shortcuts" tabIndex={-1} packable={false}>

@@ -143,6 +143,7 @@ describe.skipIf(!enabled)("自定义模型 × 真实 omp", () => {
         toolHeadsOnly: false,
         groupToolCalls: true,
         terminalShell: null,
+        proxy: null,
         fontSize: 15,
         yoloConfirmed: false,
         petEnabled: false,

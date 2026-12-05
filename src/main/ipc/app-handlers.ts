@@ -41,6 +41,7 @@ import {
   parseLocalePreference,
   parseFontSize,
   parseOneOf,
+  parseProxy,
   parseRecord,
   parseThemePreference,
 } from "./validate.ts";
@@ -59,6 +60,7 @@ export const appHandlers: HandlerGroup<
   | "chooseBackdropImage"
   | "setGlass"
   | "setFontSize"
+  | "setProxy"
   | "openExternal"
   | "openLogsFolder"
   | "exportDiagnostics"
@@ -97,6 +99,7 @@ export const appHandlers: HandlerGroup<
   chooseBackdropImage: () => chooseBackdropImage(getMainWindow()),
   setGlass: async (value) => updateSettings({ glass: parseBoolean(value, "glass") }),
   setFontSize: async (value) => updateSettings({ fontSize: parseFontSize(value) }),
+  setProxy: async (value) => updateSettings({ proxy: parseProxy(value) }),
   openExternal: async (value) => shell.openExternal(parseExternalUrl(value)),
   openLogsFolder: () => openLogsFolder(),
   exportDiagnostics: () => exportDiagnostics(),
