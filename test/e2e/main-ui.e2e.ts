@@ -67,6 +67,36 @@ test("界面字体是打包的 Geist / Geist Mono：第一帧之前两个字体�
   }
 });
 
+test("等宽区的中文是打包的 Maple Mono CN：汉字、全角标点正好两个英文字符宽，中英混排对得齐", async () => {
+  const launched = await launchApp({ STUDIO_TEST_OMP: testOmp(fixture) });
+  try {
+    const { page } = launched;
+    await expect(page.getByTestId("empty-state")).toBeVisible();
+    // 字体文件没打进去、路径或 unicode-range 写错时，汉字静默落回微软雅黑（只有 1.67 个英文字符宽），只能量出来。
+    const widths = await page.evaluate<{ cjk: number; punct: number; latin: number; faces: string[] }>(`(async () => {
+      const mono = getComputedStyle(document.documentElement).getPropertyValue("--font-mono");
+      await document.fonts.load("13px " + mono, "中");
+      const measure = (text) => {
+        const span = document.createElement("span");
+        span.style.font = "13px " + mono;
+        span.style.whiteSpace = "pre";
+        span.textContent = text;
+        document.body.append(span);
+        const width = span.getBoundingClientRect().width;
+        span.remove();
+        return width;
+      };
+      const faces = [...document.fonts].filter((face) => face.family.includes("Maple")).map((face) => face.status);
+      return { cjk: measure("中文表格"), punct: measure("，：（）"), latin: measure("abcdefgh"), faces };
+    })()`);
+    expect(widths.faces).toEqual(["loaded"]);
+    expect(widths.cjk).toBeCloseTo(widths.latin, 1);
+    expect(widths.punct).toBeCloseTo(widths.latin, 1);
+  } finally {
+    await launched.close();
+  }
+});
+
 test("输入框：上面输入区、下面工具行，同一块底上没有分隔线，控件和输入区之间有留白", async () => {
   const { launched, cleanup } = await start();
   try {

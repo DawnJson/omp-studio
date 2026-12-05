@@ -19,8 +19,8 @@
 
 | 决定 | 采用 | 理由 |
 |---|---|---|
-| 字体来源 | 打包 Geist（正文、标题）+ Geist Mono（代码、路径、内置终端），中文用系统的微软雅黑 UI（仓库所有者 2026-10-21 定，照 Tern） | 字体文件、`@font-face` 和来源说明在 `tokens.css` 文件头；SIL OFL 1.1，许可证随安装包放在 `resources/licenses/`。`main.tsx` 在第一帧之前 `document.fonts.load` 两个字体栈：第一帧就是最终字体，xterm 打开时量到的是 Geist Mono 的字符宽度。Tern 的等宽是 Berkeley Mono（商业授权，不能打包），用同家族的 Geist Mono 代替 |
-| 字体栈顺序 | [Calm/Bold 一致] Latin 在前，CJK 在后 | 浏览器逐字符回退，汉字走雅黑，两边字形互不污染 |
+| 字体来源 | 打包 Geist（正文、标题）+ Geist Mono（代码、路径、内置终端），中文用系统的微软雅黑 UI（仓库所有者 2026-10-21 定，照 Tern）；等宽区的中文改用打包的 Maple Mono CN（所有者定，2026-12-05） | 字体文件、`@font-face` 和来源说明在 `tokens.css` 文件头；SIL OFL 1.1，许可证随安装包放在 `resources/licenses/`。`main.tsx` 在第一帧之前 `document.fonts.load` 两个字体栈：第一帧就是最终字体，xterm 打开时量到的是 Geist Mono 的字符宽度。Tern 的等宽是 Berkeley Mono（商业授权，不能打包），用同家族的 Geist Mono 代替。Maple Mono CN 的汉字宽正好两个 Geist Mono 字符，代码块里中英混排的表格对得齐（雅黑的汉字只有 1.67 个字符宽，列会错开）；英文不换成 OpenMono 等别的等宽字体，和正文的 Geist 保持一家 |
+| 字体栈顺序 | [Calm/Bold 一致] Latin 在前，CJK 在后 | 浏览器逐字符回退，汉字走雅黑（等宽区走 Maple Mono CN），两边字形互不污染 |
 | 字号体系 | [融合] 命名用 `--fs-*`/`--lh-*`（Bold），数值取两边公共部分；正文 15px | 颜色里已有 `--text` 系列，字号再叫 `--text-sm` 会撞名。正文 15px 两边一致，中文行高 27、英文 24 |
 | 字重 | [Bold] 状态不靠字重；500 只给 Latin 标签；中文标题用 600 | 雅黑 UI 只有 400/700，500 会回落，列表宽度与省略号位置会跳。Calm 的“选中行标题 500”被否决 |
 | 间距 | [Calm] `--space-N` = N×4px，外加半档 `-0-5/-1-5/-2-5/-3-5` | 比 Bold 的非线性命名直观；半档是为了组件内边距（6/10/14）也能走 token |

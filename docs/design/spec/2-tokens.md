@@ -20,6 +20,7 @@
 ## 2.2 字体
 
 - `--font-sans`（正文/UI）、`--font-display`（仅 ≥20px：新任务页标题、设置页标题）、`--font-mono`（代码、命令、路径）。
+- `--font-mono` 的中文是打包的 Maple Mono CN（所有者定，2026-12-05）：汉字宽正好是两个 Geist Mono 字符，代码块、工具输出里的中英混排表格对得齐；英文仍是 Geist Mono。只在页面出现中日文时才读（`unicode-range`），见 `tokens.css` 文件头。
 - 三个字体栈在最后的通用族之前都接彩色 emoji 字体（3.1，`direction-3.1.md` §2 行 14）：任务标题等文字里的 emoji 不显示成方框。
 - 代码元素：`font-variant-ligatures: none`；计时、计数、百分比加 `font-variant-numeric: tabular-nums`。
 - `<html lang>` 随界面语言切换（`zh-CN` / `en`），`:root:lang(zh)` 里的行高变量因此生效；**不用 JS 切换行高**。
