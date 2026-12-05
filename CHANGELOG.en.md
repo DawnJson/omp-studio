@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-05
+
 ### Added
 
 - Settings → General → Network has a proxy field (http or socks5): checking for updates and downloading omp go through it, so you don't have to turn on the system proxy; leave it empty to keep following the system proxy. (#30)
