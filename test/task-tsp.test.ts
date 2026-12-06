@@ -764,11 +764,42 @@ describe("任务池：TSP 任务", () => {
         whenBusy: "steer",
       }),
     ).rejects.toThrow("Image not found at C:/missing.png");
-    const submitted = readFileSync(h.log, "utf8")
+    const records = readFileSync(h.log, "utf8")
       .split("\n")
       .filter((line) => line !== "")
-      .some((line) => (JSON.parse(line) as LogRecord).body?.["act"] === "submit");
-    expect(submitted).toBe(false);
+      .map((line) => JSON.parse(line) as LogRecord);
+    expect(records.some((record) => record.body?.["act"] === "submit")).toBe(false);
+    // 没发出去：这次落的临时文件删掉（发出去的留到任务移除）。
+    const pasted = String(records.find((record) => record.kind === "keys")?.data);
+    const staged = pasted.slice('\x1b[200~"'.length, -'"\x1b[201~'.length);
+    expect(staged).toMatch(/\.png$/);
+    expect(existsSync(staged)).toBe(false);
+  }, 60_000);
+
+  it("带图片的 prompt 和切模型这类界面操作排队：切模型还在等选择器时不往 omp 填字、粘贴，等它结束才发", async () => {
+    const h = await harness();
+    h.next.fixture = "image-attach";
+    const created = await h.pool.createTask({ projectId: h.projectId });
+    await h.events.until(created.id, (state) => state.status === "idle");
+    // 录制里没有模型选择器：切模型点了模型胶囊后一直等选择器，直到超时。粘贴是裸按键，若同时进行会打进选择器的过滤框。
+    let switchSettled = false;
+    const switched = h.pool.setTaskModel(created.id, flashKey).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    void switched.finally(() => {
+      switchSettled = true;
+    });
+    const sending = h.pool.sendPrompt(created.id, {
+      text: "Describe the color of this image in one short sentence. [Image #1, 64x64] ",
+      images: [{ mimeType: "image/png", data: "AA==" }],
+      whenBusy: "steer",
+    });
+    await waitForLog(h.log, (records) => records.some((record) => record.body?.["ev"] === "edit"));
+    expect(switchSettled).toBe(true);
+    expect(String(await switched)).toContain("model picker did not open");
+    await sending;
+    await h.events.until(created.id, (state) => state.status === "idle" && state.lastTurn !== null);
   }, 60_000);
 
   it("omp 还没起来时 resizeTsp 不报错，列数记下来，进程起来就用它", async () => {

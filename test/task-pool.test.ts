@@ -398,6 +398,20 @@ describe("任务池：启动过程中的归档和退出（不留孤儿进程、�
     expect(events.statuses(created.id)).not.toContain("error");
   }, 60_000);
 
+  it("buildLaunch 还在等时关标签页（closeTask）：等启动中止再返回，放行后不 spawn，任务是 stopped", async () => {
+    // 起进程前（检查会话、建启动参数、排队等 pty 锁）任务还没有进程：closeTask 不能当成"没有进程"直接返回，否则进程照样起来、没有标签页管它。
+    const gate = Promise.withResolvers<void>();
+    const spawned = markerCommand("close-during-start");
+    const { pool, events, projectId } = await pendingPool(gate.promise, spawned);
+    const created = await pool.createTask({ projectId });
+    const closed = pool.closeTask(created.id);
+    gate.resolve();
+    await closed;
+    expect(pool.listTasks()[0]?.status).toBe("stopped");
+    expect(await exists(spawned.marker)).toBe(false);
+    expect(events.statuses(created.id)).not.toContain("error");
+  }, 60_000);
+
   it("握手进行中归档：已 spawn 的进程被关掉，不进 error，也不再推状态", async () => {
     // 一个起来就不回 hello 的"omp"：握手卡住，进程活着。
     const pidFile = path.join(scratch, "stuck-handshake.pid");

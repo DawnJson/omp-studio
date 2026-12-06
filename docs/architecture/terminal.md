@@ -40,7 +40,7 @@ IPC（`src/shared/ipc.ts`，参数上限在 `limits`、校验在 `input.ts`）�
 2. 主进程：该键已有活着的终端 → **复用**：改成新尺寸，丢掉还没发出去的批次（已经在 backlog 里，否则界面收到两遍），重新订阅，返回 `reopened: true` 和 backlog；渲染进程 `reset()` 后写入 backlog 还原屏幕。否则 **新起**：解析目录、校验目录存在，起 shell，`reopened: false`（已订阅）。同一个键并发的 `openTerminal` 共用一次 spawn。
 3. 渲染进程在 `openTerminal` 返回之前先订阅事件并缓冲：新起的终端，缓冲的输出照写；复用的，缓冲丢弃（backlog 已覆盖）。主进程里"取 backlog"和"返回结果"在同一个同步段，之后的输出才会走事件。
 4. **隐藏面板 ≠ 结束 shell**：面板卸载只释放 xterm 并 `unsubscribeTerminal`，shell 继续在主进程里跑，输出继续进 backlog，但不经 IPC 发给渲染进程（没人显示）。再打开 = 第 2 步的复用，backlog 还原屏幕。卸载和再挂载的 IPC 按发出顺序处理（两个 handler 都只 await 同一个已就绪的管理器），先退订后订阅。新起的终端还没起好时到达的退订先记下，起好时不订阅；之后任何一次 `openTerminal`（包括并入同一次 spawn 的）把记下的退订清掉，所以 React StrictMode 在开发版里"挂载 → 卸载 → 挂载"最后仍是订阅的。面板的打开状态按终端键（任务或草稿）记在内存里（切到别的任务再回来仍是开着的），重启应用后默认收起。
-5. shell 自己退出：主进程先把剩余批次发出去，再发 `terminalExit`，并把这个终端从表里摘掉；界面追加一行灰色提示，按任意键调用 `openTerminal` 在同一目录起新的（新屏幕，不保留旧输出）。重启按钮 = `closeTerminal` + `openTerminal`。
+5. shell 自己退出：主进程先把剩余批次发出去，再发 `terminalExit`，并把这个终端从表里摘掉；之后在 pty 锁里 `pty.kill()`（进程已经没了，只为释放 node-pty 读输出的那一侧，Windows 上是 conout 的 worker 线程）。界面追加一行灰色提示，按任意键调用 `openTerminal` 在同一目录起新的（新屏幕，不保留旧输出）。重启按钮 = `closeTerminal` + `openTerminal`。`closeAll()` 之后（应用在退出）`openTerminal` 一律拒绝。
 6. 结束：`closeTerminal`、任务归档（`TaskPool.archiveTask`）、丢弃 worktree（`discardWorktree`）、应用退出（`registerShutdownHook`）。任务池通过 `PoolDeps.beforeTaskClose` 在关 omp **之前**等终端被结束；丢弃 worktree 时这一步保证目录不再被占用。正在起的终端被结束时，等它起好再结束，不留孤儿。
 
 ## cwd 规则

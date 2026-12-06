@@ -46,8 +46,8 @@ omp 没有文件附件占位符；它读文件靠 `@path` 提及（`@` 补全插
 
 和 Tern 一样用 omp 的"粘贴图片路径"附件（`tsp-runner.ts` 的 `#sendWithImages`，`shared/tsp/image-paste.ts`），不用 `@"<临时文件>"` 提及：提及会让 omp 用 read 工具读图，对话里多出 "Read <路径> (image)" 行、用户气泡里是那串路径。
 
-1. 图片写成 `os.tmpdir()/omp-studio-images/<任务 id>/` 下的临时文件（任务移除时删目录）。
-2. 按 `[Image #N, …]` 占位符把消息拆成文字段和图片（`imagePasteParts`；图片后面那段开头的一个空格去掉，omp 的占位自带尾随空格；没被引用的图片接在最后）。期间 `#editorClaims` 让通用回填（`#syncEditorText`）让开；omp 输入框里先有的文字先清掉。
+1. 和切模型、回溯这些界面操作排队（`#exclusive`）：粘贴是裸按键，别的操作打开的选择器会把它当成过滤文字。排到之后重新等输入框，再把图片写成 `os.tmpdir()/omp-studio-images/<任务 id>/` 下的临时文件。发出去的留到任务移除时删整个目录；报错没发出去的当场删。主进程崩溃留下的目录由启动时的 `pruneStagedImages` 清：开发版、装好的 studio、另一个实例共用这个根目录，所以只删一天没动过的子目录。
+2. 按 `[Image #N, …]` 占位符把消息拆成文字段和图片（`imagePasteParts`；图片后面那段开头的一个空格去掉，omp 的占位自带尾随空格；没被引用的图片接在最后）。期间 `#editorClaims`（`#exclusive` 计入）让通用回填（`#syncEditorText`）让开；omp 输入框里先有的文字先清掉。
 3. 依次：文字段用 `edit` 追加到 omp 输入框末尾（等文字变了）；图片往 pty 写一次括号粘贴 `ESC[200~"<路径>"ESC[201~`（路径用正斜杠），等输入框上方多一个带 `image` 的 `omp.composer.chip`。**只以 chip 出现为成功**；超时没挂上图片时，期间有新的状态 toast 就以最后一条的原文报错（omp 18.13.1 源码里粘贴失败的几种：`Image not found at …`、`Pasted path is not a supported image` 等），没有就报 `omp did not attach the image`。不能见到新 toast 就报错：新任务的 omp 起来约一秒后会弹 MCP 挂载通知 `xdev: xd://: mounted …`（omp 18.13.1 实测，正好落在粘贴和挂图之间），后台作业结束也弹 toast。
 4. `action submit`（`act: "submit"`），等 omp 清空输入框再放开通用回填（否则刚发出的文字会被当成 omp 的预填搬回 studio 的输入框）。
 5. **排队后点 Edit / Esc 撤回带图片的插话**（Edit 是 omp 18.12.6 实测，`fixtures/tsp/queue-edit-image.jsonl`；Esc 走同一个取回函数，带图片的没有单独录制）：omp 把文字放回它的输入框（图片位置还是图标 + ` #N` 占位），图片重新挂成 `omp.composer.chip`，blob 是发的时候就收到过的那份 webp（不重发）。主进程清空 omp 输入框之前先读出图片（`editorDraft`，`shared/tsp/image-paste.ts`）：按 chip 里 `image` 节点的 `alt` 把文字里的占位换成 `[Image #k]`，blob 解码成 `PromptImage`；经 `composerPrefill` 事件（Edit、Ctrl+R 等 omp 自己往输入框写的）或停止时的 `steering`（Esc）回到 studio 的输入框，成为附件卡片 + 芯片。

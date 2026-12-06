@@ -10,6 +10,14 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- Closing a task's tab while it is still starting now ends its omp process instead of leaving it running in the background.
+- Stopping a task whose process exits at the same moment no longer causes an error.
+- Sending a message with images while switching models or rewinding no longer pastes the images into the open picker; image temp files that were not sent are deleted right away, and ones left behind by a crash are cleaned up on the next launch.
+- When the shell in the built-in terminal exits on its own, its resources are released; quitting the app while a terminal is opening no longer leaves a process behind.
+- Deleting a task with a worktree now recognizes that another task still uses that worktree even when the path differs in letter case or slashes, and keeps it.
+
 ## [0.13.2] - 2026-12-05
 
 ### Added

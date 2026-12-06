@@ -63,7 +63,7 @@ omp 不给的数据从会话文件补（只读，不写 `~/.omp`）：每轮的�
 ## 进程的生命周期
 
 - 任务的标签页开着，进程就一直活着；关标签页（`closeTask` → `TaskPool.closeTask`）才结束进程。不按空闲时间关，也不限同时存活的进程数（所有者定，2026-11-25）。
-- `closeTask`：结束进程，任务和最后一份快照留着（stopped），前台任务、忙着的任务（在跑、在等你、后台还有工作）也关；任务忙时由渲染进程在关标签页前确认。没有进程时什么也不做。再打开它（`openTask`）或发消息（`sendPrompt` 先 `start`）时 `--resume` 同一个会话文件。要在终端里接着用这个会话时先在 studio 关掉它的标签页，否则 studio 的进程占着租约，终端那边一写就分叉。实测（omp 18.19.0，`test/task-real-omp.test.ts`）：跑过一轮的任务进程活着时 `omp session lease` 报占着，关掉后报没占，再打开照常恢复同一个文件。
+- `closeTask`：结束进程，任务和最后一份快照留着（stopped），前台任务、忙着的任务（在跑、在等你、后台还有工作）也关；任务忙时由渲染进程在关标签页前确认。没有进程时什么也不做；还在起进程（`hasProcessOrStarting`：起进程前的检查、排队等 pty 锁时还没有进程）时由 `TspRunner.close` 等启动中止，否则进程照样起来、没有标签页管它。再打开它（`openTask`）或发消息（`sendPrompt` 先 `start`）时 `--resume` 同一个会话文件。要在终端里接着用这个会话时先在 studio 关掉它的标签页，否则 studio 的进程占着租约，终端那边一写就分叉。实测（omp 18.19.0，`test/task-real-omp.test.ts`）：跑过一轮的任务进程活着时 `omp session lease` 报占着，关掉后报没占，再打开照常恢复同一个文件。
 - 别的结束路径：用户停止、重开会话（`restartTask`，关进程再 `--resume`；只在 `restartable` 时）、进程自己退出或出错、归档、删除、应用退出（`shutdown`）。
 - 进程结束后任务保留最后一份节点树快照，已停止的任务的快照按 LRU 限量保留，更久的释放，再打开时 `--resume` 由 omp 重发整段对话。意外退出（error）同样留着最后一份。进程不在时快照里可能还有 `running` 的工具卡、子代理和计时节点：渲染进程不改文档，只按 `TspEndedAtCtx` 把它们画成已取消 / 已中止、计时停在看到进程结束的那一刻（`use-clock.ts`），见 spec「omp 进程意外退出」。Windows 上 pty 的 Job 在进程退出时关掉，后台作业随之结束，所以这样画是真实状态。
 - `shutdown()`：并行 `close` 任务的进程和删除会话的临时 omp（先 `taskkill /T /F` 进程树，再 `pty.kill()`）。退出路径只有 Shell 的 `before-quit`：`runtime.ts` 用 `registerShutdownHook(() => pool.shutdown())` 接入。

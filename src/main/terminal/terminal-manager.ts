@@ -83,6 +83,8 @@ export class TerminalManager {
    * 所以 StrictMode 的"挂载 → 卸载 → 挂载"最后仍是订阅的。
    */
   readonly #unsubscribedWhileOpening = new Set<TerminalKey>();
+  /** closeAll 之后（应用在退出）：不再起新的 shell，否则它不在 closeAll 等的那批里，成为孤儿。 */
+  #closed = false;
 
   constructor(deps: TerminalDeps) {
     this.#deps = deps;
@@ -93,6 +95,7 @@ export class TerminalManager {
   }
 
   open(key: TerminalKey, cols: number, rows: number): Promise<TerminalOpenResult> {
+    if (this.#closed) return Promise.reject(new Error("the app is shutting down"));
     this.#unsubscribedWhileOpening.delete(key);
     const pending = this.#opening.get(key);
     if (pending) return pending;
@@ -149,6 +152,15 @@ export class TerminalManager {
         this.#detach(entry);
         entry.releaseJob();
         this.#deps.emitExit(entry.key, exitCode);
+        // 进程没了，但 node-pty 读输出的那一侧（Windows 上是 conout 的 worker 线程）只在 kill() 里释放：不关会一直占着。
+        // 和别的 spawn / kill 一样排进 pty 锁（platform/pty-lock.ts）。
+        void withPtyLock(async () => {
+          try {
+            entry.pty.kill();
+          } catch (error) {
+            this.#deps.onError("terminal: releasing the exited pty failed", error);
+          }
+        });
       }),
     );
     this.#entries.set(key, entry);
@@ -262,8 +274,9 @@ export class TerminalManager {
   }
 
   async closeAll(): Promise<void> {
-    const keys = [...this.#entries.keys(), ...this.#opening.keys()];
-    await Promise.all(keys.map((key) => this.close(key)));
+    this.#closed = true;
+    const keys = new Set([...this.#entries.keys(), ...this.#opening.keys()]);
+    await Promise.all([...keys].map((key) => this.close(key)));
   }
 
   #detach(entry: Entry): void {

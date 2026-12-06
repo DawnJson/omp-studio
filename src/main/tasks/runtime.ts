@@ -31,6 +31,7 @@ import { createWorktree, removeWorktree } from "../git/worktree.ts";
 import { SetupConsent } from "../git/setup-consent.ts";
 import { TaskPool, type WorktreeOps } from "./task-pool.ts";
 import { pathKey, TaskRegistry } from "./task-registry.ts";
+import { pruneStagedImages } from "./staged-images.ts";
 import { sessionLeaseHeld } from "../history/session-lease.ts";
 import { runOmpCommand } from "../usage/usage-service.ts";
 import { serviceCwd } from "../service/service-omp.ts";
@@ -214,6 +215,8 @@ function createPool(): Promise<TaskPool> {
     taskPool
       .pruneMissingSessions()
       .catch((error: unknown) => log.warn("pruning missing sessions failed", String(error)));
+    // 上次没删掉的发图临时文件（主进程崩溃或被强杀，没走到 dispose）：只删一天没动过的，同样不等。
+    pruneStagedImages().catch((error: unknown) => log.warn("pruning staged images failed", String(error)));
     return taskPool;
   });
 }

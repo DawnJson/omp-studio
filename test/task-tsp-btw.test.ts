@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { applyBtwEvent, isBtwRunning, type BtwHistoryRecord, type BtwUiEvent } from "../src/shared/btw.ts";
 import type { ProjectId, StudioSettings, TaskId, TaskState } from "../src/shared/ipc.ts";
 import { TaskPool } from "../src/main/tasks/task-pool.ts";
@@ -69,7 +69,10 @@ afterEach(async () => {
   await Promise.all(pools.splice(0).map((pool) => pool.shutdown()));
 });
 
-async function start(fixture = "btw"): Promise<{
+async function start(
+  fixture = "btw",
+  env: Record<string, string> = {},
+): Promise<{
   pool: TaskPool;
   id: TaskId;
   log: string;
@@ -100,7 +103,7 @@ async function start(fixture = "btw"): Promise<{
         command: process.execPath,
         args: [fakeTsp, fixture, "--speed=100", `--log=${log}`],
         cwd: project.path,
-        env: { ...process.env, FAKE_TSP_SESSION_FILE: sessionFile },
+        env: { ...process.env, FAKE_TSP_SESSION_FILE: sessionFile, ...env },
       }),
       session: {
         appVersion: "9.9.9",
@@ -273,5 +276,26 @@ describe("TaskPool · TSP 任务的 /btw（btw.jsonl，假 omp 严格回放）",
     } while (Date.now() < deadline);
     // Esc 在 close 之后（弹窗撤掉之后）。
     expect(sequence).toEqual(["send", "send", "stop", "close", "ESC"]);
+  }, 60_000);
+
+  it("停止：让开旁路提问期间 omp 退出了，stop 照常返回（不往已退出的 pty 写 Esc 而报错）", async () => {
+    // btw-stop 截到旁路提问的 stop 为止：之后 omp 不再出帧，旁路提问一直在答，stop 停在等它收尾，这时结束 omp。
+    const dir = await mkdtemp(path.join(scratch, "stop-exit-"));
+    const lines = readFileSync(path.join(import.meta.dirname, "..", "fixtures", "tsp", "btw-stop.jsonl"), "utf8").split(
+      "\n",
+    );
+    const cut = lines.findIndex((line) => line.includes('"dir":"in"') && line.includes('"act":"stop"'));
+    const fixture = path.join(dir, "btw-stop-hang.jsonl");
+    await writeFile(fixture, `${lines.slice(0, cut + 1).join("\n")}\n`);
+    const pidFile = path.join(dir, "omp.pid");
+    const run = await start(fixture, { FAKE_OMP_PID_FILE: pidFile });
+    await run.pool.sendPrompt(run.id, { text: "Write a 700 word essay about rivers. No tools.", whenBusy: "steer" });
+    await run.pool.askBtw(run.id, "Write a 400 word essay about trees.");
+    const stopping = run.pool.stopTask(run.id);
+    await vi.waitFor(() => expect(readLog(run.log).some((record) => record.body?.["act"] === "stop")).toBe(true), {
+      timeout: 10_000,
+    });
+    process.kill(Number(readFileSync(pidFile, "utf8").trim().split("\n")[0]));
+    await expect(stopping).resolves.toMatchObject({ steering: [], aborted: true });
   }, 60_000);
 });

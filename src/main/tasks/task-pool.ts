@@ -39,7 +39,7 @@ import { looksLikeConsoleTitle, stripIconGlyphs } from "../../shared/ui/clean-ti
 import { readSessionHead } from "../history/session-index.ts";
 import { log } from "../log/log.ts";
 import { TspRunner, type NewTaskDefaults, type TspRunnerHost, type TspSessionDeps } from "./tsp-runner.ts";
-import type { TaskRecord, TaskRegistry } from "./task-registry.ts";
+import { pathKey, type TaskRecord, type TaskRegistry } from "./task-registry.ts";
 import { taskCommandText, type TaskCommand } from "../../shared/omp-output/index.ts";
 import { isMissingFileError, sessionFileMissing } from "./session-file-missing.ts";
 
@@ -233,7 +233,7 @@ export class TaskPool {
     if (record.archived || record.sessionFile === null || record.worktreePath !== null) return false;
     if (this.#foreground === record.id) return false;
     const runner = this.#runners.get(record.id);
-    return !runner || (!runner.hasProcess && runner.status !== "starting");
+    return !runner || !runner.hasProcessOrStarting;
   }
 
   /** 去掉任务记录（会话已经没了）：关掉它的运行时（终端、进程），通知 taskRemoved（草稿、浏览器面板等由 runtime.ts 清掉）。 */
@@ -538,7 +538,7 @@ export class TaskPool {
     const record = this.#deps.registry.findTask(id);
     if (!record) throw new Error(`unknown task ${id}`);
     const runner = this.#runners.get(id);
-    if (runner && (runner.hasProcess || runner.status === "starting")) await runner.deleteSession();
+    if (runner?.hasProcessOrStarting) await runner.deleteSession();
     else if (record.sessionFile !== null && !(await sessionFileMissing(record.sessionFile)))
       await this.#deleteWithTemporaryProcess(record.sessionFile, record);
     await this.#removeTask(id);
@@ -618,11 +618,11 @@ export class TaskPool {
   /**
    * 关掉任务的标签页：结束 omp 进程，任务和对话快照留着（stopped）；忙（在跑、在等你、后台还有工作）也关，
    * 确认由渲染进程在关标签页前做。再打开它（openTask）或发消息（sendPrompt 先 start）时 `--resume` 同一个会话文件。
-   * 没有进程时什么也不做。
+   * 没有进程时什么也不做；还在起进程时由 TspRunner.close 等启动中止，不留下没有标签页的进程。
    */
   async closeTask(id: TaskId): Promise<void> {
     const runner = this.#runner(id);
-    if (!runner.hasProcess) return;
+    if (!runner.hasProcessOrStarting) return;
     await runner.close();
     this.#trimSnapshots();
   }
@@ -803,8 +803,13 @@ export class TaskPool {
     const { worktreePath, worktreeBranch } = runner.record;
     if (worktreePath === null || worktreeBranch === null) throw new Error("the task has no worktree");
     // 分叉出来的任务共用这个 worktree（omp 会话绑 cwd，分叉必须在同一目录恢复）：还有别的任务（含已归档的：
-    // 归档不删 worktree，恢复后还要用它，removeWorktree 会连分支一起删）在用就不能删。
-    if (this.#deps.registry.listTasks().some((task) => task.id !== id && task.worktreePath === worktreePath))
+    // 归档不删 worktree，恢复后还要用它，removeWorktree 会连分支一起删）在用就不能删。路径按 pathKey 比（Windows 大小写、斜杠）。
+    const key = pathKey(worktreePath);
+    if (
+      this.#deps.registry
+        .listTasks()
+        .some((task) => task.id !== id && task.worktreePath !== null && pathKey(task.worktreePath) === key)
+    )
       throw new Error("the worktree is shared with another task");
     const project = this.#deps.registry.findProject(runner.record.projectId);
     if (!project) throw new Error(`task ${id} refers to unknown project`);

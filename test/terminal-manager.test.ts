@@ -191,6 +191,15 @@ describe("TerminalManager", () => {
     }
   });
 
+  it("shell 自己退出后也 kill pty：node-pty 读输出的那一侧只在 kill 里释放", async () => {
+    const { manager, ptys, killed } = setup();
+    await manager.open(task("t1"), 80, 24);
+    ptys[0]?.exit(0);
+    await vi.waitFor(() => expect(ptys[0]?.killed).toBe(true));
+    // 进程已经没了，不再结束进程树。
+    expect(killed).toEqual([]);
+  });
+
   it("面板卸载后输出只进 backlog 不发事件；再次 open 用 backlog 还原全部输出，之后的输出照常发", async () => {
     vi.useFakeTimers();
     try {
@@ -287,6 +296,14 @@ describe("TerminalManager", () => {
     await manager.open(task("t2"), 80, 24);
     await manager.closeAll();
     expect(ptys.every((pty) => pty.killed)).toBe(true);
+  });
+
+  it("closeAll 之后（应用在退出）不再起新的 shell", async () => {
+    const { manager, ptys } = setup();
+    await manager.open(task("t1"), 80, 24);
+    await manager.closeAll();
+    await expect(manager.open(task("t2"), 80, 24)).rejects.toThrow("shutting down");
+    expect(ptys).toHaveLength(1);
   });
 
   it("草稿的终端交给任务：同一个 pty 和 backlog，之后的事件带新的键", async () => {

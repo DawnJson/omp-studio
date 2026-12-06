@@ -3,7 +3,7 @@
 // 状态机是 task-machine。旁路提问（/btw）见 tsp-btw.ts；会话命令（切模型、斜杠命令、模式、目标、快慢模式）见 tsp-commands.ts；
 // 会话树 / 回溯 / 标签见 tsp-session-tree.ts；输入框卡片的派生状态（模型、用量、待办、开关）见 tsp-composer-observer.ts。
 import { mkdir, rm, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { stagedImagesRoot } from "./staged-images.ts";
 import path from "node:path";
 import type {
   ContextReport,
@@ -419,6 +419,11 @@ export class TspRunner {
 
   get hasProcess(): boolean {
     return this.#session !== null;
+  }
+
+  /** 有进程，或正在起：起进程前的检查、排队等 pty 锁时 `#session` 还是 null。关标签页、删会话、对账按它判断，不漏掉启动中的任务。 */
+  get hasProcessOrStarting(): boolean {
+    return this.#session !== null || this.#starting !== null;
   }
 
   get lastActiveAt(): number {
@@ -1094,7 +1099,7 @@ export class TspRunner {
     const target = await this.#awaitComposer(true);
     const session = this.#session;
     if (!session) throw new Error("the omp process exited");
-    const paths = input.images && input.images.length > 0 ? await this.#stageImages(input.images) : [];
+    const images = input.images ?? [];
     if (this.#record.title === "") {
       this.#provisionalTitle = titleFromPrompt(body);
       this.#record = await this.#host.persist(this.id, { title: this.#provisionalTitle });
@@ -1105,68 +1110,81 @@ export class TspRunner {
     this.#lastActiveAt = Date.now();
     // 运行中的"等这一轮结束再发"：`send` 在运行中是插话（steer），follow-up 要用 omp 的 `/queue`；空闲时就是普通的一轮。
     const wire = input.whenBusy === "followUp" && this.#machine.working ? followUpText(body) : body;
-    if (paths.length === 0) {
+    if (images.length === 0) {
       session.sendEvent({ ev: "send", sf: target.sf, id: target.id, text: wire });
       return;
     }
-    await this.#sendWithImages(session, target, wire, paths);
+    await this.#sendWithImages(wire, images);
   }
 
-  /** 文字 + 图片：在 omp 的输入框里按顺序重建草稿再提交。期间 studio 自己往那里填字，通用回填（`#syncEditorText`）先让开。 */
-  async #sendWithImages(
+  /**
+   * 文字 + 图片：在 omp 的输入框里按顺序重建草稿再提交。要走好几步（填字、括号粘贴、等挂图、提交），所以和切模型、回溯这些界面操作
+   * 一样排队（`#exclusive`）：粘贴是裸按键，别的操作打开的选择器会把它当成过滤文字。排到之后重新等输入框，期间通用回填（`#syncEditorText`）让开。
+   * 图片在排到之后才落成临时文件；没发出去（报错）时删掉这次的文件，发出去的留到任务移除时整个目录删（omp 粘贴时已读进会话）。
+   */
+  #sendWithImages(text: string, images: readonly PromptImage[]): Promise<void> {
+    return this.#exclusive(async () => {
+      const target = await this.#awaitComposer(true);
+      const session = this.#liveSession();
+      const files = await this.#stageImages(images);
+      try {
+        await this.#pasteAndSubmit(session, target, text, files);
+      } catch (error) {
+        await Promise.all(files.map((file) => rm(file, { force: true })));
+        throw error;
+      }
+    });
+  }
+
+  async #pasteAndSubmit(
     session: TspSession,
     target: { sf: string; id: string },
     text: string,
     files: readonly string[],
   ): Promise<void> {
-    this.#editorClaims++;
-    try {
-      // 通用回填已经把 omp 自己放进去的文字搬走了；剩下的（还没来得及搬）不能混进这条消息。
-      await this.#takeEditorText(session);
-      for (const part of imagePasteParts(text, files.length)) {
-        if (part.kind === "text") {
-          const editor = findComposerEditor(session.document) ?? { ...target, text: "" };
-          session.sendEvent(appendEditorEvent(editor, part.text));
-          await this.#awaitDocument(
-            (document) => (findComposerEditor(document)?.text !== editor.text ? true : null),
-            CONFIRM_TIMEOUT_MS,
-            "omp's input box did not take the text",
-          );
-          continue;
-        }
-        const imagesBefore = pendingImageCount(session.document);
-        const toastsBefore = statusToastTexts(session.document);
-        let failure: string | undefined;
-        session.sendKeys(imagePasteKeys(files[part.index]!));
+    // 通用回填已经把 omp 自己放进去的文字搬走了；剩下的（还没来得及搬）不能混进这条消息。
+    await this.#takeEditorText(session);
+    for (const part of imagePasteParts(text, files.length)) {
+      if (part.kind === "text") {
+        const editor = findComposerEditor(session.document) ?? { ...target, text: "" };
+        session.sendEvent(appendEditorEvent(editor, part.text));
         await this.#awaitDocument(
-          (document) => {
-            // omp 读不了文件时只弹一条状态 toast（"Image not found at …" 等），不会挂上图片。但新 toast 不一定是这次粘贴的：
-            // 刚起的 omp 一秒后才弹 MCP 挂载通知（"xdev: xd://: mounted …"），后台作业结束也弹。所以只以挂上图片为准，
-            // 等不到时再以最后一条新 toast 的原文报错。
-            failure = statusToastTexts(document).findLast((candidate) => !toastsBefore.includes(candidate)) ?? failure;
-            return pendingImageCount(document) > imagesBefore ? true : null;
-          },
+          (document) => (findComposerEditor(document)?.text !== editor.text ? true : null),
           CONFIRM_TIMEOUT_MS,
-          () => failure ?? "omp did not attach the image",
+          "omp's input box did not take the text",
         );
+        continue;
       }
-      session.sendEvent({ ev: "action", sf: target.sf, id: target.id, act: "submit" });
-      // 提交后 omp 清空输入框（实测同一帧）；清空之前放开的话，通用回填会把刚发出的文字当成 omp 的预填搬回 studio 的输入框。
+      const imagesBefore = pendingImageCount(session.document);
+      const toastsBefore = statusToastTexts(session.document);
+      let failure: string | undefined;
+      session.sendKeys(imagePasteKeys(files[part.index]!));
       await this.#awaitDocument(
-        (document) => ((findComposerEditor(document)?.text ?? "") === "" ? true : null),
+        (document) => {
+          // omp 读不了文件时只弹一条状态 toast（"Image not found at …" 等），不会挂上图片。但新 toast 不一定是这次粘贴的：
+          // 刚起的 omp 一秒后才弹 MCP 挂载通知（"xdev: xd://: mounted …"），后台作业结束也弹。所以只以挂上图片为准，
+          // 等不到时再以最后一条新 toast 的原文报错。
+          failure = statusToastTexts(document).findLast((candidate) => !toastsBefore.includes(candidate)) ?? failure;
+          return pendingImageCount(document) > imagesBefore ? true : null;
+        },
         CONFIRM_TIMEOUT_MS,
-        "omp did not submit the message",
+        () => failure ?? "omp did not attach the image",
       );
-    } finally {
-      this.#releaseEditor();
     }
+    session.sendEvent({ ev: "action", sf: target.sf, id: target.id, act: "submit" });
+    // 提交后 omp 清空输入框（实测同一帧）；清空之前放开的话，通用回填会把刚发出的文字当成 omp 的预填搬回 studio 的输入框。
+    await this.#awaitDocument(
+      (document) => ((findComposerEditor(document)?.text ?? "") === "" ? true : null),
+      CONFIRM_TIMEOUT_MS,
+      "omp did not submit the message",
+    );
   }
 
   #imagesDir(): string {
-    return path.join(os.tmpdir(), "omp-studio-images", this.id);
+    return path.join(stagedImagesRoot(), this.id);
   }
 
-  /** 图片落成临时文件（粘贴时 omp 读进会话，之后不再需要；任务移除时整个目录删掉）。 */
+  /** 图片落成临时文件（粘贴时 omp 读进会话，之后不再需要；任务移除时整个目录删掉，别的残留由启动时的 pruneStagedImages 清）。 */
   async #stageImages(images: readonly PromptImage[]): Promise<string[]> {
     const dir = this.#imagesDir();
     await mkdir(dir, { recursive: true });
@@ -1211,9 +1229,11 @@ export class TspRunner {
   async stop(): Promise<RestoredQueue> {
     const session = this.#session;
     const steering: RestoredDraft[] = [];
-    if (session && this.#machine.working) {
-      // 旁路提问的弹窗开着时 Esc 会落在它上面：先取消旁路提问、关掉弹窗、等它撤掉，再给主轮发 Esc（tsp-btw.md §4）。
-      await this.#btw.yieldToMain();
+    const running = session !== null && this.#machine.working;
+    // 旁路提问的弹窗开着时 Esc 会落在它上面：先取消旁路提问、关掉弹窗、等它撤掉，再给主轮发 Esc（tsp-btw.md §4）。
+    if (running) await this.#btw.yieldToMain();
+    // 让开期间进程可能已经退出（omp 崩溃、标签页被关）：没有可停的，也不往已退出的 pty 写 Esc。
+    if (running && session?.hasExited === false && this.#session === session) {
       const hadQueue = hasQueuedMessages(session.document);
       this.#stopRequested = true;
       // 有排队消息时 omp 把它们写回自己的输入框：这条路径自己读、自己清（返回给渲染进程），通用回填先让开。
