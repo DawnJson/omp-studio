@@ -13,4 +13,8 @@ export const tsp = {
   docEditNote: "Edit comment",
   docDeleteNote: "Delete comment",
   docSource: "Markdown source",
+  find: "Find in conversation",
+  findPrev: "Previous",
+  findNext: "Next",
+  findClose: "Close find",
 } satisfies Record<keyof typeof zhCN, MessageEntry>;

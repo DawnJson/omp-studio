@@ -2,7 +2,7 @@
 // 例：输入框订阅 stop，TSP 过程区订阅 copyLast / toggleProcess，模型胶囊订阅 model / thinking，外壳订阅 toggleSidebar，
 // 上下文圆环订阅 context，待办板订阅 todo，侧栏订阅 rename（给当前任务就地改名），外壳订阅 about（打开关于与反馈对话框），
 // 外壳订阅 toggleFiles / showFiles（侧栏文件区：开关并把焦点放进树 / 只保证展开，侧栏收起时先展开侧栏），
-// 对话线订阅 outline（打开大纲、焦点放在当前行）和 prevTurn / nextTurn（Ctrl Shift ↑/↓）。
+// 对话线订阅 outline（打开大纲、焦点放在当前行）和 prevTurn / nextTurn（Ctrl Shift ↑/↓），对话内查找订阅 find（Ctrl F）。
 // 没人订阅的命令什么也不会发生，所以新增命令时要同时通知对应功能。
 import type { ModelPickerRequest } from "../composer/slash-args.ts";
 export type StudioCommand =
@@ -20,6 +20,7 @@ export type StudioCommand =
   | "outline"
   | "prevTurn"
   | "nextTurn"
+  | "find"
   | "toggleFiles"
   | "showFiles";
 

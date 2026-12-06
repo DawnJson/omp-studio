@@ -412,6 +412,17 @@ export function App() {
 
   useCopyOnSelect(settings?.copyOnSelect ?? true, t);
 
+  const focusSidebarSearch = () => {
+    if (!sidebarShown) toggleSidebar();
+    // 侧栏收起时容器是 inert：等展开提交后再聚焦。
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const input = document.querySelector<HTMLInputElement>("[data-testid=sidebar-search]");
+        input?.focus();
+        input?.select();
+      }),
+    );
+  };
   useShortcuts({
     newTask,
     newTaskInCurrentProject: () => startDraft((taskId === null ? null : getTask(taskId))?.projectId ?? null),
@@ -432,16 +443,10 @@ export function App() {
     cycleTurn: (delta) => emitStudioCommand(delta === 1 ? "nextTurn" : "prevTurn"),
     cycleRegion: focusRegion,
     togglePalette: () => setPaletteOpen(!paletteOpenRef.current),
-    focusSidebarSearch: () => {
-      if (!sidebarShown) toggleSidebar();
-      // 侧栏收起时容器是 inert：等展开提交后再聚焦。
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          const input = document.querySelector<HTMLInputElement>("[data-testid=sidebar-search]");
-          input?.focus();
-          input?.select();
-        }),
-      );
+    focusSidebarSearch,
+    find: () => {
+      if (taskId !== null && view === "conversation") emitStudioCommand("find");
+      else focusSidebarSearch();
     },
     openFolder: () => void addProjectAsDraft(t),
     openSettings: () => showView("settings"),

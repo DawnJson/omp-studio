@@ -37,7 +37,8 @@ const clip = (text: string): string => {
   return line.length > TEXT_MAX_CHARS ? `${line.slice(0, TEXT_MAX_CHARS)}…` : line;
 };
 
-function toolText(block: Record<string, unknown>): string {
+/** 工具调用的一行说明：intent，没有就取参数里第一个像"目标"的字段（时间线的段也用它）。 */
+export function toolTarget(block: Record<string, unknown>): string {
   if (typeof block["intent"] === "string" && block["intent"].trim() !== "") return clip(block["intent"]);
   const args = isRecord(block["arguments"]) ? block["arguments"] : {};
   for (const key of TARGET_KEYS) {
@@ -79,7 +80,7 @@ export function activityFromMessages(agent: string, messages: readonly AgentMess
             at,
             kind: "tool",
             tool: block["name"],
-            text: toolText(block),
+            text: toolTarget(block),
             failed: false,
           };
           items.push(item);

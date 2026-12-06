@@ -336,7 +336,7 @@ export function Sidebar() {
               </IconButton>
             ) : (
               <span className="ui-affix" aria-hidden="true">
-                {shortcutLabel("Ctrl F")}
+                {shortcutLabel(selectedTaskId === null ? "Ctrl F" : "Ctrl Shift F")}
               </span>
             )
           }

@@ -1,12 +1,17 @@
 // 子代理面板的 Activity 页（omp Agent Hub 的 "2 Activity"）：所有子代理的工具调用、回复、错误按时间从新到旧排成一条流，
-// 可按 All / Errors / Responses / Tools 过滤；点一行 = 回到 Agents 页并选中那个子代理。数据：use-agents-activity.ts（子代理记录文件）。
+// 可按 All / Errors / Responses / Tools 过滤；点一行 = 回到 Agents 页并选中那个子代理。数据：use-agents-records.ts（子代理记录文件）。
 import { useMemo, useState } from "react";
 import type { TaskId } from "../../../../shared/ipc.ts";
-import { ACTIVITY_FILTERS, filterActivity, type ActivityFilter } from "../../../../shared/tsp/agent-activity.ts";
+import {
+  ACTIVITY_FILTERS,
+  filterActivity,
+  mergeActivity,
+  type ActivityFilter,
+} from "../../../../shared/tsp/agent-activity.ts";
 import type { HubAgent } from "../../../../shared/tsp/agent-hub.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Segmented } from "../../ui/controls.tsx";
-import { useAgentsActivity } from "./use-agents-activity.ts";
+import { useAgentsRecords } from "./use-agents-records.ts";
 
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
@@ -26,7 +31,8 @@ export function AgentsActivity({
 }) {
   const t = useT();
   const [filter, setFilter] = useState<ActivityFilter>("all");
-  const { items, loading } = useAgentsActivity(taskId, agents, true);
+  const { records, loading } = useAgentsRecords(taskId, agents);
+  const items = useMemo(() => mergeActivity(records), [records]);
   const shown = useMemo(() => filterActivity(items, filter), [items, filter]);
   return (
     <div className="agents-activity" data-testid="agents-activity">

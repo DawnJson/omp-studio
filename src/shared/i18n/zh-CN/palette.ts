@@ -11,4 +11,5 @@ export const palette = {
   noResults: "无匹配",
   askNew: "在新任务中提问",
   outline: "对话大纲",
+  find: "在对话中查找",
 } satisfies Record<string, MessageEntry>;

@@ -85,7 +85,8 @@ const ompActionLabels: Readonly<Record<string, MessageKey>> = {
 const shortcuts: { label: MessageKey; keys: string[] }[] = [
   { label: "shortcut.palette", keys: ["Ctrl", "K"] },
   { label: "shortcut.newTask", keys: ["Ctrl", "N"] },
-  { label: "shortcut.focusSearch", keys: ["Ctrl", "F"] },
+  { label: "shortcut.find", keys: ["Ctrl", "F"] },
+  { label: "shortcut.focusSearch", keys: ["Ctrl", "Shift", "F"] },
   { label: "shortcut.openFolder", keys: ["Ctrl", "Shift", "O"] },
   { label: "shortcut.settings", keys: ["Ctrl", ","] },
   { label: "shortcut.toggleSidebar", keys: ["Ctrl", "B"] },

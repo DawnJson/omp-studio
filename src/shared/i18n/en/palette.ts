@@ -12,4 +12,5 @@ export const palette = {
   noResults: "No matches",
   askNew: "Ask in a new task",
   outline: "Conversation outline",
+  find: "Find in conversation",
 } satisfies Record<keyof typeof zhCN, MessageEntry>;

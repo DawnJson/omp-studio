@@ -2234,6 +2234,108 @@ test("上一轮 / 下一轮：输入框里 Ctrl+Shift+↑ 两次到第 1 条，�
   }
 });
 
+/** 对话内查找的高亮（CSS 自定义高亮）：全部匹配的个数和当前那个的文字、它是否在对话区视口里。 */
+function findHighlights(page: Page): Promise<{ all: number; current: string | null; inView: boolean }> {
+  return page.evaluate(() => {
+    type Rect = { top: number; bottom: number };
+    type Range = { toString(): string; getBoundingClientRect(): Rect };
+    const g = globalThis as unknown as {
+      CSS: { highlights: Map<string, Set<Range>> };
+      document: { querySelector(s: string): { getBoundingClientRect(): Rect } };
+    };
+    const all = g.CSS.highlights.get("studio-find");
+    const [current] = g.CSS.highlights.get("studio-find-current") ?? [];
+    const box = g.document.querySelector('[data-testid="tsp-view"] .tsp-scroller').getBoundingClientRect();
+    const rect = current?.getBoundingClientRect();
+    return {
+      all: all?.size ?? 0,
+      current: current?.toString() ?? null,
+      inView: rect !== undefined && rect.top >= box.top && rect.bottom <= box.bottom,
+    };
+  });
+}
+
+test("对话内查找：任务页 Ctrl F 打开，输入即高亮计数、不分大小写，Enter / Shift Enter 首尾相接并滚到视口里；没有匹配标红；Esc 关掉清高亮、焦点回输入框、不写给 omp；Ctrl Shift F 是侧栏搜索", async () => {
+  test.setTimeout(120_000);
+  const started = await start("resume");
+  const { launched, cleanup } = started;
+  try {
+    const { page } = launched;
+    // 新任务页没有对话：Ctrl F 照旧聚焦侧栏搜索。
+    await page.keyboard.press("Control+f");
+    await expect(page.getByTestId("sidebar-search")).toBeFocused();
+    await openResume(page);
+    const input = page.getByTestId("composer-input");
+    await input.focus();
+    const keysBefore = (await started.receivedKeys()).length;
+    await page.keyboard.press("Control+f");
+    const field = page.getByTestId("conversation-find-input");
+    await expect(field).toBeFocused();
+    const count = page.getByTestId("conversation-find-count");
+
+    await field.fill("python");
+    await expect(count).toHaveText(/^\d+\/\d+$/);
+    const total = Number((await count.innerText()).split("/")[1]);
+    expect(total).toBeGreaterThanOrEqual(2);
+    await expect.poll(async () => (await findHighlights(page)).all).toBe(total);
+    expect((await findHighlights(page)).current?.toLowerCase()).toBe("python");
+    await field.fill("PYTHON");
+    await expect(count).toHaveText(new RegExp(`/${total}$`));
+
+    // Enter 下一个、Shift Enter 上一个，每次都滚到视口里。
+    const at = Number((await count.innerText()).split("/")[0]);
+    await field.press("Enter");
+    await expect(count).toHaveText(`${(at % total) + 1}/${total}`);
+    await expect.poll(async () => (await findHighlights(page)).inView).toBe(true);
+    await field.press("Shift+Enter");
+    await expect(count).toHaveText(`${at}/${total}`);
+    // 退到第 1 个再往上就是最后一个。
+    for (let i = at; i > 1; i--) await page.getByTestId("conversation-find-prev").click();
+    await expect(count).toHaveText(`1/${total}`);
+    await expect.poll(async () => (await findHighlights(page)).inView).toBe(true);
+    await page.getByTestId("conversation-find-prev").click();
+    await expect(count).toHaveText(`${total}/${total}`);
+    await expect.poll(async () => (await findHighlights(page)).inView).toBe(true);
+
+    await field.fill("zzqqxx");
+    await expect(count).toHaveText("0/0");
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect.poll(async () => (await findHighlights(page)).all).toBe(0);
+
+    // 900 宽：查找条在对话区里、不越界。
+    await page.setViewportSize({ width: 900, height: 600 });
+    const bar = page.getByTestId("conversation-find");
+    await expectNoOverflow(bar);
+    const [barBox, viewBox] = await Promise.all([bar.boundingBox(), page.getByTestId("tsp-view").boundingBox()]);
+    expect(barBox!.x).toBeGreaterThanOrEqual(viewBox!.x);
+    expect(barBox!.x + barBox!.width).toBeLessThanOrEqual(viewBox!.x + viewBox!.width);
+    await page.setViewportSize({ width: 1200, height: 600 });
+
+    await field.fill("python");
+    await expect.poll(async () => (await findHighlights(page)).all).toBe(total);
+    await field.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect.poll(async () => (await findHighlights(page)).all).toBe(0);
+    await expect(input).toBeFocused();
+    expect((await started.receivedKeys()).slice(keysBefore)).not.toContain("\x1b");
+
+    // 再打开：查找词还在且全选。
+    await page.keyboard.press("Control+f");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("python");
+    expect(
+      await field.evaluate((el) => {
+        const f = el as unknown as { selectionStart: number; selectionEnd: number };
+        return [f.selectionStart, f.selectionEnd];
+      }),
+    ).toEqual([0, 6]);
+    await page.keyboard.press("Control+Shift+F");
+    await expect(page.getByTestId("sidebar-search")).toBeFocused();
+  } finally {
+    await cleanup();
+  }
+});
+
 // resume 里:edit 卡的 diff 带 `lang:"python"`,wait 卡有 tone:"info"(两张)和 tone:"success"(一张),bash 卡 `lang:"bash"`。
 test("过程卡片(resume 录制):diff 按 lang 有语法色并叠在增删底色上;omp 给了 info 的 wait 卡和中性卡区分开(栏色 + 描边),success 的不染", async () => {
   test.setTimeout(120_000);
@@ -3391,25 +3493,34 @@ test("子代理完成度(TSP):wait 磁贴画进度环和百分比,子代理面�
   const dir = path.join(scratch, "session");
   await mkdir(dir, { recursive: true });
   const row = (message: object) => JSON.stringify({ type: "message", message });
+  // 时间线页的轴从最早的记录画到现在：记录的时刻取最近的，免得在跑的那段把别的段压成 0 宽。
+  const base = Date.now() - 10_000;
   const call = (id: string, name: string, args: object) => ({ type: "toolCall", id, name, arguments: args });
-  const asst = (timestamp: number, content: object[], stopReason = "toolUse") => ({
+  const asst = (at: number, content: object[], stopReason = "toolUse") => ({
     role: "assistant",
     content,
-    timestamp,
+    timestamp: base + at,
     stopReason,
   });
   await writeFile(
     path.join(dir, "Alpha.jsonl"),
     [
       row(asst(2000, [call("a1", "read", { path: "src/a.ts" })])),
-      row({ role: "toolResult", toolCallId: "a1", toolName: "read", isError: false, timestamp: 2100, content: [] }),
+      row({
+        role: "toolResult",
+        toolCallId: "a1",
+        toolName: "read",
+        isError: false,
+        timestamp: base + 2100,
+        content: [],
+      }),
       row(asst(3000, [call("a2", "bash", { command: "npm test" })])),
       row({
         role: "toolResult",
         toolCallId: "a2",
         toolName: "bash",
         isError: true,
-        timestamp: 3500,
+        timestamp: base + 3500,
         content: [{ type: "text", text: "exit code 1" }],
       }),
     ].join("\n"),
@@ -3528,11 +3639,37 @@ test("子代理完成度(TSP):wait 磁贴画进度环和百分比,子代理面�
     await rows.nth(0).click();
     await expect(panel.getByTestId("agents-detail")).toHaveAttribute("data-name", "Beta");
     await expect(panel.getByTestId("agents-list")).toBeVisible();
+    // 时间线页：同一份记录，每个子代理一行（按开始时刻：Alpha 2000 在 Beta 3200 前），每次调用、每段回答一段；
+    // Alpha 的 read 做完、bash 出错；点一行回到 Agents 页并选中它。
+    await panel.getByTestId("agents-tabs-timeline").click();
+    const lanes = panel.getByTestId("agents-timeline-lane");
+    await expect(lanes).toHaveCount(2, { timeout: 20_000 });
+    await expect(lanes.nth(0)).toHaveAttribute("data-name", "Alpha");
+    await expect(lanes.nth(1)).toHaveAttribute("data-name", "Beta");
+    const alphaSpans = lanes.nth(0).getByTestId("agents-timeline-span");
+    await expect(alphaSpans).toHaveCount(2);
+    await expect(alphaSpans.nth(0)).toHaveAttribute("data-state", "ok");
+    await expect(alphaSpans.nth(0)).toHaveAttribute("data-tool", "read");
+    await expect(alphaSpans.nth(1)).toHaveAttribute("data-state", "error");
+    await expect(alphaSpans.nth(1)).toHaveAttribute("title", /^bash · npm test\n/);
+    const betaSpans = lanes.nth(1).getByTestId("agents-timeline-span");
+    await expect(betaSpans).toHaveCount(2);
+    await expect(betaSpans.nth(0)).toHaveAttribute("data-tool", "grep");
+    await expect(betaSpans.nth(1)).toHaveAttribute("data-state", "reply");
+    // 段的位置按时间：Alpha 的 bash（3000 起）在 read（2000 起）右边。
+    const [readBox, bashBox] = [await alphaSpans.nth(0).boundingBox(), await alphaSpans.nth(1).boundingBox()];
+    expect(bashBox!.x).toBeGreaterThan(readBox!.x + readBox!.width);
+    await lanes.nth(0).click();
+    await expect(panel.getByTestId("agents-detail")).toHaveAttribute("data-name", "Alpha");
+    await expect(panel.getByTestId("agents-list")).toBeVisible();
     // 窄窗口、中英文下统计格不越界(放不下的值省略号,不撑出格子)。
     await page.setViewportSize({ width: 900, height: 700 });
     for (const locale of ["zh-CN", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(panel.getByTestId("agents-detail"));
+      await panel.getByTestId("agents-tabs-timeline").click();
+      await expectNoOverflow(panel.getByTestId("agents-timeline"));
+      await panel.getByTestId("agents-tabs-agents").click();
     }
   } finally {
     await cleanup();

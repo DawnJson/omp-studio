@@ -28,6 +28,7 @@ import { OverlayScrollbar } from "../../ui/OverlayScrollbar.tsx";
 import { usePresence } from "../../ui/presence.ts";
 import { useStickToBottom } from "../conversation/use-stick-to-bottom.ts";
 import { ColumnResizer, columnsHeld, onColumnsReleased } from "./ColumnResizer.tsx";
+import { ConversationFind } from "./ConversationFind.tsx";
 import { ConversationLine } from "./ConversationLine.tsx";
 import type { TspContext } from "./node-props.ts";
 import { TspMenuHost } from "./TspHosts.tsx";
@@ -196,6 +197,8 @@ interface SurfaceParts {
   jump?: ReactNode;
   /** 盖在对话区右侧的对话线（只有 inline 有）。 */
   line?: ReactNode;
+  /** 右上角的对话内查找条（只有 inline 有）。 */
+  find?: ReactNode;
   /** 对话列右缘的宽度拖拽条（只有 inline 有）。 */
   resizer?: ReactNode;
   /** main 后面、对话列末尾的内容（首发气泡，omp 回显前占位）。 */
@@ -224,7 +227,20 @@ function Dock({ taskId, sf, ctx }: { taskId: TaskId; sf: string; ctx: TspContext
   );
 }
 
-function SurfaceBody({ taskId, sf, ctx, scroller, column, surface, jump, line, resizer, tail, mode }: SurfaceParts) {
+function SurfaceBody({
+  taskId,
+  sf,
+  ctx,
+  scroller,
+  column,
+  surface,
+  jump,
+  line,
+  find,
+  resizer,
+  tail,
+  mode,
+}: SurfaceParts) {
   const t = useT();
   const main = useTspNode(taskId, sf, "main");
   // 子代理面板在后台驱动 omp 的 Agent Hub（插话 / 结束 / 恢复）：期间过程区压暗（聚焦模式里它暂时显示那个子代理的记录）。
@@ -256,6 +272,7 @@ function SurfaceBody({ taskId, sf, ctx, scroller, column, surface, jump, line, r
         </div>
         {resizer}
         {line}
+        {find}
         {jump}
       </div>
     </TspCtx.Provider>
@@ -326,6 +343,7 @@ function InlineSurface({
       mode="inline"
       tail={pendingText !== undefined && !hasUser ? <PendingUser text={pendingText} /> : null}
       line={<ConversationLine taskId={taskId} scroller={scroller} />}
+      find={<ConversationFind taskId={taskId} scroller={scroller} column={column} />}
       resizer={<ColumnResizer column={column} scroller={scroller} />}
       jump={
         jumpPresence.mounted && (

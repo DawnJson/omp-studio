@@ -1,4 +1,4 @@
-// 全局快捷键（spec §5.1）：主修饰键 + N / Shift N / Shift O / Shift D / Shift E / Shift R / K / F / , / B / J / L / W / 1…9、Shift [ ]、Shift ↑ ↓、Ctrl Tab / Ctrl Shift Tab、F6、后退/前进。
+// 全局快捷键（spec §5.1）：主修饰键 + N / Shift N / Shift O / Shift D / Shift E / Shift R / Shift F / K / F / , / B / J / L / W / 1…9、Shift [ ]、Shift ↑ ↓、Ctrl Tab / Ctrl Shift Tab、F6、后退/前进。
 // 主修饰键 Windows / Linux 是 Ctrl，mac 是 Cmd（platform-keys.ts）；下面注释里的 "Ctrl" 都指它。后退/前进 Windows 是 Alt+←/→，mac 是 Cmd+[ / ]。
 // 窗口内的 keydown 监听，不注册系统级快捷键。输入框里只有带主修饰键/Alt 的键会走到这里；单独按下/松开修饰键（Alt、Ctrl、Shift）不触发任何动作。
 import { useEffect, useRef } from "react";
@@ -23,8 +23,10 @@ export interface ShortcutActions {
   /** F6：在 侧栏 → 对话区 → 输入框 之间循环。 */
   cycleRegion(delta: 1 | -1): void;
   togglePalette(): void;
-  /** Ctrl F：聚焦侧栏搜索框并全选（侧栏收起时先展开）。 */
+  /** Ctrl Shift F（不在任务页时 Ctrl F 也是）：聚焦侧栏搜索框并全选（侧栏收起时先展开）。 */
   focusSidebarSearch(): void;
+  /** Ctrl F：任务页打开对话内查找，别处同 focusSidebarSearch。 */
+  find(): void;
   /** Ctrl Shift O：打开文件夹（同侧栏"打开文件夹"）。 */
   openFolder(): void;
   openSettings(): void;
@@ -97,11 +99,12 @@ export function useShortcuts(actions: ShortcutActions): void {
               e: act.toggleFilesPanel,
               b: act.toggleBrowserPanel,
               r: act.restartSession,
+              f: act.focusSidebarSearch,
             }
           : {
               n: act.newTask,
               k: act.togglePalette,
-              f: act.focusSidebarSearch,
+              f: act.find,
               ",": act.openSettings,
               b: act.toggleSidebar,
               j: act.jumpToWaiting,

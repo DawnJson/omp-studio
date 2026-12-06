@@ -16,6 +16,7 @@ import {
 import { useT } from "../../i18n/use-t.ts";
 import { requestLeaveBottom } from "../conversation/scroll-bus.ts";
 import { onStudioCommand } from "../palette/studio-command.ts";
+import { holdLanding, LANDING_MS } from "./landing.ts";
 import { TspParkedCtx } from "./tsp-context.ts";
 import { useTspDerived } from "./tsp-store.ts";
 
@@ -23,8 +24,6 @@ const NONE: readonly UserMessage[] = [];
 const PREVIEW_CHARS = 80;
 /** 跳过去后消息顶边离视口顶部的距离（--space-4）。 */
 const LANDING_GAP = 16;
-/** 落点高亮淡掉的时长：提示动画，不走 --dur-* 档（那些在减少动效下归零）。 */
-const LANDING_FLASH_MS = 900;
 /** 指针离开对话线 / 大纲后多久收起大纲：从刻度移到大纲要跨过中间的空隙。 */
 const OUTLINE_CLOSE_MS = 300;
 
@@ -42,7 +41,7 @@ function flashLanding(target: HTMLElement): void {
   const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim();
   // 只给起点帧：终点是元素自己原本的底色和阴影。
   target.animate([{ backgroundColor: "var(--accent-soft)", boxShadow: "0 0 0 2px var(--accent)" }], {
-    duration: LANDING_FLASH_MS,
+    duration: LANDING_MS,
     easing,
   });
 }
@@ -74,26 +73,6 @@ function currentIndex(
     } else hi = probe - 1;
   }
   return current;
-}
-
-/** 用户在滚动区里自己动了（滚轮、按下、按键）：落点不再保持。 */
-const USER_SCROLL_EVENTS = ["wheel", "pointerdown", "keydown"] as const;
-
-/** 跳过去以后的一小段时间里，对话列尺寸一变就把落点放回原处：离屏的消息块是 content-visibility: auto（tsp.css），
- *  按估计高度排，滚到附近才换成实际高度，落点上方的块变高变矮会把目标推走。返回停止函数。 */
-function holdLanding(scroller: HTMLElement, place: () => void): () => void {
-  const column = scroller.firstElementChild;
-  if (column === null) return () => {};
-  const observer = new ResizeObserver(place);
-  observer.observe(column);
-  const stop = () => {
-    observer.disconnect();
-    clearTimeout(timer);
-    for (const type of USER_SCROLL_EVENTS) scroller.removeEventListener(type, stop, true);
-  };
-  const timer = setTimeout(stop, LANDING_FLASH_MS);
-  for (const type of USER_SCROLL_EVENTS) scroller.addEventListener(type, stop, { capture: true, passive: true });
-  return stop;
 }
 
 /** 在一组按钮里按 ↑/↓ 移焦点（到头不动）。返回是否处理了。 */

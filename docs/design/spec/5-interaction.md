@@ -10,7 +10,8 @@ Windows / Linux 用 `Ctrl`，macOS 用 `⌘`（下文表里的 `Ctrl` 都指“�
 | 新任务（选项目） | `Ctrl N` | 草稿任务，§5.5 |
 | 在当前项目新任务 | `Ctrl Shift N` | 不弹选择器 |
 | 打开文件夹 | `Ctrl Shift O` | 同侧栏 `打开文件夹`（`Ctrl O` 是展开/收起过程行） |
-| 搜索任务和会话 | `Ctrl F` | 聚焦侧栏搜索框并全选，侧栏收起/抽屉没开时先展开；设置页里 `Ctrl F` 是设置搜索，由设置页先处理（`preventDefault`，全局监听跳过 `defaultPrevented`） |
+| 在对话中查找 | `Ctrl F` | 任务页：打开对话内查找条（§4.15）；不在任务页（新任务草稿、空状态）时同下一行（仓库所有者定，2026-12-05） |
+| 搜索任务和会话 | `Ctrl Shift F` | 聚焦侧栏搜索框并全选，侧栏收起/抽屉没开时先展开；设置页里 `Ctrl F` / `Ctrl Shift F` 是设置搜索，由设置页先处理（`preventDefault`，全局监听跳过 `defaultPrevented`） |
 | 设置 | `Ctrl ,` | |
 | 切换侧栏 | `Ctrl B` | |
 | 聚焦输入框 | `Ctrl L` | 并滚到底 |

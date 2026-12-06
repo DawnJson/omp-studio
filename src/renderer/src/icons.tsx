@@ -44,6 +44,11 @@ export const ChevronDown = (props: IconProps) => (
     <path d="M3.5 6 8 10.5 12.5 6" />
   </Icon>
 );
+export const ChevronUp = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3.5 10 8 5.5 12.5 10" />
+  </Icon>
+);
 export const CHECK_NODE: IconNode = [["path", { d: "m3.5 8.5 3 3 6-7" }]];
 export const Check = (props: IconProps) => (
   <Icon {...props}>

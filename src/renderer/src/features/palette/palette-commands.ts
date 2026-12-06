@@ -135,6 +135,15 @@ export function buildCommands({ t, locale, current, terminalKey, hasWaiting }: C
       },
     },
     current && {
+      id: "find",
+      label: t("palette.find"),
+      shortcut: "Ctrl F",
+      run: () => {
+        showView("conversation");
+        emitStudioCommand("find");
+      },
+    },
+    current && {
       id: "review",
       label: t("review.open"),
       shortcut: "Ctrl Shift D",

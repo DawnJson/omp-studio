@@ -15,7 +15,7 @@
 - studio 的输入框是自己的 `<textarea>`,omp 自己的输入框节点(`omp.editor`)不画,所以 omp 的全局快捷键(⌃T、⇧Tab、⌃P、⌥P、⌥⇧P、⌃R、F5、⌥R…)默认到不了 omp。studio 没占用的这些键由 `src/shared/tsp/forward-keys.ts` 转发,见 §17。
 - studio 自己有的等价键:`Alt+T` 循环思考强度、`Alt+M` 切模型、`Ctrl+O` 展开过程、`Esc` 停止、`Ctrl+R` 输入历史搜索(`HistorySearch.tsx`)。
 - omp 的节点上自带键帽提示:`Retry F5`、`Switch model ⌥P`、`Edit ⌥↑`、`esc Stop` 等;点按钮有效(见 §5、§6)。
-- **对话内查找**:没有(⌃F 是侧栏搜索)。
+- **对话内查找**:omp 自己没有(⌃F 归 studio)。studio 的对话内查找见 spec §4.15,侧栏搜索是 `Ctrl Shift F`。
 
 ## 3. 输入框前缀
 
@@ -136,3 +136,12 @@ omp 给 Tern 和 studio 发的帧一样；studio 的 DOM 在每帧后几十毫�
 调研 Tern 里 omp 的表现时，另起一套隔离的 Tern（独立配置目录、daemon、pipe、网页服务），不连仓库所有者正在用的那个：用 `tern web serve` 连默认 daemon 点界面，会在他正在用的 Tern 里开出文件块和报错框。
 
 做法：`TERN_CONFIG_DIR`、`TERN_DAEMON_SOCKET`（自定 pipe）、`PI_CODING_AGENT_DIR` 都指到临时目录（写成命令前缀，不 `export`），`tern serve --control <端口> --out <目录>` 无窗口起一份，`tern ctl --control <端口> shot <名>` 出 PNG + 布局 JSON（JSON 里有元素的类名、尺寸、颜色，比看图准）。`ctl run` 只收一个词：多词的提示写进场景文件、整句加双引号（`run "…"`），用 `tern ctl --file` 发；提示里别再有引号。连拍放进后台脚本，别在一个 eval 单元里循环 sleep（单元超时会把内核整个杀掉）。用完 `tern close` 关掉。
+
+## 21. Tape 和 Agents 托盘(实测 omp 19.4.4,2026-12-05,`deepseek/deepseek-v4-flash`,临时 agent 目录,`TaskPool` 直接起任务)
+
+一轮里并行派两个子代理 + 一个后台 bash,分别在 hello 里声明 / 不声明 `tray` 特性各跑一遍:
+
+- **收据 `omp.fleet.receipt`**:声不声明 `tray` 都发,子代理和后台作业各一张(`ref` 是名字,`status`,`aria` 是"名字 finished · 时长 · 花费, 第一行输出")。studio 按通用节点画:勾 + 名字 + 时长花费、一行输出、`Show` 按钮,不错位,先不专门做组件。
+- **托盘 `omp.tray` / `omp.tray.card`**:不声明 `tray` 时只有一个 `hidden: true` 的空 `omp.tray`;声明后 dock 里多出每个子代理一张卡(名字、输出、模型、上下文、花费、`Result` 按钮),和收据、子代理面板内容重复。
+- **`/hub` 和 `agents.open`**:不声明 `tray` 时两条路都打开 Agent Hub(`picker`,页签 Agents / Activity);**声明后 `/hub` 改开 Tape**(`overlay` role `omp.overlay.tape`,下面 `omp.tape` → 每个子代理一条 `omp.tape.lane` → `omp.tape.span`,带 `t0` / `t1` / `state` / `label` / `tool`),子代理面板的后台驱动(`tsp-hub-driver.ts`,没有子代理在跑时靠 `/hub` 开 Hub)随之超时失败。
+- 结论:studio **不声明 `tray`**(`tsp-session.ts` 的 `TSP_TERMINAL_FEATURES`)。时间线由 studio 用子代理记录自己画,见 [subagents.md](subagents.md)「时间线页」。

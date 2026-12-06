@@ -4,6 +4,7 @@ export const shortcut = {
   palette: "命令面板",
   newTask: "新任务",
   focusSearch: "搜索任务和会话",
+  find: "在对话中查找",
   openFolder: "打开文件夹",
   settings: "设置",
   toggleSidebar: "切换侧栏",

@@ -122,9 +122,19 @@ omp 的 Agent Hub 有两页（`pyu`：`1 Agents` / `2 Activity`，源码 `overla
 
 - **Ctx**：数据是 `agent` 节点的 `stats.context`（TSP 规范 §7.6 的 `TspAgentProps.stats.context`，0–1 的占用比例；实测 `fixtures/tsp/agent-progress.jsonl` 里 `0.008099`，同一个 `stats` 里 `contextLabel` 是 `"8.1K / 1M"`）。`listAgents` 解析成 `HubAgent.stats.context`（`contextFraction`：> 1 的值按百分数，同 TSP 节点渲染 `nodes/work.tsx` 的约定，限制在 0–1；没给为 null——`--resume` 重放出来的 pending 节点只剩 `took:0`，所以历史子代理没有 Ctx）。列表行（`AgentRow`）在状态文字左边画细条 + 百分比（`agents-row-ctx`，接近满时错误色），悬停带 `contextLabel`；详情的 Context 统计格 = `43% · 8.1K / 1M`。它是会话的属性，子代理结束后仍显示（不像完成度估计）。**不读记录文件算**：记录文件里 assistant 消息的 `usage` 没有上下文窗口大小，算不出占用比例。
 - **Activity 页**：数据来自面板本来就在读的子代理记录文件（`<名字>.jsonl`，同详情的"对话记录"，IPC `getTspSubagentRecord`；不新增 IPC、不读 omp 的内存状态）。`shared/tsp/agent-activity.ts`：助手消息里的 `toolCall` 块 = 工具调用（文字取 `intent`，没有就取参数里第一个有意义的 `command / path / file_path / pattern / query / url / task / description / id`）；`text` 块 = 回复（第一段、压成一行；空白不算）；`stopReason:"error"` 的助手消息 = 出错（`errorMessage`）；`toolResult` 且 `isError` = 出错（结果文字），并把对应那次调用（`toolCallId`）标成失败；时间取消息的 `completedAt`，没有取 `timestamp`（毫秒）。`mergeActivity` 把所有子代理合成一条按时间从新到旧的流（同一时间后面的子代理 / 后写的在前，条数上限 `ACTIVITY_MAX_ITEMS`），`filterActivity` 做 All / Errors / Responses / Tools（Tools 含失败的调用，Errors 只含 error）。omp 的 `irc`（子代理之间的消息）、`lifecycle`（开始 / 结束）两种活动 studio 没有：记录文件里没有可靠的位置，没做。
-- **取数**（`use-agents-activity.ts`）：切到 Activity 页才读；每个子代理一份缓存，缓存键 = 状态 + 工具调用数（和详情重读记录的键相同：每多一次工具调用、运行 → 结束各读一次），只重读键变了的；子代理从列表里消失就丢缓存；响应过期（切任务 / 又来了新一轮）丢弃；某个子代理读失败时跳过它、其余照常，下一轮变化再试（不弹错：这页是汇总，单个读不到不是用户要处理的错）。运行中子代理的新活动在它下一次工具调用 / 结束时才出现（和详情的对话记录同样的节奏，不轮询文件）。
-- **界面**：头部下面一条 `Tabs`（Agents 带个数 / Activity），Activity 页 = 过滤页签 + 一行四列的活动流（时间 `HH:mm:ss`、子代理、种类、文字）；点一行回到 Agents 页并选中那个子代理（对应 omp 里 Activity 页 Enter 跳到该子代理）。页签状态在面板自己里，关闭面板后回到 Agents 页。
+- **取数**（`use-agents-records.ts`，时间线页共用）：切到 Activity 或时间线页才读；每个子代理一份缓存，缓存键 = 状态 + 工具调用数（和详情重读记录的键相同：每多一次工具调用、运行 → 结束各读一次），只重读键变了的；子代理从列表里消失就丢缓存；响应过期（切任务 / 又来了新一轮）丢弃；某个子代理读失败时跳过它、其余照常，下一轮变化再试（不弹错：这页是汇总，单个读不到不是用户要处理的错）。运行中子代理的新活动在它下一次工具调用 / 结束时才出现（和详情的对话记录同样的节奏，不轮询文件）。
+- **界面**：头部下面一条 `Tabs`（Agents 带个数 / Activity / 时间线），Activity 页 = 过滤页签 + 一行四列的活动流（时间 `HH:mm:ss`、子代理、种类、文字）；点一行回到 Agents 页并选中那个子代理（对应 omp 里 Activity 页 Enter 跳到该子代理）。页签状态在面板自己里，关闭面板后回到 Agents 页。
 - **测试**：`test/tsp-agent-activity.test.ts`（按 omp 18.12.6 行格式构造的子代理记录文件，经 `parseSubagentMessages` 读：工具调用 / 回复 / 错误的解析、失败调用标记、合并顺序、上限、四种过滤）；`test/tsp-agent-hub.test.ts`（`agent-progress` 录制里的 `context` / `contextLabel`）；`test/agent-model.test.ts`（`agentContextPercent`）；e2e `test/e2e/tsp.e2e.ts` "子代理完成度"（行上的 Ctx、Activity 页的顺序 / 过滤 / 点行跳转，没有运行）。
+
+### 时间线页（omp 19.4.5 实测，2026-12-05；spec §4.28）
+
+omp 19.4 给声明了 `tray` 的宿主一张 Tape（每个子代理一条时间线），但声明 `tray` 会让 `/hub` 改开 Tape、后台驱动 Hub 失效（见下面「风险和限制」），所以 studio 不接 omp 的 Tape，用 Activity 页同一份子代理记录自己算（`shared/tsp/agent-timeline.ts`，读取 `use-agents-records.ts`，两页共用）。
+
+- **实测记录里的时间**（真实 omp、临时 agent 目录，一个子代理在同一条消息里并行调 bash `sleep 4` 和 read）：助手消息有 `timestamp`（开始生成）和 `completedAt`（说完）；记录里另有 `custom` 条目 `tool_execution_start`（`startedAt`），和 `completedAt` 只差几毫秒，所以调用的开始直接取 `completedAt`，不读 custom 条目。`toolResult.timestamp` 是结果落盘的时刻：**并行的调用要等最慢的那个做完才一起落盘**（read 只要几毫秒，结果却和 4 秒的 bash 同一刻）；bash 的 `details.wallTimeMs` 是实际耗时，有它就按 开始 + `wallTimeMs` 算结束，没有（read 等）就只能取落盘时刻。
+- **运行中**：发起调用的助手消息一说完就落盘（运行中每 0.7 秒拷一次记录看到的），结果没出来前这次调用就是"在跑"，画到现在；子代理已经不在跑却没结果的调用画成错误。
+- **模型段**：发起调用那条消息的 `timestamp` → `completedAt` 画成最淡的"思考"段。不画的话一行里大多是空白：read 这类调用只有几毫秒，模型想的时间才是大头。
+- **没有的**：omp Tape 里的"等审批"段、后台 bash 作业的行。子代理记录里看不出在等审批；后台作业不在子代理记录里。
+- **测试**：`test/tsp-agent-timeline.test.ts`（按实测行格式构造：并行调用的结束、小轨、运行中 / 没跑完、出错、行排序、刻度）；e2e `test/e2e/tsp.e2e.ts` "子代理完成度"（时间线页的行、段的状态和先后、点行跳转、900 宽中英文不越界）。
 
 ### 风险和限制
 
@@ -132,6 +142,7 @@ omp 的 Agent Hub 有两页（`pyu`：`1 Agents` / `2 Activity`，源码 `overla
 - 聚焦模式期间过程区显示那个子代理的会话（omp 把聚焦的会话画在 main 里）；面板的"进入对话"成功后留在这个状态，由输入框上方的聚焦提示回主会话。插话期间的聚焦只有一两秒，面板压暗过程区、不让点。聚焦期间用户若按停止键（Esc）会退出聚焦（omp 的行为）。
 - 驱动 Hub 会让 omp 的 `agents.open` 对应的 hud 状态瞬间变化（打开 / 关闭 Hub）；不碰主会话的消息和模型。
 - `done` / `failed` 的子代理面板不提供聚焦（没测）；`pending` 的子代理 omp 的 Hub 里还没有，不提供聚焦（见「聚焦」）。
+- 不在 hello 里声明 `tray`（omp 19.4）：声明后 `/hub` 打开的是 Tape 而不是 Agent Hub，没有子代理在跑时的聚焦 / 插话会超时（实测 omp 19.4.4，[tsp-real-omp-probes.md](tsp-real-omp-probes.md) §21）。时间线由 studio 自己画（见「时间线页」）。
 
 ### 测试
 

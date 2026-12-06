@@ -674,3 +674,160 @@
 .agents-act-row[data-failed="true"] .agents-act-text b {
   color: inherit;
 }
+
+/* ───────── 时间线页（AgentsTimeline.tsx）：名字列 + 轨道，同一套两列；整段时间压在面板宽度里，不横向滚动 ───────── */
+.agents-timeline {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.agents-timeline-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  overflow: hidden auto;
+}
+.agents-tl-axis,
+.agents-tl-lane {
+  display: grid;
+  grid-template-columns: var(--tl-name-w) minmax(0, 1fr);
+  column-gap: var(--tl-gap);
+}
+.agents-tl-axis {
+  height: 22px;
+}
+.agents-tl-ticks {
+  position: relative;
+}
+.agents-tl-tick {
+  position: absolute;
+  bottom: var(--space-1);
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.agents-tl-tick:first-child {
+  transform: none;
+}
+.agents-tl-tick[data-now] {
+  font-weight: var(--fw-medium);
+  color: var(--accent);
+}
+.agents-tl-lanes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agents-tl-lane {
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+.agents-tl-lane:hover {
+  background: var(--bg-hover);
+}
+.agents-tl-lane:active {
+  background: var(--bg-active);
+}
+.agents-tl-lane:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+.agents-tl-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-left: var(--space-1-5);
+}
+.agents-tl-name-top {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  min-width: 0;
+}
+.agents-tl-name-text {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agents-tl-meta {
+  overflow: hidden;
+  padding-left: calc(8px + var(--space-1-5));
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 一行里时间重叠的段（并行调用）分到上下几条 16 高的小轨，轨距 18；行至少 44 高 */
+.agents-tl-track {
+  position: relative;
+  height: max(44px, calc(var(--tl-tracks) * 18px + 10px));
+}
+.agents-tl-grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border-subtle);
+}
+.agents-tl-now {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--accent);
+}
+.agents-tl-span {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - (var(--tl-tracks) * 18px - 2px) / 2 + var(--tl-track) * 18px);
+  box-sizing: border-box;
+  min-width: 3px;
+  height: 16px;
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  font-size: var(--fs-2xs);
+  line-height: 16px;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: var(--radius-sm);
+}
+.agents-tl-span[data-state="running"] {
+  color: var(--text-on-accent);
+  background: var(--accent);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+.agents-tl-span[data-state="error"] {
+  color: var(--st-error);
+  background: var(--st-error-soft);
+  box-shadow: inset 2px 0 0 var(--st-error);
+}
+/* 模型在想、在写调用：最淡，只占位置；回答：完成色 */
+.agents-tl-span[data-state="model"] {
+  color: var(--text-3);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.agents-tl-span[data-state="reply"] {
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--st-done) 20%, transparent);
+}

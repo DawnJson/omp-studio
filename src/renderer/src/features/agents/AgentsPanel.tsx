@@ -19,6 +19,7 @@ import { setPreviewWidth, usePreviewWidth } from "../file-preview/preview-store.
 import { useTspDerived, useTspDrive } from "../tsp/tsp-store.ts";
 import { AgentDetail } from "./AgentDetail.tsx";
 import { AgentsActivity } from "./AgentsActivity.tsx";
+import { AgentsTimeline } from "./AgentsTimeline.tsx";
 import { AgentRow } from "./AgentRow.tsx";
 import { canSteer, hubStatus, sameAgents, sortAgents } from "./agent-model.ts";
 import { closeAgentsPanel, selectAgent } from "./agents-store.ts";
@@ -30,6 +31,8 @@ const minWidth = 280;
 const maxShare = 0.7;
 const keyboardStep = 16;
 const NO_AGENTS: readonly HubAgent[] = [];
+
+type AgentsTab = "agents" | "activity" | "timeline";
 
 const DRIVING_KEY = {
   focus: "agents.focusing",
@@ -65,7 +68,12 @@ export function AgentsPanel({
   const drive = driving?.kind === "hub" ? driving : null;
   // 没选过就看列表第一个（同 omp 的 Agent Hub：打开时总有一个选中项、详情直接显示）。
   const current = agents.find((agent) => agent.name === selected) ?? agents[0] ?? null;
-  const [tab, setTab] = useState<"agents" | "activity">("agents");
+  const [tab, setTab] = useState<AgentsTab>("agents");
+  // Activity、时间线页点一行：回到 Agents 页并选中它（对应 omp 里 Activity 页 Enter 跳到该子代理）。
+  const openAgent = (name: string) => {
+    selectAgent(name);
+    setTab("agents");
+  };
 
   // 打开时把焦点放进面板：Esc 才关得掉它；关闭后由 store 还焦点。
   useLayoutEffect(() => {
@@ -125,7 +133,7 @@ export function AgentsPanel({
       />
       {/* 页签放在面板头里（同文件面板），不再另写一个和第一个页签重复的标题 */}
       <header className="file-preview-head">
-        <Tabs<"agents" | "activity">
+        <Tabs<AgentsTab>
           label={t("agents.tabsLabel")}
           idBase={`agents-${taskId}`}
           testId="agents-tabs"
@@ -133,6 +141,7 @@ export function AgentsPanel({
           tabs={[
             { id: "agents", label: t("agents.tabAgents"), count: agents.length > 0 ? agents.length : undefined },
             { id: "activity", label: t("agents.tabActivity") },
+            { id: "timeline", label: t("agents.tabTimeline") },
           ]}
           onChange={setTab}
         />
@@ -156,14 +165,9 @@ export function AgentsPanel({
       )}
       <div className="agents-body" {...tabPanelProps(`agents-${taskId}`, tab)}>
         {tab === "activity" ? (
-          <AgentsActivity
-            taskId={taskId}
-            agents={agents}
-            onOpenAgent={(name) => {
-              selectAgent(name);
-              setTab("agents");
-            }}
-          />
+          <AgentsActivity taskId={taskId} agents={agents} onOpenAgent={openAgent} />
+        ) : tab === "timeline" ? (
+          <AgentsTimeline taskId={taskId} agents={agents} onOpenAgent={openAgent} />
         ) : agents.length > 0 ? (
           <>
             <div className="agents-list-zone ui-scroll-fade">

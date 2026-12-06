@@ -60,7 +60,9 @@ const MAX_BLOB_BYTES = 16 * 1024 * 1024;
  * - `scroll`：omp 的面板（报告弹窗正文、审批详情）收到翻页键后发 `scroll` 操作，由终端滚节点所在的容器
  *   （document.ts 记下、TspView 的 useScrollOps 执行；不声明时 omp 什么都不发，键按了没反应）。
  * 不声明：`aside`（prefs 贴在面板旁边）、`styles`（`s` 消息：程序自带 CSS 不支持）、`flow`（flow surface）、
- * `program-palette`（`t` 调色板消息，omp 18.14 已从协议删掉；更早的 omp 不看这个特性照发，按未知动词忽略）。
+ * `program-palette`（`t` 调色板消息，omp 18.14 已从协议删掉；更早的 omp 不看这个特性照发，按未知动词忽略）、
+ * `tray`（omp 19.4 的 Agents 托盘：声明后 `/hub` 改开 Tape，子代理面板靠 `/hub` 驱动的 Agent Hub 打不开，
+ *   托盘卡片也和子代理面板重复；实测 docs/architecture/tsp-real-omp-probes.md §21）。
  */
 const TSP_TERMINAL_FEATURES = ["blobs", "settle", "adopt", "dock", "reduce-motion", "scroll"] as const;
 /**

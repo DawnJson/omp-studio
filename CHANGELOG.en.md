@@ -10,6 +10,11 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- Press `Ctrl F` in a task to find text in the conversation: matches are highlighted, Enter / Shift Enter jump between them, Esc closes.
+- The subagents panel has a new Timeline tab: one row per subagent showing when it was thinking, which tools it called, which step failed and where it is now; click a row to jump to that subagent.
+
 ### Fixed
 
 - Closing a task's tab while it is still starting now ends its omp process instead of leaving it running in the background.
@@ -17,6 +22,10 @@ How to write it:
 - Sending a message with images while switching models or rewinding no longer pastes the images into the open picker; image temp files that were not sent are deleted right away, and ones left behind by a crash are cleaned up on the next launch.
 - When the shell in the built-in terminal exits on its own, its resources are released; quitting the app while a terminal is opening no longer leaves a process behind.
 - Deleting a task with a worktree now recognizes that another task still uses that worktree even when the path differs in letter case or slashes, and keeps it.
+
+### Changed
+
+- In a task, focusing the sidebar search is now `Ctrl Shift F` (`Ctrl F` went to find in conversation); on the new-task page `Ctrl F` still focuses the sidebar search.
 
 ## [0.13.2] - 2026-12-05
 

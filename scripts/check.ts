@@ -738,6 +738,7 @@ const ENTRY_ANIMATIONS: Record<string, string> = {
     "下载好更新后才出现，要到重启安装才消失，应用里没有关掉它的时候",
   "src/renderer/src/features/terminal/terminal.css|.terminal-panel": "TerminalPanel.tsx（usePresence pop）",
   "src/renderer/src/features/tsp/tsp.css|.tsp-jump": "TspView.tsx（usePresence pop）",
+  "src/renderer/src/features/tsp/tsp.css|.tsp-find": "ConversationFind.tsx（usePresence pop）",
   "src/renderer/src/ui/controls.css|.ui-seg-dot": "controls.tsx 的 SegDot（usePresence fade）",
   "src/renderer/src/ui/controls.css|.ui-menu[data-floating]": "Menu.tsx / Select.tsx（usePresence pop）",
   "src/renderer/src/ui/controls.css|.ui-popover": "Popover.tsx、StatusPills.tsx 的作业卡片（usePresence pop）",

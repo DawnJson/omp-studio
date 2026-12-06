@@ -248,6 +248,34 @@
   }
 }
 
+/* 对话内查找条：过程区右上角（对话线左边），浮层玻璃底，和回到最新按钮同一套外观。 */
+.tsp-find {
+  position: absolute;
+  top: var(--space-3);
+  right: calc(var(--scrollbar-hit) + var(--space-4));
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-overlay-glass);
+  backdrop-filter: var(--overlay-filter);
+  box-shadow: var(--overlay-edge), var(--shadow-2);
+  animation: pop-in var(--dur-base) var(--ease-out);
+}
+.tsp-find-count {
+  font-variant-numeric: tabular-nums;
+}
+/* 匹配的颜色和计划评审的批注同一系（--st-waiting），当前那个更浓。 */
+::highlight(studio-find) {
+  background-color: color-mix(in srgb, var(--st-waiting) 28%, transparent);
+}
+::highlight(studio-find-current) {
+  background-color: color-mix(in srgb, var(--st-waiting) 70%, transparent);
+}
+
 /* 对话线：贴对话区右缘（覆盖式滚动条左边），每条用户消息一个横刻度，从上往下排，整列在对话区上下各留 --space-6 的高度里竖直居中；
  * 消息多时刻度间距压缩（最小 3px），压到最小还放不下就在线里滚动（不显示滚动条；safe center 让溢出时从第一条排起）。
  * 刻度平时 --border-strong 短线，悬停 --text-2，正在读的那一条 --text 且更长。宽 8（2026-10-29 从 12 收窄）：对话列贴满留白（--gutter 24）时，
