@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-05
+
 ### Added
 
 - Press `Ctrl F` in a task to find text in the conversation: matches are highlighted, Enter / Shift Enter jump between them, Esc closes.
