@@ -7,6 +7,7 @@ import { useT } from "../i18n/use-t.ts";
 import { reportError } from "../ui/errors.ts";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { LocalImage } from "./LocalImage.tsx";
+import { onCopyMath } from "./copy-math.ts";
 import { splitMarks, type TextMark } from "./marks.ts";
 import { parseBlocks, parseStreaming, stabilizeStreaming, type BlockParse, type MarkdownBlock } from "./parse.ts";
 import { renderBlock, type RenderContext } from "./render.ts";
@@ -21,10 +22,12 @@ let katex: KatexApi | null = null;
 let loading: Promise<void> | null = null;
 const katexListeners = new Set<() => void>();
 
+// 公式画出来后才有含公式的复制，copy 监听随 KaTeX 一起挂上（只挂一次：loading 成功后不再重来）。
 function loadKatex(): Promise<void> {
   loading ??= Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(
     ([module]) => {
       katex = module.default;
+      document.addEventListener("copy", onCopyMath);
       for (const listener of katexListeners) listener();
     },
     (error: unknown) => {

@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- Copying an answer that contains formulas now pastes them as LaTeX source (`$y_h$`, `$$…$$`) instead of letters split onto separate lines and repeated twice.
+
 ## [0.13.3] - 2026-12-05
 
 ### Added

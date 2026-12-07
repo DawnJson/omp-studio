@@ -3,6 +3,7 @@
 // 输入框、可编辑区和内置终端除外：在输入框里选中多半是要改写或粘贴覆盖，不能顺手把剪贴板换掉；终端有自己的复制。
 import { useEffect } from "react";
 import type { TFunction } from "../../../shared/i18n/index.ts";
+import { selectionText } from "../markdown/copy-math.ts";
 import { reportError } from "../ui/errors.ts";
 
 const excluded = "input, textarea, select, [contenteditable]:not([contenteditable='false']), [data-terminal-host]";
@@ -29,7 +30,7 @@ export function useCopyOnSelect(enabled: boolean, t: TFunction): void {
           return;
         }
         if (inExcluded(selection.anchorNode) || inExcluded(document.activeElement)) return;
-        const text = selection.toString();
+        const text = selectionText(selection);
         if (text.trim() === "" || text === last) return;
         last = text;
         navigator.clipboard.writeText(text).catch((cause: unknown) => reportError(t, cause));
