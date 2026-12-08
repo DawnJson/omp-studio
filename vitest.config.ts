@@ -1,5 +1,11 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
+// 从 omp agent 的 shell 里跑时，omp 经 NODE_OPTIONS 往每个 node 进程注入一个写文件追踪（PI_TOUCH_SOCK 指向它的端点）：
+// 写之前先让 omp 打开目标做快照。node-pty 写 ConPTY 的输入管道（`\\.\pipe\conpty-…-in`，只有一个实例）时，omp 抢先连上，
+// 测试里每个伪终端都 EBUSY 起不来，用到假 omp 的单测一直等到超时（omp 19.4.9 实测，发版 0.13.4 时卡住）。
+// 追踪只在进程启动时看这个变量：这里删掉，之后 fork 出来的 worker 就不装它。
+delete process.env["PI_TOUCH_SOCK"];
+
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
