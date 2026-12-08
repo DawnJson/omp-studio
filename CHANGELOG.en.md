@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.13.4] - 2026-12-08
+
 ### Fixed
 
 - Copying an answer that contains formulas now pastes them as LaTeX source (`$y_h$`, `$$…$$`) instead of letters split onto separate lines and repeated twice.
