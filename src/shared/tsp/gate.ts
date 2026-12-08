@@ -82,9 +82,42 @@ function hasAgentHub(doc: TspDocument): boolean {
   return false;
 }
 
-/** 有 omp 的面板盖在会话上（全屏 surface 或 Agent Hub），这时往主会话的输入框发话会变成对主代理的插话。 */
+/**
+ * 扩展的自绘界面（`ctx.ui.custom` 返回 `{ render, handleInput }` 的那种）：omp 画成一个 `rows` 节点，键盘归它，
+ * 按键要原样写进伪终端（扩展的 `handleInput` 收原始字节）。omp 19.4.9 实测，没有 `focus` 操作、也没有 role，只能看位置：
+ * - `{ overlay: true }`：layer 里一个 modal 的 `overlay`（`layer/extension`），`rows` 是它的子节点；
+ * - 不带 overlay（`fullscreen: true` 也一样）：`rows` 换掉 dock 里 omp 输入框卡片所在的那一列（`dock/composer`）里的卡片。
+ * 扩展的小部件（`setWidget` 的 rows）在 dock 的别的列里，不拿键盘。
+ */
+const EXTENSION_COMPOSER_COLUMN = "dock/composer";
+
+export function isExtensionView(node: DocNode, parent: DocNode | null): boolean {
+  if (node.k !== "rows" || parent === null) return false;
+  return (parent.k === "overlay" && parent.p.modal === true) || parent.id === EXTENSION_COMPOSER_COLUMN;
+}
+
+/** 只看可能的两处父节点（layer 下的弹窗、dock 的输入框列），不扫整棵对话树：面板状态每批消息都重算。 */
+function hasExtensionView(doc: TspDocument): boolean {
+  for (const surface of liveSurfaces(doc)) {
+    const parents = [surface.nodes.get(EXTENSION_COMPOSER_COLUMN)];
+    for (const id of surface.nodes.get("layer")?.c ?? []) parents.push(surface.nodes.get(id));
+    for (const parent of parents) {
+      if (parent === undefined) continue;
+      for (const id of parent.c) {
+        const child = surface.nodes.get(id);
+        if (child !== undefined && isExtensionView(child, parent)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 有 omp 的面板盖在会话上（全屏 surface、Agent Hub、扩展的自绘界面），这时往主会话的输入框发话会变成对主代理的插话
+ * （扩展界面不带 overlay 时 omp 的输入框整个被换掉，根本没有可发的地方）。
+ */
 export function hasBlockingPanel(doc: TspDocument): boolean {
-  return hasLiveScreen(doc) || hasAgentHub(doc);
+  return hasLiveScreen(doc) || hasAgentHub(doc) || hasExtensionView(doc);
 }
 
 /** 发一句话该往哪发；见文件头。 */

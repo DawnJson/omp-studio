@@ -28,6 +28,8 @@ import {
   type WordRange,
 } from "../diff-parse.ts";
 import { applyRange, diffSides, lineTokens } from "../diff-highlight.ts";
+import { isExtensionView } from "../../../../../shared/tsp/gate.ts";
+import { TerminalInput } from "../interactive/TerminalInput.tsx";
 import { useFoldState } from "../fold-context.ts";
 import { TspIcon } from "../icons.tsx";
 import { nodeDomProps } from "../node-dom.ts";
@@ -37,7 +39,7 @@ import { mdMarks } from "../span-tokens.ts";
 import { asArray, previewToLines } from "../props-util.ts";
 import { codeLineNumbers, codeRows } from "../../../../../shared/tsp/code-rows.ts";
 import { isRecord } from "../../../../../shared/type-guards.ts";
-import { peekTspNode } from "../tsp-store.ts";
+import { peekTspNode, useTspNode } from "../tsp-store.ts";
 
 // ───────── text ─────────
 
@@ -573,15 +575,35 @@ export function Ansi(props: NodeProps) {
   );
 }
 
+/**
+ * `rows`：扩展按行画好的 ANSI。扩展的自绘界面（`ctx.ui.custom`，判定见 shared/tsp/gate.ts 的 isExtensionView）键盘归它：
+ * 里面放一个不显示的 TerminalInput，按键、输入法、粘贴原样写进伪终端交给扩展的 `handleInput`；点一下界面把焦点拿回来。
+ */
 export function Rows(props: NodeProps) {
-  const p = props.node.p;
+  const { node, ctx } = props;
+  const p = node.p;
   const joined = asArray(p.lines)
     .filter((l): l is string => typeof l === "string")
     .join("\n");
   const lines = useMemo(() => parseAnsi(joined), [joined]);
+  const parent = useTspNode(ctx.taskId, ctx.sf, node.parent ?? "");
+  const keyboard = isExtensionView(node, parent);
   return (
-    <div {...nodeDomProps(props, "tsp-rows")}>
-      <AnsiBody lines={lines} taskId={props.ctx.taskId} />
+    <div
+      {...nodeDomProps(props, "tsp-rows")}
+      onClick={
+        keyboard
+          ? (event) => {
+              if (window.getSelection()?.isCollapsed !== false)
+                event.currentTarget
+                  .querySelector<HTMLInputElement>(".tspi-hidden-input")
+                  ?.focus({ preventScroll: true });
+            }
+          : undefined
+      }
+    >
+      {keyboard ? <TerminalInput ctx={ctx} autoFocus label={labels.extensionView} /> : null}
+      <AnsiBody lines={lines} taskId={ctx.taskId} />
     </div>
   );
 }

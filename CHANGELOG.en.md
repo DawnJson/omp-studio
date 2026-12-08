@@ -13,6 +13,7 @@ How to write it:
 ### Fixed
 
 - Copying an answer that contains formulas now pastes them as LaTeX source (`$y_h$`, `$$…$$`) instead of letters split onto separate lines and repeated twice.
+- Custom views that extensions open (lists, navigators) now receive keys: arrows, typing, Enter and Esc go to the extension without clicking it first; while one is open the input box asks you to press Esc to close it.
 
 ## [0.13.3] - 2026-12-05
 

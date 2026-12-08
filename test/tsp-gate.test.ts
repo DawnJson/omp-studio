@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessage, createDocument, nodeRole } from "../src/shared/tsp/document.ts";
+import { applyMessage, createDocument, nodeRole, type TspDocument } from "../src/shared/tsp/document.ts";
 import {
   GATE_ACTION_APPROVE,
   GATE_ACTION_DENY,
@@ -187,5 +187,62 @@ describe("hub-steer.jsonl（omp 18.12.5）：Agent Hub 是 layer 里的 picker�
       id: "j.line/input",
       approval: false,
     });
+  });
+});
+
+// omp 19.4.9 实测的形状（e2e extension-view.e2e.ts 用真实 omp 跑同样的两种位置）：扩展 `ctx.ui.custom` 的 rows 视图。
+describe("扩展自绘界面（issue #31）：rows 在 modal 弹窗里或换掉输入框时算面板，小部件不算", () => {
+  const node = (id: string, k: string, p: Record<string, unknown> = {}) => ({ id, k, p });
+  const rows = (id: string, text: string) => node(id, "rows", { cols: 80, lines: [text] });
+  let seq = 0;
+  const frame = (doc: TspDocument, ops: unknown[]) =>
+    applyMessage(doc, { verb: "f", body: { sf: "s:1", s: ++seq, ops } } as never);
+
+  function session() {
+    const doc = createDocument();
+    applyMessage(doc, { verb: "o", body: { id: "s:1", mode: "inline" } });
+    frame(doc, [
+      ["add", "dock", "s:1", null, node("dock", "col")],
+      ["add", "dock/composer", "dock", null, node("dock/composer", "col")],
+      ["add", "dock/composer/0", "dock/composer", null, node("dock/composer/0", "col", { role: "omp.editor" })],
+      ["add", "dock/composer/0/e", "dock/composer/0", null, node("dock/composer/0/e", "editor", { sendable: true })],
+      ["add", "dock/2~1", "dock", null, node("dock/2~1", "col")],
+      ["add", "dock/2~1/0", "dock/2~1", null, rows("dock/2~1/0", "WIDGET")],
+      ["add", "layer", "s:1", null, node("layer", "col")],
+    ]);
+    return doc;
+  }
+
+  it("只有小部件时照常发送", () => {
+    expect(findMessageTarget(session()).kind).toBe("ready");
+  });
+
+  it("{ overlay: true }：layer 里 modal overlay 下的 rows 是面板，关掉后恢复", () => {
+    const doc = session();
+    frame(doc, [
+      ["add", "layer/extension", "layer", null, node("layer/extension", "overlay", { modal: true, anchor: "bottom" })],
+      ["add", "layer/extension/0", "layer/extension", null, rows("layer/extension/0", "Pick one")],
+    ]);
+    expect(findMessageTarget(doc).kind).toBe("panel");
+    frame(doc, [["del", "layer/extension"]]);
+    expect(findMessageTarget(doc).kind).toBe("ready");
+  });
+
+  it("不带 overlay：rows 换掉输入框卡片，是面板", () => {
+    const doc = session();
+    frame(doc, [
+      ["del", "dock/composer/0"],
+      ["add", "dock/composer/0~1", "dock/composer", null, rows("dock/composer/0~1", "Pick one")],
+    ]);
+    expect(findMessageTarget(doc).kind).toBe("panel");
+  });
+
+  it("非 modal 弹窗里的 rows 不算", () => {
+    const doc = session();
+    frame(doc, [
+      ["add", "layer/x", "layer", null, node("layer/x", "overlay", { modal: false })],
+      ["add", "layer/x/0", "layer/x", null, rows("layer/x/0", "info")],
+    ]);
+    expect(findMessageTarget(doc).kind).toBe("ready");
   });
 });

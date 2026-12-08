@@ -218,6 +218,8 @@ Tern Surface Protocol(TSP,v1)是 Tern 终端和面板里程序之间的协议:�
 
 **面板开着时输入框不发。** 面板 = 全屏 surface(`mode: "screen"`,如 `/settings`)或 **Agent Hub**——实测(omp 18.12.5,`fixtures/tsp/hub-steer.jsonl`)Hub 是 inline surface `layer` 里的 `picker`(`hasAgentHub`),不是 screen surface。`findMessageTarget` 看到任一种就返回 `panel`,`sendPrompt` 立刻 reject(`screen_open:`),否则消息会写进主会话的 composer 成为对主代理的插话。输入框这时发送禁用、Enter 不发、placeholder 换成提示;Esc(以及停止按钮)只把 Esc 交给 omp 关面板,**不**当成停止主代理、也不记 `stopRequested`。**给子代理 steer 不用单独路由**:Hub 里 `activate` 一个子代理后 omp 进入聚焦模式(dock 里 `omp.composer.focus`),Hub 关掉,同一个编辑器的 `send` 就 steer 那个子代理(实测),`findMessageTarget` 是 `ready`。
 
+**扩展的自绘界面也算面板**(omp 19.4.9 实测,issue #31):扩展 `ctx.ui.custom` 返回 `{ render, handleInput }` 时,omp 把它画成 `rows` 节点,没有 role、也不发 `focus` 操作,按键要原样写进伪终端(扩展的 `handleInput` 收原始字节)。位置有两种:`{ overlay: true }` 是 layer 里 modal 的 `overlay` 下的 `rows`;不带 overlay(`fullscreen: true` 也一样)是 `rows` 换掉 `dock/composer` 列里的输入框卡片。`setWidget` 的 rows 在 dock 别的列里,只显示。判定是 `gate.ts` 的 `isExtensionView`:`hasBlockingPanel` 算它,渲染进程的 `Rows`(`nodes/text.tsx`)在里面放一个自动聚焦的 `TerminalInput`,方向键、打字、输入法、粘贴都写给 omp,点界面拿回焦点;界面关掉后焦点回到输入框(`use-reclaim-focus.ts`)。e2e `extension-view.e2e.ts` 用真实 omp + 测试扩展跑两种位置。
+
 ### 10.8 后台作业(omp 18.12.5)
 
 纯函数 `src/shared/tsp/jobs.ts`(`test/tsp-jobs.test.ts`,录制 `jobs-chart` / `hub-steer` / `jobs-kill`),渲染进程 `features/composer/{tsp-jobs-store,StatusPills,jobs-slash}`(药丸只数运行中的 bash 作业,点它打开 omp 的作业弹窗;子代理在子代理面板)。studio 没有自己的作业看板。
