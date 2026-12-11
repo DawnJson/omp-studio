@@ -643,7 +643,7 @@ test("动效补充：命令面板只淡入（遮罩 pl-fade、面板无动画无
     expect(await button.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
     await page.keyboard.up("Space");
 
-    // 骨架：灰条扫光在跑；减少动效下暂停（停在 0% 帧）。
+    // 骨架：灰条扫光在跑、扫有限遍（读失败时骨架一直留着，不能一直占合成器）；减少动效下暂停（停在 0% 帧）。
     const sweep = () =>
       page.evaluate(() => {
         document.getElementById("e2e-skeleton")?.remove();
@@ -653,12 +653,13 @@ test("动效补充：命令面板只淡入（遮罩 pl-fade、面板无动画无
         document.body.append(host);
         const animation = host.getAnimations({ subtree: true }).find((a) => a.animationName === "ui-skeleton-sweep");
         const state = animation?.playState ?? null;
+        const iterations = animation?.effect?.getComputedTiming().iterations;
         host.remove();
-        return state;
+        return { state, finite: Number.isFinite(iterations) };
       });
-    expect(await sweep()).toBe("running");
+    expect(await sweep()).toEqual({ state: "running", finite: true });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await sweep()).toBe("paused");
+    expect((await sweep()).state).toBe("paused");
     // 减少动效下命令面板也没有位移动画。
     await page.keyboard.press("Control+k");
     expect(await style(".pl-panel", "animation-name")).toBe("none");

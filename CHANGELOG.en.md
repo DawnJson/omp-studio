@@ -10,7 +10,13 @@ How to write it:
 
 ## [Unreleased]
 
-## [0.13.4] - 2026-12-08
+### Added
+
+- The desktop pet can keep a fixed look: pick a stage it has already reached from the right-click "Appearance" menu or `/pet look <stage>` (for example, stay a small baby), while its level and stats keep growing; "Follow growth" switches back.
+
+### Changed
+
+- Long conversations run smoother: scrolling up takes less than half the main-thread time, the UI uses about 20% less CPU while a reply streams, and an idle task barely uses any CPU or GPU after it finishes.
 
 ### Fixed
 

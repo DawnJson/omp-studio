@@ -260,7 +260,7 @@ function SurfaceBody({
       >
         <div ref={scroller} className="tsp-scroller" role="log" aria-label={t("tsp.layoutRegion")} tabIndex={0}>
           <div ref={column} className="tsp-column tsp-main" data-role={role}>
-            <MainFlow taskId={taskId} sf={sf} ctx={ctx} />
+            <MainFlow taskId={taskId} sf={sf} ctx={ctx} chunked={mode === "inline"} />
             {tail}
             <div className="tsp-column-end" />
           </div>

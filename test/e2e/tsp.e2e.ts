@@ -4868,7 +4868,7 @@ test("回到最新：一轮跑完后往上滑就出现（没有新内容也出�
     // 让往上滑时对话列的高度一点都不变（没有"新内容"）：离屏块平时按估计高度占位、滚到附近才换成实际高度，
     // 这里全部按实际尺寸排版。旧规则（有新内容才显示）下药丸就不会出现。
     await page.addStyleTag({
-      content: ".tsp-column > [data-anchor] { content-visibility: visible !important; }",
+      content: ".tsp-chunk { content-visibility: visible !important; }",
     });
     await scroller.evaluate(async (el: Scroll) => {
       const win = globalThis as unknown as { requestAnimationFrame(cb: () => void): void };

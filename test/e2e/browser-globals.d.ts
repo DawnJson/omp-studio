@@ -11,7 +11,11 @@ declare var document: {
   createElement(tag: string): {
     id: string;
     innerHTML: string;
-    getAnimations(options: { subtree: boolean }): { animationName?: string; playState: string }[];
+    getAnimations(options: { subtree: boolean }): {
+      animationName?: string;
+      playState: string;
+      effect: { getComputedTiming(): { iterations: number } } | null;
+    }[];
     remove(): void;
   };
   body: { append(node: unknown): void };

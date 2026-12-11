@@ -1656,7 +1656,8 @@
 }
 
 /* ───────── 骨架占位（ui/Skeleton.tsx，spec §2.6）───────── */
-/* 等 omp 返回的列表：与最终行同高的灰条，扫光用 transform（--play-state 控制，减少动效时停在光带在框外的 0% 帧）。 */
+/* 等 omp 返回的列表：与最终行同高的灰条，扫光用 transform（--play-state 控制，减少动效时停在光带在框外的 0% 帧）。
+ * 扫 8 遍（约 11 秒）就停在光带出框的末帧：读失败时骨架会一直留着（审批胶囊读不到 omp 配置），一直扫光每秒几十帧地占着合成器和 GPU。 */
 .ui-skeleton-list {
   display: flex;
   flex-direction: column;
@@ -1713,7 +1714,7 @@
   content: "";
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg-overlay) 60%, transparent), transparent);
   transform: translateX(-100%);
-  animation: ui-skeleton-sweep var(--dur-sweep) var(--tick-skeleton) infinite;
+  animation: ui-skeleton-sweep var(--dur-sweep) var(--tick-skeleton) 8 forwards;
   animation-play-state: var(--play-state);
 }
 @keyframes ui-skeleton-sweep {

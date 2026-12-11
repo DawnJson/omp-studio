@@ -19,11 +19,12 @@ interface Anchor {
   offset: number;
 }
 
-/** 最外层的 `[data-anchor]` 块，按文档顺序。内层块的底边不超过外层块，"底边在视口顶部以下的第一个块"总是最外层的；
- *  最外层块依次排开、底边递增，可以二分。 */
+/** 最外层的 `[data-anchor]` 块或 `[data-anchor-group]` 组，按文档顺序。内层块的底边不超过外层块，"底边在视口顶部以下的第一个块"
+ *  总是最外层的；最外层块依次排开、底边递增，可以二分。组（对话区的分段，MainFlow）在二分到它时再往里找一层：
+ *  离屏的段整段不排版，读段里块的位置会逼浏览器把那一段临时排一遍，所以先只读段自己的位置。 */
 function outermostAnchors(root: Element): Element[] {
   const out: Element[] = [];
-  for (const node of root.querySelectorAll("[data-anchor]")) {
+  for (const node of root.querySelectorAll("[data-anchor], [data-anchor-group]")) {
     const last = out.at(-1);
     if (last === undefined || !last.contains(node)) out.push(node);
   }
@@ -100,6 +101,8 @@ export function useStickToBottom(
       anchors.current = outermostAnchors(root);
       candidate = firstBelow(anchors.current, top);
     }
+    // 落在一段里：段跨着视口顶边，已经排过版，在它的块里再找一次。
+    if (candidate?.hasAttribute("data-anchor-group")) candidate = firstBelow(outermostAnchors(candidate), top) ?? null;
     anchor.current = candidate ? { element: candidate, offset: candidate.getBoundingClientRect().top - top } : null;
   }, [scroller, content]);
 
