@@ -1,0 +1,3 @@
+#!/bin/sh
+# 推送前：不强推、不删远端引用（scripts/check.ts --pre-push，stdin 是 git 给的引用列表）。
+exec node scripts/check.ts --pre-push

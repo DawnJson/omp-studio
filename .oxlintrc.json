@@ -83,7 +83,34 @@
           "error",
           { "object": "React", "property": "lazy", "message": "Use ui/lazy-view.ts." },
           { "object": "fs", "property": "renameSync", "message": "Use tasks/atomic-write.ts." },
-          { "object": "fs", "property": "rename", "message": "Use tasks/atomic-write.ts." }
+          { "object": "fs", "property": "rename", "message": "Use tasks/atomic-write.ts." },
+          {
+            "object": "process",
+            "property": "exit",
+            "message": "Quit with app.quit(): window/shutdown.ts runs the exit hooks that close omp child processes."
+          },
+          {
+            "object": "app",
+            "property": "exit",
+            "message": "Quit with app.quit(): window/shutdown.ts runs the exit hooks that close omp child processes."
+          }
+        ]
+      }
+    },
+    {
+      // Last resort when an exit hook hangs: app.quit() already ran the hooks.
+      "files": ["src/main/window/orphan-guard.ts"],
+      "rules": {
+        "eslint/no-restricted-properties": [
+          "error",
+          { "object": "React", "property": "lazy", "message": "Use ui/lazy-view.ts." },
+          { "object": "fs", "property": "renameSync", "message": "Use tasks/atomic-write.ts." },
+          { "object": "fs", "property": "rename", "message": "Use tasks/atomic-write.ts." },
+          {
+            "object": "process",
+            "property": "exit",
+            "message": "Quit with app.quit(): window/shutdown.ts runs the exit hooks that close omp child processes."
+          }
         ]
       }
     },

@@ -4,10 +4,11 @@
 //   node scripts/check.ts --staged         pre-commit 用：私人信息只查暂存区里改动的文件（查暂存的内容），其余同全量
 //   node scripts/check.ts --gate           工作区没有改动就直接通过，否则全量（agent 结束前的钩子）
 //   node scripts/check.ts --commit-msg <文件>   commit-msg 钩子：提交信息对照两份本地黑名单
+//   node scripts/check.ts --pre-push       pre-push 钩子（stdin 是 git 给的引用列表）：不强推、不删远端引用
 // 每条问题一行 `路径:行: 检查名: 说明`，最多 40 行。退出码 0 = 通过，1 = 有问题。
 // 本地黑名单（被 gitignore，不进仓库）：.githooks/private-patterns.local.txt（私人信息）、.githooks/no-mention.local.txt
 // （CHANGELOG 和提交信息里不写的第三方客户端名）。每行一个正则，不区分大小写，`#` 开头是注释；文件不在就警告一行并跳过。
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -1012,7 +1013,66 @@ async function repoScans(staged: boolean): Promise<Finding[]> {
     ...scanUndeclaredVars(files),
     ...scanIgnoredRules(),
     ...(await scanThemeThumbs()),
+    ...scanAddedDependencies(staged, files),
   ];
+}
+
+/**
+ * 新增依赖要仓库所有者先确认（AGENTS.md「先停下来问」）：package.json（staged 时取暂存的版本）比 HEAD 多出来的包名。
+ * 所有者确认后带 STUDIO_DEPS_APPROVED=1 提交。升级版本号不算。
+ */
+function scanAddedDependencies(staged: boolean, files: SourceFile[]): Finding[] {
+  if (process.env["STUDIO_DEPS_APPROVED"] === "1") return [];
+  const names = (text: string): Set<string> => {
+    const manifest = JSON.parse(text) as Record<string, Record<string, string> | undefined>;
+    return new Set(
+      ["dependencies", "devDependencies", "optionalDependencies"].flatMap((field) =>
+        Object.keys(manifest[field] ?? {}),
+      ),
+    );
+  };
+  const current = staged
+    ? git(["show", ":package.json"])
+    : (files.find((file) => file.path === "package.json")?.lines.join("\n") ?? "{}");
+  const before = names(git(["show", "HEAD:package.json"]));
+  return [...names(current)]
+    .filter((name) => !before.has(name))
+    .map((name) => ({
+      file: "package.json",
+      line: 1,
+      id: "new-dependency",
+      message: `新增依赖 ${name} 要仓库所有者先确认；确认后带 STUDIO_DEPS_APPROVED=1 提交`,
+    }));
+}
+
+/** pre-push：git 从 stdin 给每个要推的引用一行 `<本地引用> <本地 sha> <远端引用> <远端 sha>`。 */
+async function checkPush(): Promise<Finding[]> {
+  let input = "";
+  for await (const chunk of process.stdin) input += String(chunk);
+  const zero = /^0+$/;
+  const findings: Finding[] = [];
+  for (const line of input.split("\n")) {
+    const [, localSha, remoteRef, remoteSha] = line.trim().split(/\s+/);
+    if (localSha === undefined || remoteRef === undefined || remoteSha === undefined) continue;
+    if (zero.test(localSha))
+      findings.push({
+        file: remoteRef,
+        line: 0,
+        id: "push-delete",
+        message: "不删远端的分支或 tag，要做先问仓库所有者",
+      });
+    else if (
+      !zero.test(remoteSha) &&
+      spawnSync("git", ["merge-base", "--is-ancestor", remoteSha, localSha], { cwd: root }).status !== 0
+    )
+      findings.push({
+        file: remoteRef,
+        line: 0,
+        id: "push-force",
+        message: "不是快进：不改写已推送的历史（远端有本地没有的提交就先 fetch 合并），要强推先问仓库所有者",
+      });
+  }
+  return findings;
 }
 
 async function runChecks(staged: boolean): Promise<Finding[]> {
@@ -1033,6 +1093,11 @@ async function main(): Promise<number> {
     const file = args[1];
     if (file === undefined) throw new Error("用法：node scripts/check.ts --commit-msg <文件>");
     const findings = await checkCommitMessage(file);
+    for (const line of formatFindings(findings, MAX_LINES)) console.log(line);
+    return findings.length === 0 ? 0 : 1;
+  }
+  if (args[0] === "--pre-push") {
+    const findings = await checkPush();
     for (const line of formatFindings(findings, MAX_LINES)) console.log(line);
     return findings.length === 0 ? 0 : 1;
   }

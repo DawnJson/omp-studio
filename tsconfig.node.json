@@ -89,6 +89,7 @@
     "src/renderer/src/store/create-store.ts",
     "scripts",
     "test",
+    ".omp/extensions",
     "electron.vite.config.ts",
     "vitest.config.ts",
     "playwright.config.ts"

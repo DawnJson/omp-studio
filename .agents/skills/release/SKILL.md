@@ -9,7 +9,7 @@ description: 发一个新版本：结束占着 release\ 的进程、跑发版脚
 
 ## 1. 定版本号
 
-默认升第三位（0.3.16 → 0.3.17）：修 bug、小改动，以及小功能（加一个菜单项、一个开关、一处排序这类）。只有大功能（新的一整块界面或子系统）、界面结构改了、或者用户要重新适应的变化才升第二位；拿不准就升第三位（2026-11-10 仓库所有者定：之前"加功能就升第二位"，两天里从 0.5 升到了 0.7，置顶这种小功能发成了 0.7.0）。版本号必须比已发布的高：同一个版本重新打包，装好的应用不会当成更新。`CHANGELOG.md` 的「未发布」和 `CHANGELOG.en.md` 的「Unreleased」都不能是空的，两边写的是同一批改动。
+默认升第三位（0.3.16 → 0.3.17）：修 bug、小改动，以及小功能（加一个菜单项、一个开关、一处排序这类）。只有大功能（新的一整块界面或子系统）、界面结构改了、或者用户要重新适应的变化才升第二位；拿不准就升第三位（2026-11-10 仓库所有者定：之前"加功能就升第二位"，两天里从 0.5 升到了 0.7，置顶这种小功能发成了 0.7.0）。
 
 ## 2. 结束占着 `release\` 的进程
 
@@ -23,8 +23,6 @@ powershell -NoProfile -Command '$r = (Resolve-Path release).Path; Get-Process om
 
 再用同样的筛选（去掉 `Stop-Process`，改成 `Measure-Object`）确认数量是 0。
 
-- bash 里整条命令用单引号，否则 `$_`、`$r` 被 bash 先展开，筛选作废。
-- 不用 `taskkill //IM ...`：参数会被改坏、什么也不结束（只回"键入 TASKKILL /?"），而且按名字会连装好的版本一起结束。
 - eval 内核里读过 exe（`pefile`）的话先 `pe.close()`，否则内核一直映射着文件。
 
 没结束干净的话，脚本已经提交并打了 tag 才在打包时 EBUSY，要手动补跑 `npm run dist` 和删旧安装包（v0.4.0、v0.4.19 都是这样）。
@@ -43,7 +41,7 @@ npm run release -- <版本>
 
 ## 4. 推送和上传
 
-本机环境变量里的 `GITHUB_TOKEN` 不是仓库所有者的账号、写不了这个仓库：`gh` 前面加 `env -u GITHUB_TOKEN`，`git push` 和发布脚本放进子 shell 里 `unset GITHUB_TOKEN` 再跑（git 的凭据助手也会用它，带着它 push 报 403，v0.10.0；`env -u GITHUB_TOKEN node ...` 在 Git Bash 里报 `exec: D:\Nodejs\node: not found`，v0.7.0），都用 `gh auth` 登录的账号。
+`git push` 和发布脚本放进子 shell 里 `unset GITHUB_TOKEN` 再跑（`env -u GITHUB_TOKEN node ...` 在 Git Bash 里报 `exec: D:\Nodejs\node: not found`，v0.7.0）。
 
 ```bash
 (unset GITHUB_TOKEN; git push origin main && git push origin v<版本>)
@@ -69,7 +67,7 @@ env -u GITHUB_TOKEN gh run list --limit 5
 env -u GITHUB_TOKEN gh run watch <run id>
 ```
 
-失败了先看日志找原因，修好后按 skill `finish` 提交；不删 tag、不强推。
+失败了先看日志找原因，修好后按 skill `finish` 提交。
 
 ## 6. 报告
 
