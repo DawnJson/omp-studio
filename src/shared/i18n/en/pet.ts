@@ -4,6 +4,9 @@ import type { pet as zhCN } from "../zh-CN/pet.ts";
 export const pet = {
   "menu.pet": "Pet",
   "menu.card": "Stats card",
+  "menu.look": "Appearance",
+  "look.auto": "Follow growth",
+  lookLocked: "Your pet hasn't reached that stage yet",
   "menu.talk": "Talk",
   "menu.rehatch": "Hatch a new pet…",
   "menu.open": "Open omp-studio",
@@ -56,6 +59,7 @@ export const pet = {
   "stage.awakened": "Awakened",
   "branch.steady": "Steady",
   "branch.mischief": "Mischief",
-  slashDesc: "Desktop pet: pet it, stats card, talk, show / hide, rename",
-  slashUsage: "Usage: /pet [pet | card | mute | unmute | on | off | rename <name>]",
+  slashDesc: "Desktop pet: pet it, stats card, talk, show / hide, rename, appearance",
+  slashUsage:
+    "Usage: /pet [pet | card | mute | unmute | on | off | rename <name> | look <auto | egg | baby | child | teen | adult | final | awakened>]",
 } satisfies Record<keyof typeof zhCN, MessageEntry>;

@@ -319,7 +319,7 @@ export function PetApp({ initial, initialLayout, subscribeReactions }: PetAppPro
   const shown = useRef(initial);
   const evolveTimer = useRef<number | undefined>(undefined);
 
-  // 同一只长到了后面的阶段：播一次进化动画（重新孵化换了一只、回到蛋不算；减少动效时不播）。
+  // 同一只画成了后面的阶段：播一次进化动画（重新孵化换了一只、回到蛋、外观固定在小阶段时不算；减少动效时不播）。
   // 计时器不随 view 的下一次更新清掉（动画途中经验还在涨），只在卸载时清。
   useEffect(() => {
     const before = shown.current;
@@ -327,10 +327,10 @@ export function PetApp({ initial, initialLayout, subscribeReactions }: PetAppPro
     if (
       view.reduceMotion ||
       before.bones.species !== view.bones.species ||
-      stages.indexOf(view.stage) <= stages.indexOf(before.stage)
+      stages.indexOf(view.look) <= stages.indexOf(before.look)
     )
       return;
-    setEvolvingFrom({ stage: before.stage, branch: before.branch });
+    setEvolvingFrom({ stage: before.look, branch: before.branch });
     window.clearTimeout(evolveTimer.current);
     evolveTimer.current = window.setTimeout(() => setEvolvingFrom(null), EVOLVE_MS);
   }, [view]);
@@ -407,7 +407,7 @@ export function PetApp({ initial, initialLayout, subscribeReactions }: PetAppPro
   const t = createT(view.locale);
   const name = view.soul?.name ?? t("pet.hatching");
   const label = `${name} · ${t(`pet.species.${view.bones.species}`)} · ${t("pet.level", { level: view.level })}`;
-  const hitBox = usePetHitBox(view.bones, view.stage, view.branch);
+  const hitBox = usePetHitBox(view.bones, view.look, view.branch);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -443,7 +443,7 @@ export function PetApp({ initial, initialLayout, subscribeReactions }: PetAppPro
         {
           "--pet-x": `${layout.x}px`,
           "--pet-y": `${layout.y}px`,
-          "--pet-head": headRatio(view.bones, view.stage, view.branch),
+          "--pet-head": headRatio(view.bones, view.look, view.branch),
         } as CSSProperties
       }
     >
@@ -495,7 +495,7 @@ export function PetApp({ initial, initialLayout, subscribeReactions }: PetAppPro
       <div ref={stageRef} className="pet-stage">
         <PetSprite
           bones={view.bones}
-          stage={view.stage}
+          stage={view.look}
           branch={view.branch}
           mood={view.mood}
           level={view.level}

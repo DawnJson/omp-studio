@@ -132,7 +132,10 @@ export type Mood = (typeof moods)[number];
 /** 宠物窗口画一次需要的全部数据（主进程算好推过来）。 */
 export interface PetView {
   bones: Bones;
+  /** 等级对应的真实阶段（属性卡上显示）。 */
   stage: Stage;
+  /** 画出来的阶段：固定了外观时是选的那个（不超过 stage），否则同 stage。 */
+  look: Stage;
   /** 成年起的路线；还没到成年为 null。 */
   branch: Branch | null;
   level: number;

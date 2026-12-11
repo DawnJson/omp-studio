@@ -47,6 +47,7 @@ const readPet = async (userDataDir: string) =>
     seed: string;
     species: string;
     branch: string | null;
+    look: string | null;
     soul: { name: string } | null;
     growth: { totals: { pet: number } };
     spend: { total: { calls: number } };
@@ -216,6 +217,47 @@ test("满级的老宠物：补存物种、定下路线，觉醒形态带满档�
     await launched.page.evaluate(() => globalThis.studio.petAction("card"));
     await expect(pet.getByTestId("pet-name")).toHaveText("★ Old");
     await expect(pet.getByTestId("pet-together")).toContainText("123");
+  } finally {
+    await launched.close();
+    await rm(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+test("固定外观：画选的阶段、属性卡仍写真实阶段并存进 pet.json；还没长到的阶段被拒；换回跟随成长", async () => {
+  const userData = await mkdtemp(path.join(os.tmpdir(), "omp-studio-e2e-pet-"));
+  await writeFile(
+    path.join(userData, "pet.json"),
+    JSON.stringify({
+      seed: "00000000-0000-4000-8000-000000000045",
+      soul: { name: "Small", personality: "", hatchedAt: 1 },
+      // Lv25 = 20 × 24²：青年
+      growth: { xp: 11_520 },
+    }),
+  );
+  const launched = await launchApp({ ...petEnv, STUDIO_USER_DATA: userData });
+  try {
+    const pet = await petPage(launched);
+    const sprite = pet.getByTestId("pet-sprite");
+    await expect(sprite).toHaveAttribute("data-stage", "teen");
+
+    await launched.page.evaluate(() => globalThis.studio.setPetLook("baby"));
+    await expect(sprite).toHaveAttribute("data-stage", "baby");
+    await expect.poll(async () => (await readPet(userData)).look).toBe("baby");
+    await launched.page.evaluate(() => globalThis.studio.petAction("card"));
+    await expect(pet.getByTestId("pet-card")).toContainText("Lv 25");
+
+    const rejected = await launched.page.evaluate(() =>
+      globalThis.studio.setPetLook("adult").then(
+        () => "ok",
+        (error: unknown) => String(error),
+      ),
+    );
+    expect(rejected).not.toBe("ok");
+    await expect(sprite).toHaveAttribute("data-stage", "baby");
+
+    await launched.page.evaluate(() => globalThis.studio.setPetLook(null));
+    await expect(sprite).toHaveAttribute("data-stage", "teen");
+    await expect.poll(async () => (await readPet(userData)).look).toBeNull();
   } finally {
     await launched.close();
     await rm(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

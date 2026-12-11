@@ -68,7 +68,7 @@ import type {
   PromptEnhanceStreamEvent,
   PromptEnhanceTarget,
 } from "./prompt-enhance.ts";
-import type { PetSpend } from "./pet/model.ts";
+import type { PetSpend, Stage } from "./pet/model.ts";
 
 // ───────── 标识 ─────────
 
@@ -1613,6 +1613,8 @@ export interface StudioInvokeApi {
   petAction(action: "pet" | "card"): Promise<void>;
   /** 改名（1–24 个字符，首尾空白去掉）；不合法时 reject。 */
   renamePet(name: string): Promise<void>;
+  /** 固定宠物外观为已经长到过的阶段，null = 跟着等级长；还没长到的阶段 reject。 */
+  setPetLook(look: Stage | null): Promise<void>;
   /** 宠物调模型（起名、说话）的花费，今天和累计（docs/architecture/pet.md「花费」）；宠物没启动过（e2e 默认）时 null。 */
   getPetSpend(): Promise<PetSpend | null>;
   /** 记下用户已经确认过"全自动"，之后选它不再弹确认。 */
@@ -2017,6 +2019,7 @@ export const invokeNames = {
   setPetTalk: true,
   petAction: true,
   renamePet: true,
+  setPetLook: true,
   getPetSpend: true,
   setYoloConfirmed: true,
   getDefaultModel: true,

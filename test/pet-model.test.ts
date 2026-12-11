@@ -285,9 +285,20 @@ describe("pet.json", () => {
     const { species: _old, ...rest } = rollBones(seed(3), firstSpecies);
     const { species: _new, ...same } = rollBones(seed(3));
     expect(same).toEqual(rest);
-    const reborn = rehatched(parsePetRecord({ seed: seed(1), branch: "mischief" }));
+    const reborn = rehatched(parsePetRecord({ seed: seed(1), branch: "mischief", look: "egg" }));
     expect(reborn.branch).toBeNull();
+    expect(reborn.look).toBeNull();
     expect(reborn.species).toBe(rollBones(reborn.seed).species);
+  });
+
+  test("外观只认已经长到过的阶段：超过当前阶段或不认识的读成跟着等级长", () => {
+    // Lv12 = 20 × 11² 经验，正好进少年
+    const growth = { xp: 20 * 11 ** 2 };
+    expect(parsePetRecord({ seed: seed(2), growth, look: "child" }).look).toBe("child");
+    expect(parsePetRecord({ seed: seed(2), growth, look: "egg" }).look).toBe("egg");
+    expect(parsePetRecord({ seed: seed(2), growth, look: "teen" }).look).toBeNull();
+    expect(parsePetRecord({ seed: seed(2), growth: { xp: 20 * 11 ** 2 - 1 }, look: "child" }).look).toBeNull();
+    expect(parsePetRecord({ seed: seed(2), growth, look: "tiny" }).look).toBeNull();
   });
 });
 

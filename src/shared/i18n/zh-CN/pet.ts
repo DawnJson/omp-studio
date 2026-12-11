@@ -1,6 +1,9 @@
 export const pet = {
   "menu.pet": "摸摸",
   "menu.card": "属性卡",
+  "menu.look": "外观",
+  "look.auto": "跟随成长",
+  lookLocked: "还没长到这个阶段",
   "menu.talk": "说话",
   "menu.rehatch": "重新孵化…",
   "menu.open": "打开 omp-studio",
@@ -53,6 +56,7 @@ export const pet = {
   "stage.awakened": "觉醒",
   "branch.steady": "稳健",
   "branch.mischief": "捣蛋",
-  slashDesc: "桌面宠物：摸摸、属性卡、说话、显示 / 隐藏、改名",
-  slashUsage: "用法：/pet [pet | card | mute | unmute | on | off | rename <名字>]",
+  slashDesc: "桌面宠物：摸摸、属性卡、说话、显示 / 隐藏、改名、外观",
+  slashUsage:
+    "用法：/pet [pet | card | mute | unmute | on | off | rename <名字> | look <auto | egg | baby | child | teen | adult | final | awakened>]",
 };

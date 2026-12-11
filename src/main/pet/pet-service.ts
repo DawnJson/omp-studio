@@ -22,10 +22,12 @@ import {
 import {
   branchedStages,
   PET_NAME_MAX_CHARS,
+  stages,
   type Bones,
   type Mood,
   type PetSpend,
   type PetView,
+  type Stage,
 } from "../../shared/pet/model.ts";
 import { PetTaskTracker, summarizeMood, type PetTaskEvent } from "../../shared/pet/mood.ts";
 import { emitEvent } from "../ipc/events.ts";
@@ -37,7 +39,7 @@ import { serviceCwd } from "../service/service-omp.ts";
 import { getSettings, onSettingsChanged, resolveLocale, updateSettings } from "../settings/settings-store.ts";
 import { showMainWindow } from "../window/show-window.ts";
 import { registerShutdownHook } from "../window/shutdown.ts";
-import { addSpend, PetStore, rehatched, spendOn } from "./pet-store.ts";
+import { addSpend, lookAllowed, PetStore, rehatched, spendOn } from "./pet-store.ts";
 import { chooseVoiceModel, hatchSoul, speakLine, type VoiceRunner, type VoiceTrigger } from "./pet-voice.ts";
 import { closePetWindow, getPetWindow, openPetWindow, sendPetReaction, sendPetView } from "./pet-window.ts";
 
@@ -100,9 +102,11 @@ function view(): PetView {
   const current = store!.get();
   const level = levelOf(current.growth.xp);
   const settings = getSettings();
+  const stage = stageOf(level);
   return {
     bones: bones!,
-    stage: stageOf(level),
+    stage,
+    look: current.look ?? stage,
     branch: current.branch,
     level,
     levelXp: current.growth.xp - xpForLevel(level),
@@ -299,6 +303,14 @@ export async function renamePet(raw: unknown): Promise<void> {
   push();
 }
 
+/** 固定外观（只能选已经长到过的阶段）或恢复跟着等级长（null）；经验、等级、属性照常涨。 */
+export function setPetLook(look: Stage | null): void {
+  if (store === null) return;
+  if (look !== null && !lookAllowed(look, store.get().growth)) throw new Error(t(resolveLocale(), "pet.lookLocked"));
+  store.update({ look });
+  push();
+}
+
 /** 换新种子，清空魂和成长（位置、花费留着），重新孵化。确认在宠物窗口里做（PetApp 的确认框）。 */
 function rehatch(): void {
   if (store === null) return;
@@ -312,9 +324,20 @@ function rehatch(): void {
 
 function menu(): MenuItemConstructorOptions[] {
   const locale = resolveLocale();
+  const { look, growth } = store!.get();
+  const reached = stages.slice(0, stages.indexOf(stageOf(levelOf(growth.xp))) + 1);
   return [
     { label: t(locale, "pet.menu.pet"), click: petIt },
     { label: t(locale, "pet.menu.card"), click: () => sendPetReaction({ kind: "card" }) },
+    {
+      label: t(locale, "pet.menu.look"),
+      submenu: [null, ...reached].map((stage) => ({
+        label: t(locale, stage === null ? "pet.look.auto" : `pet.stage.${stage}`),
+        type: "radio" as const,
+        checked: look === stage,
+        click: () => setPetLook(stage),
+      })),
+    },
     { type: "separator" },
     {
       label: t(locale, "pet.menu.talk"),
