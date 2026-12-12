@@ -1,0 +1,30 @@
+import type { MessageEntry } from "../index.ts";
+import type { cmd as en } from "../en/cmd.ts";
+
+export const cmd = {
+  sessionTree: "Дерево сессии",
+  newTask: "Новая задача",
+  newTaskHere: "Новая задача в этом проекте",
+  openFolder: "Открыть папку…",
+  settings: "Настройки",
+  toggleSidebar: "Показать или скрыть боковую панель",
+  theme: "Выбрать тему…",
+  language: "Сменить язык",
+  model: "Сменить модель",
+  thinking: "Следующий уровень рассуждений",
+  enhance: "Улучшить запрос",
+  compact: "Сжать контекст",
+  stop: "Остановить текущую задачу",
+  copyLast: "Копировать последний ответ",
+  copyLastEmpty: "Пока нет ответа для копирования",
+  toggleProcess: "Развернуть или свернуть все карточки инструментов",
+  jumpWaiting: "Перейти к задаче, которая ждёт ответа",
+  checkUpdate: "Проверить обновления OMP",
+  shortcuts: "Горячие клавиши",
+  archive: "Переместить текущую задачу в архив",
+  usage: "Показать расход",
+  plugins: "Управление плагинами и каталогами",
+  toggleTerminal: "Показать или скрыть терминал",
+  exportHtml: "Экспортировать чат в HTML…",
+  btw: "Задать отдельный вопрос (/btw)",
+} satisfies Partial<Record<keyof typeof en, MessageEntry>>;
