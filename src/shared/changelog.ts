@@ -6,8 +6,11 @@ import type { Locale } from "./ipc.ts";
 export const UNRELEASED_HEADING = "## [未发布]";
 export const UNRELEASED_HEADING_EN = "## [Unreleased]";
 
+/** 有更新日志的语言（俄语界面读英文的）。 */
+export type ChangelogLocale = Extract<Locale, "zh-CN" | "en">;
+
 /** 每种语言的更新日志文件和它的"未发布"标题。 */
-export const CHANGELOGS: Readonly<Record<Locale, { file: string; unreleased: string }>> = {
+export const CHANGELOGS: Readonly<Record<ChangelogLocale, { file: string; unreleased: string }>> = {
   "zh-CN": { file: "CHANGELOG.md", unreleased: UNRELEASED_HEADING },
   en: { file: "CHANGELOG.en.md", unreleased: UNRELEASED_HEADING_EN },
 };

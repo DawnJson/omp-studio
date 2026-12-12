@@ -7,18 +7,27 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import changelogEn from "../../CHANGELOG.en.md?raw";
 import changelog from "../../CHANGELOG.md?raw";
-import { countEntries, releaseDate, releasedVersions, releaseNotes } from "../shared/changelog.ts";
+import {
+  countEntries,
+  releaseDate,
+  releasedVersions,
+  releaseNotes,
+  type ChangelogLocale,
+} from "../shared/changelog.ts";
 import type { Locale, ReleaseNotes, WhatsNew } from "../shared/ipc.ts";
 import { log } from "./log/log.ts";
 import { compareVersions } from "../shared/omp-version.ts";
 
-/** 这个版本在界面语言的更新日志里的那一节；英文文件里没有这一版（0.4.55 之前只有中文）时用中文的。都没有为 null。 */
+/**
+ * 这个版本在界面语言的更新日志里的那一节：中文界面读中文，其余（英文、俄语）读英文；
+ * 英文文件里没有这一版（0.4.55 之前只有中文）时用中文的。都没有为 null。
+ */
 export function localizedReleaseNotes(
-  texts: Readonly<Record<Locale, string>>,
+  texts: Readonly<Record<ChangelogLocale, string>>,
   version: string,
   locale: Locale,
 ): ReleaseNotes | null {
-  for (const text of locale === "en" ? [texts.en, texts["zh-CN"]] : [texts["zh-CN"]]) {
+  for (const text of locale === "zh-CN" ? [texts["zh-CN"]] : [texts.en, texts["zh-CN"]]) {
     const body = releaseNotes(text, version);
     if (body !== null) return { version, date: releaseDate(text, version), body };
   }

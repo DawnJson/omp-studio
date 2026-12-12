@@ -786,7 +786,7 @@ test("预览工具栏在 900 宽窗口、中英文下不越界（缩放过的文
     for (const file of files) await page.locator(`[data-testid=file-tree-row][data-path="${file}"]`).click();
     await page.setViewportSize({ width: 900, height: 700 });
     const bar = page.locator(".file-preview-bar");
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       for (const file of files) {
         await page.getByTestId("preview-tab").filter({ hasText: file }).click();

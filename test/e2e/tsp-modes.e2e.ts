@@ -100,7 +100,7 @@ test("模式胶囊(composer-loop):无模式时开关在会话开关菜单,Loop �
     await openMenu();
     // 窄窗口、中英文下 Loop 表单都不越界（英文的条件分段最长）。
     await page.setViewportSize({ width: 900, height: 800 });
-    for (const locale of ["en", "zh-CN"] as const) {
+    for (const locale of ["en", "ru", "zh-CN"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("mode-section"));
     }

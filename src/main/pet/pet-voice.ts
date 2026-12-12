@@ -40,7 +40,7 @@ export function chooseVoiceModel(roles: Readonly<Record<string, string>> | null)
   return roles?.["tiny"] ? "@tiny" : chooseModel(roles, null);
 }
 
-const languageName = (locale: Locale) => (locale === "zh-CN" ? "Simplified Chinese" : "English");
+const languageNames: Readonly<Record<Locale, string>> = { "zh-CN": "Simplified Chinese", en: "English", ru: "Russian" };
 
 function describe(bones: Bones, stats: Stats): string {
   const statLine = statNames.map((name) => `${name.toUpperCase()} ${stats[name]}`).join(", ");
@@ -123,7 +123,7 @@ export async function hatchSoul(runner: VoiceRunner, bones: Bones, locale: Local
     `The pet is ${describe(bones, bones.stats)}. Its highest stat shapes its character; its lowest is its funny weakness.`,
     `Reply with JSON only: {"name": "...", "personality": "..."}.`,
     `name: one short cute name (at most 12 characters). personality: one sentence, at most 140 characters.`,
-    `Write both in ${languageName(locale)}. No markdown, no code fences.`,
+    `Write both in ${languageNames[locale]}. No markdown, no code fences.`,
   ].join("\n");
   const text = await run(runner, system, "Hatch the pet.");
   if (text === null) return null;
@@ -165,7 +165,7 @@ export async function speakLine(
     `You are ${pet.soul.name}, ${describe(pet.bones, pet.stats)}: a tiny desktop pet watching the user work with an AI coding agent.`,
     `Personality: ${pet.soul.personality}`,
     "React to the situation in one short line, in character (high SNARK teases, high PATIENCE soothes, high CHAOS is random).",
-    `At most 60 characters, in ${languageName(locale)}. Only the line itself: never start with your name or a speaker label. No quotes, no emoji spam, no markdown. Never give coding advice.`,
+    `At most 60 characters, in ${languageNames[locale]}. Only the line itself: never start with your name or a speaker label. No quotes, no emoji spam, no markdown. Never give coding advice.`,
   ].join("\n");
   const text = await run(runner, system, situation(trigger));
   if (text === null) return null;

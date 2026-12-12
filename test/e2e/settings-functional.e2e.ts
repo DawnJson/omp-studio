@@ -183,7 +183,7 @@ test("填 API key：存进 omp 的凭据库（终端版也用），卡片写“�
     ).toBeLessThanOrEqual(1);
     // 900 宽、中英文：卡片里的名称、徽标、元信息和按钮都不越界。
     await page.setViewportSize({ width: 900, height: 800 });
-    for (const locale of ["en", "zh-CN"] as const) {
+    for (const locale of ["en", "ru", "zh-CN"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("providers"));
     }
@@ -708,13 +708,13 @@ test("集成：MCP 服务器和 SSH 主机的添加、开关、删除走真实 o
     await page.getByTestId("mcp-url").fill(`http://127.0.0.1:9/${"long-path-".repeat(30)}`);
     await page.getByTestId("mcp-token-mode-literal").click();
     await page.getByTestId("mcp-token").fill("t".repeat(200));
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("mcp-form").locator(".ui-dialog-body"));
     }
     await page.getByTestId("mcp-cancel").click();
     await expect(page.getByTestId("mcp-form")).toHaveCount(0);
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("mcp-card"));
     }
@@ -767,7 +767,7 @@ test("集成：MCP 服务器和 SSH 主机的添加、开关、删除走真实 o
       });
     await expectKindIcon(page.getByTestId("ssh-row-box"));
     await page.setViewportSize({ width: 900, height: 700 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("ssh-card"));
     }
@@ -778,7 +778,7 @@ test("集成：MCP 服务器和 SSH 主机的添加、开关、删除走真实 o
     await page.setViewportSize({ width: 900, height: 700 });
     await page.getByTestId("ssh-host").fill("h".repeat(200));
     await page.getByTestId("ssh-key").fill("C:/Users/x/.ssh/" + "folder-".repeat(30));
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("ssh-form").locator(".ui-dialog-body"));
     }
@@ -863,7 +863,7 @@ test("集成与插件：Skills 分组列出 omp 能用的 skill（名称、范�
     await expect(row).toContainText("E2E probe skill.");
     await expectKindIcon(row);
     await expect(page.getByTestId("skills-empty")).toHaveCount(0);
-    for (const locale of ["en", "zh-CN"] as const) {
+    for (const locale of ["en", "ru", "zh-CN"] as const) {
       await setLocaleTheme(page, locale, "light");
       for (const width of [900, 1200]) {
         await page.setViewportSize({ width, height: 800 });
@@ -1200,7 +1200,7 @@ test("插件：预设市场行显示，已添加的预设隐藏，900 宽中英�
       "anthropics/claude-plugins-official",
     );
     await expect(page.getByTestId("marketplace-preset-add-claude-community")).toBeEnabled();
-    for (const locale of ["en", "zh-CN"] as const) {
+    for (const locale of ["en", "ru", "zh-CN"] as const) {
       await setLocaleTheme(page, locale, "light");
       await page.setViewportSize({ width: 900, height: 800 });
       await expectNoOverflow(page.getByTestId("plugins-marketplaces"));

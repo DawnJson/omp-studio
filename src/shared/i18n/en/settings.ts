@@ -16,6 +16,7 @@ export const settings = {
   "language.system": "System",
   "language.zh": "简体中文",
   "language.en": "English",
+  "language.ru": "Русский",
   theme: "Theme",
   "theme.system": "System",
   "theme.light": "Light",

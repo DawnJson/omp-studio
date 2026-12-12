@@ -140,7 +140,7 @@ test("外观的设置行：背景图选不用时没有浓度；不支持毛玻�
 
     // 窄窗口：画廊少几列、自己换行，卡片名和设置行都不越界。
     await page.setViewportSize({ width: 900, height: 800 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("settings"));
     }

@@ -76,7 +76,7 @@ test("mac：顶栏左侧给三键留位置（标志和侧栏按钮从 70px 以�
     await stubPlatform(app, page, "darwin");
     expect(await left("topbar-brand")).toBeGreaterThanOrEqual(70);
     expect(await left("topbar-sidebar")).toBeGreaterThanOrEqual(windowsSidebarX + 60);
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setStubLocale(app, page, locale);
       await expectNoOverflow(page.getByTestId("topbar"));
     }

@@ -405,7 +405,7 @@ test("审批:omp 的审批门出现时任务是等你确认;底栏只剩 Details
     expect(details!.x).toBeGreaterThan(title!.x + title!.width);
     // 对话短:门紧跟在对话最后一项下面(隔一个块间距 --space-4),不是贴在过程区底部、中间空一大块。
     await page.setViewportSize({ width: 900, height: 900 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expect.poll(async () => (await dockLayout(page, "omp.editor.ask.approval")).overflow).toBe(0);
       await expect.poll(async () => Math.round((await dockLayout(page, "omp.editor.ask.approval")).gap)).toBe(17);
@@ -1311,7 +1311,7 @@ test("bash 命令区(omp 18.18.6 录制,声明了 shell):按 omp 的行画 Pseud
       await unlock();
     }
     await page.setViewportSize({ width: 900, height: 800 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("tsp-view"));
     }
@@ -2161,7 +2161,7 @@ test("对话大纲：悬停对话线展开，每条消息一行（第一行文�
   }
 });
 
-for (const locale of ["zh-CN", "en"] as const) {
+for (const locale of ["zh-CN", "ru", "en"] as const) {
   test(`对话大纲 900 宽（${locale}）：不越界、不盖住刻度`, async () => {
     test.setTimeout(120_000);
     const { launched, cleanup } = await start("resume");
@@ -2663,7 +2663,7 @@ test("计划审核(TSP):doc 正文按 Markdown 画,目录跳转、选中批注�
     const cardBox = (await card.boundingBox())!;
     expect(cardBox.y).toBeGreaterThanOrEqual(viewBox.y - 1);
     expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(viewBox.y + viewBox.height + 1);
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(card);
       const cellChars = await doc
@@ -2790,7 +2790,7 @@ test("计划审核(TSP):无目录的短计划和底栏在矮窗口中完整可�
     await expect(overlay.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
     await expect(role(page, "omp.plan.toc")).toHaveCount(0);
     await expect(role(page, "omp.plan.doc").locator("ol > li")).toHaveCount(3);
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(overlay.getByRole("dialog"));
       await expect(role(page, "omp.plan.body")).toBeInViewport({ ratio: 1 });
@@ -3664,7 +3664,7 @@ test("子代理完成度(TSP):wait 磁贴画进度环和百分比,子代理面�
     await expect(panel.getByTestId("agents-list")).toBeVisible();
     // 窄窗口、中英文下统计格不越界(放不下的值省略号,不撑出格子)。
     await page.setViewportSize({ width: 900, height: 700 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(panel.getByTestId("agents-detail"));
       await panel.getByTestId("agents-tabs-timeline").click();
@@ -4086,7 +4086,7 @@ test("排队区：排队的文字很长时只截断它自己，右边的 ⌥↑ 
     await input.press("Control+Enter");
     await expect(role(page, "omp.queue.item")).toHaveCount(1, { timeout: 15_000 });
     await page.setViewportSize({ width: 900, height: 700 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       const edit = role(page, "omp.queue.edit");
       const label = edit.getByText("Edit", { exact: true });
@@ -4510,7 +4510,7 @@ test("行号列:两位、四位行号不被折成一位一行;用户消息里的
     expect(wideBox.height).toBeCloseTo(50, 0);
     // 窄窗口、中英文下这三块都不越界。
     await page.setViewportSize({ width: 900, height: 700 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       for (const id of ["e2e-code", "e2e-diff", "e2e-user-images"]) {
         await expectNoOverflow(page.locator(`[data-id="${id}"]`));

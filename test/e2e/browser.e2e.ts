@@ -216,7 +216,7 @@ test("浏览器面板：窄窗口、中英文下头部不越界", async () => {
     await page.setViewportSize({ width: 900, height: 700 });
     await page.getByTestId("topbar-browser").click();
     const panel = page.getByTestId("browser-panel");
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expect(panel).toBeVisible();
       await expectNoOverflow(panel);

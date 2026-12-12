@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { _electron as electron, expect, type ElectronApplication, type Locator, type Page } from "@playwright/test";
 import { findOmpOnPath } from "../../src/main/omp/discover.ts";
 import { parseTestOmpOverride } from "../../src/main/omp/launch-args.ts";
+import type { Locale } from "../../src/shared/ipc.ts";
 import type { ThemeName } from "../../src/shared/themes.ts";
 import { expectNoClipping, installClipWatch, takeClipFindings } from "./clip-watch.ts";
 
@@ -432,7 +433,7 @@ export async function expectInfoTipsOnLabelLine(container: Locator): Promise<voi
 }
 
 /** 切换语言，等 `app-root` 的 `data-locale` 换好再返回。 */
-export async function setLocale(page: Page, locale: "zh-CN" | "en"): Promise<void> {
+export async function setLocale(page: Page, locale: Locale): Promise<void> {
   await page.evaluate((next) => globalThis.studio.setLocale(next), locale);
   await expect(page.getByTestId("app-root")).toHaveAttribute("data-locale", locale);
 }
@@ -465,7 +466,7 @@ export async function setTheme(page: Page, theme: ThemeName): Promise<void> {
 }
 
 /** 切换语言和主题，等界面真的换好再返回（见 `setLocale`、`setTheme`）。 */
-export async function setLocaleTheme(page: Page, locale: "zh-CN" | "en", theme: "light" | "dark"): Promise<void> {
+export async function setLocaleTheme(page: Page, locale: Locale, theme: "light" | "dark"): Promise<void> {
   await setLocale(page, locale);
   await setTheme(page, theme);
 }
@@ -523,7 +524,7 @@ export async function stubPlatform(
 }
 
 /** `stubPlatform` 之后改语言：先改假 AppInfo 的 locale，再让主进程切到同一语言（触发渲染进程重取 AppInfo）。 */
-export async function setStubLocale(app: ElectronApplication, page: Page, locale: "zh-CN" | "en"): Promise<void> {
+export async function setStubLocale(app: ElectronApplication, page: Page, locale: Locale): Promise<void> {
   await app.evaluate((_electron, next) => {
     const info = Reflect.get(globalThis, "__stubAppInfo") as Record<string, unknown>;
     info["locale"] = next;

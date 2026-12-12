@@ -15,6 +15,7 @@ export const settings = {
   "language.system": "跟随系统",
   "language.zh": "简体中文",
   "language.en": "English",
+  "language.ru": "Русский",
   theme: "主题",
   "theme.system": "跟随系统",
   "theme.light": "浅色",

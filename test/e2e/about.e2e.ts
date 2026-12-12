@@ -38,7 +38,7 @@ test("关于页显示当前版本；开发版不检查更新（原因在灰着�
 
     // 900 宽、中英文下这一行都不越界（名字 + 图标 + 版本 + 更新状态 + 检查按钮）。
     await page.setViewportSize({ width: 900, height: 800 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("about-info"));
     }
@@ -224,7 +224,7 @@ test("更新下载好后侧栏出现新版本标签；有任务在进行时先�
     };
     for (const width of [900, 1200]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const locale of ["zh-CN", "en"] as const) {
+      for (const locale of ["zh-CN", "ru", "en"] as const) {
         await setLocaleTheme(page, locale, "light");
         expect(Math.abs((await middle("update-install")) - (await middle("app-version")))).toBeLessThan(4);
       }

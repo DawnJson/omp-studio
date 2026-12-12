@@ -273,7 +273,7 @@ test("设置页排版：内容随窗口变宽、格子多列（备用模型、�
     expect(Math.abs(wideThird.y - wideFirst.y)).toBeLessThan(3); // 三列：前三项同一行
 
     // 窄窗口 900：中英文都不越界。
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       for (const section of ["models", "context", "agents", "advanced", "about"] as const) {
         // 窄窗口里导航变成内容顶上的下拉：先在 1200 宽点进该节，再收窄。

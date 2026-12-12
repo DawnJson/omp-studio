@@ -171,7 +171,7 @@ test("压缩一栏：圆环上有自动压缩刻度，构成里写在 85% 自动
     expect(Math.abs(handoffBtn!.x + handoffBtn!.width - (section!.x + section!.width))).toBeLessThanOrEqual(1);
     // 窄窗口、中英文下这一栏都不越界（英文放不下时按钮换到下一行）。
     await page.setViewportSize({ width: 900, height: 900 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("context-compaction"));
     }

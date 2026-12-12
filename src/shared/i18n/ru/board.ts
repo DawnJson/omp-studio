@@ -1,0 +1,33 @@
+import type { MessageEntry } from "../index.ts";
+import type { board as en } from "../en/board.ts";
+
+export const board = {
+  ctxAutoAt: "Автосжатие при заполнении контекста на {p}%",
+  ctxSummary: "Сводка для сжатия: {state}",
+  ctxSummaryRunning: "создаётся",
+  ctxSummaryReady: "готова",
+  compactNow: "Сжать сейчас",
+  handoff: "Передать задачу",
+  handoffTip: "Подготовить сводку для передачи задачи и сжать контекст",
+  compactNeedIdle: "Сжатие и передача доступны, когда агент свободен",
+  compactDone: "Контекст сжат",
+  handoffDone: "Сводка для передачи задачи готова, контекст сжат",
+  shellTagShell: "Оболочка",
+  shellTagPython: "Python",
+  shellTagTipShell: "Выполнить команду напрямую в оболочке без обращения к модели",
+  shellTagTipPython: "Выполнить код Python напрямую без обращения к модели",
+  shellOptions: "Параметры команды",
+  shellInContext: "Добавить вывод в контекст",
+  todoActions: "Действия с пунктом «{name}»",
+  todoStart: "Начать",
+  todoDone: "Отметить выполненным",
+  todoDrop: "Отказаться от выполнения",
+  todoRemove: "Удалить",
+  todoAdd: "Добавить пункт",
+  todoAddText: "Новый пункт",
+  todoAddPhase: "Этап",
+  todoAddSubmit: "Добавить",
+  todoCopyMarkdown: "Копировать в формате Markdown",
+  todoExpandAll: "Развернуть всё",
+  todoCollapseAll: "Свернуть завершённые этапы",
+} satisfies Partial<Record<keyof typeof en, MessageEntry>>;

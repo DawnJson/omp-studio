@@ -1,0 +1,43 @@
+import type { MessageEntry } from "../index.ts";
+import type { sidebar as en } from "../en/sidebar.ts";
+
+export const sidebar = {
+  newTask: "Новая задача",
+  search: "Поиск",
+  searchHistory: "Задачи",
+  historyOrder: "Группировка задач",
+  historyProjects: "Проекты",
+  historyChats: "Чаты",
+  historyArchived: "Архив",
+  searchNone: "Совпадений нет",
+  clearSearch: "Очистить поиск",
+  waitingOne: "Нужен ваш ответ · {project}",
+  waitingOneBare: "Одна задача ждёт вашего ответа",
+  waitingMany: "Ожидают ответа: {n}",
+  empty: "Задач пока нет",
+  settings: "Настройки",
+  update: "Новая версия {version}",
+  updateTip: "Перезапустить для установки",
+  newInProject: "Новая задача в этом проекте",
+  label: "Список задач",
+  projectMenu: "Меню проекта",
+  openFolder: "Открыть папку",
+  showMore: "Показать ещё {n}",
+  toggleProject: "Развернуть или свернуть {project}",
+  waitingHere: "Нужен ваш ответ",
+  unreadHere: "Задача завершена. Вы ещё не видели результат.",
+  collapseForks: {
+    one: "Свернуть {count} ответвление",
+    few: "Свернуть {count} ответвления",
+    many: "Свернуть {count} ответвлений",
+    other: "Свернуть ответвления ({count})",
+  },
+  expandForks: {
+    one: "Показать {count} скрытое ответвление",
+    few: "Показать {count} скрытых ответвления",
+    many: "Показать {count} скрытых ответвлений",
+    other: "Показать скрытые ответвления ({count})",
+  },
+  loadFailed: "Не удалось загрузить задачи: {message}",
+  projectsFailed: "Не удалось загрузить проекты: {message}",
+} satisfies Partial<Record<keyof typeof en, MessageEntry>>;

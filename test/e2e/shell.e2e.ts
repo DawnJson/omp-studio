@@ -106,10 +106,22 @@ test("侧栏底部只有设置（没有语言、主题菜单）；命令面板�
     await page.keyboard.press("Escape");
     await expect(about).toHaveCount(0);
 
-    // 命令面板里切换主题 / 语言保留。
+    // 命令面板里每种别的语言一条，按语言名能搜到；选了就换。
     await page.keyboard.press("Control+k");
     await palette.getByRole("combobox").fill("语言");
-    await expect(palette.getByRole("option").first()).toBeVisible();
+    await expect(palette.getByRole("option").filter({ hasText: /^切换语言/ })).toHaveText([
+      "切换语言 · English",
+      "切换语言 · Русский",
+    ]);
+    await palette.getByRole("combobox").fill("Русский");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("app-root")).toHaveAttribute("data-locale", "ru");
+    // 设置页的语言是下拉框：选回简体中文。
+    await page.keyboard.press("Control+,");
+    await page.getByTestId("setting-language").click();
+    await page.getByRole("option", { name: "简体中文" }).click();
+    await expect(page.getByTestId("app-root")).toHaveAttribute("data-locale", "zh-CN");
+    await expect(page.getByTestId("setting-language")).toHaveText("简体中文");
     await page.keyboard.press("Escape");
 
     // 单按 Alt、Ctrl+Alt+A（QQ/微信截图等全局热键吞掉字母后，应用只看到 Alt 按下抬起）都不触发任何动作。
@@ -378,14 +390,14 @@ test("字号最大档（22pt）在 900 宽窗口下：主界面和设置页都�
       )
       .toBeCloseTo(22 / 15, 3);
     await page.setViewportSize({ width: 900, height: 700 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("app-root"));
     }
     await page.keyboard.press("Control+,");
     const settings = page.getByTestId("settings");
     await expect(settings).toBeVisible();
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       // 22pt 下窗口只剩约 614 CSS px：设置导航可能是侧栏按钮，也可能收成下拉；两种都逐节走一遍。
       const nav = page.getByTestId("settings-nav");

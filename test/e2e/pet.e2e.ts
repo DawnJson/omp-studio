@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { loadTspFixture, recordedUserEvents } from "../tsp-fixtures.ts";
-import { launchApp, openTaskRow, testOmp, type LaunchedApp } from "./launch.ts";
+import { expectNoOverflow, launchApp, openTaskRow, setLocale, testOmp, type LaunchedApp } from "./launch.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const fakePrint = path.join(root, "test", "fake-omp", "fake-omp-print.ts");
@@ -217,6 +217,12 @@ test("满级的老宠物：补存物种、定下路线，觉醒形态带满档�
     await launched.page.evaluate(() => globalThis.studio.petAction("card"));
     await expect(pet.getByTestId("pet-name")).toHaveText("★ Old");
     await expect(pet.getByTestId("pet-together")).toContainText("123");
+    // 满级的卡片字最多（觉醒、路线、六项属性）；窗口只有 260 宽，俄语最长。
+    for (const locale of ["ru", "en", "zh-CN"] as const) {
+      await setLocale(launched.page, locale);
+      await expect(pet.locator("html")).toHaveAttribute("lang", locale);
+      await expectNoOverflow(pet.getByTestId("pet-card"));
+    }
   } finally {
     await launched.close();
     await rm(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

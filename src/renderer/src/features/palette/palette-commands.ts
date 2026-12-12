@@ -1,7 +1,7 @@
 // 命令面板的命令清单（spec §4.18）：每个有快捷键的动作都在这里有一条。只列当前能执行的命令。
 import { reportError } from "../../ui/errors.ts";
 import type { TFunction } from "../../../../shared/i18n/index.ts";
-import type { Locale, TaskState, TerminalKey } from "../../../../shared/ipc.ts";
+import { locales, type Locale, type TaskState, type TerminalKey } from "../../../../shared/ipc.ts";
 import { showView } from "../../store/index.ts";
 import { openReview } from "../../store/review-store.ts";
 import { archiveWithUndo } from "../sidebar/archive-store.ts";
@@ -31,6 +31,11 @@ export interface CommandContext {
 }
 
 const goalCommandKey = { pause: "goal.cmdPause", resume: "goal.cmdResume", drop: "goal.cmdDrop" } as const;
+const localeNames = {
+  "zh-CN": "settings.language.zh",
+  en: "settings.language.en",
+  ru: "settings.language.ru",
+} as const;
 
 export function buildCommands({ t, locale, current, terminalKey, hasWaiting }: CommandContext): CommandEntry[] {
   const guard = (promise: Promise<unknown>) => void promise.catch((error: unknown) => reportError(t, error));
@@ -57,11 +62,14 @@ export function buildCommands({ t, locale, current, terminalKey, hasWaiting }: C
     },
     // 主题有 18 个，轮换着切不可用：打开设置 → 通用，外观的主题画廊就在页首。
     { id: "theme", label: t("cmd.theme"), run: () => showView("settings", { section: "general" }) },
-    {
-      id: "language",
-      label: t("cmd.language"),
-      run: () => guard(window.studio.setLocale(locale === "zh-CN" ? "en" : "zh-CN")),
-    },
+    // 每种别的语言一条（"切换语言 · English"），搜语言名也找得到。
+    ...locales
+      .filter((other) => other !== locale)
+      .map((other) => ({
+        id: `language-${other}`,
+        label: `${t("cmd.language")} · ${t(localeNames[other])}`,
+        run: () => guard(window.studio.setLocale(other)),
+      })),
     current && { id: "model", label: t("cmd.model"), shortcut: "Alt M", run: () => emitStudioCommand("model") },
     current && {
       id: "thinking",
