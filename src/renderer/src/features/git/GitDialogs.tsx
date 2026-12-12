@@ -1,4 +1,4 @@
-// git 操作的模态对话框：提交、开 PR、丢弃确认（危险操作先确认）、合并冲突、清理报告。
+// git 操作的模态对话框：切换分支、提交、开 PR、丢弃确认（危险操作先确认）、合并冲突、清理报告。
 // 外壳、键盘（Esc / Tab 循环 / 焦点回位）都是 ui/Dialog 的；提交 / 推送是主按钮，丢弃是 danger 确认框。
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { WorktreeCleanupResult, WorktreeSetupInfo } from "../../../../shared/git.ts";
@@ -13,6 +13,7 @@ import { ConfirmDialog, Dialog } from "../../ui/Dialog.tsx";
 import { reportError } from "../../ui/errors.ts";
 import { usePresence } from "../../ui/presence.ts";
 import { useReviewStatus } from "../review/use-review-data.ts";
+import { BranchDialog } from "./BranchDialog.tsx";
 import { CommitMessageFields } from "./CommitMessageFields.tsx";
 import { commitChanges, discardWorktree, pushAndCreatePullRequest } from "./git-actions.ts";
 import { closeGitDialog, useGitDialog, type GitDialogState } from "./git-dialog-store.ts";
@@ -324,6 +325,8 @@ function renderDialog(state: GitDialogState, open: boolean): ReactNode {
   switch (state.kind) {
     case "commit":
       return <CommitDialog taskId={state.taskId} open={open} />;
+    case "branch":
+      return <BranchDialog taskId={state.taskId} open={open} />;
     case "pr":
       return <PullRequestDialog taskId={state.taskId} defaultTitle={state.defaultTitle} open={open} />;
     case "discard":

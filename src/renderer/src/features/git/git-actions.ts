@@ -4,6 +4,7 @@ import type {
   GitMergeResult,
   GitPullRequestResult,
   GitPushResult,
+  GitSwitchTarget,
   TaskWorktreeInfo,
 } from "../../../../shared/git.ts";
 import type { TFunction } from "../../../../shared/i18n/index.ts";
@@ -21,6 +22,19 @@ export async function ensureSetupApproved(projectId: ProjectId): Promise<boolean
   const { promise, resolve } = Promise.withResolvers<boolean>();
   openGitDialog({ kind: "setup", projectId, script, settle: resolve });
   return promise;
+}
+
+/** 切换分支：结果弹 toast（git 拒绝时原话放悬停提示里），之后重读 git 状态。 */
+export async function switchBranch(t: TFunction, taskId: TaskId, target: GitSwitchTarget): Promise<void> {
+  try {
+    const result = await window.studio.switchGitBranch(taskId, target);
+    if (result.kind === "switched") pushToast({ message: t("git.branch.switched", { branch: result.branch }) });
+    else pushToast({ level: "error", message: t("git.branch.failed"), title: result.message });
+  } catch (error) {
+    reportError(t, error, t("git.branch.failed"));
+  } finally {
+    refreshGit(taskId);
+  }
 }
 
 /** 提交结果 → 提示；true = 已提交。 */

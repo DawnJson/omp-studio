@@ -769,11 +769,12 @@ export class TaskPool {
     return this.runWorkspaceDirsCommand(id, { kind: "removeDir", path: dir });
   }
 
-  /** git 相关 IPC 要的上下文：项目路径（主仓库）、任务 cwd 和 worktree 记录。 */
+  /** git 相关 IPC 要的上下文：项目路径（主仓库）、任务 cwd、worktree 记录，omp 是否正在干活（跑着或等你确认）。 */
   taskGitContext(id: TaskId): {
     projectPath: string;
     cwd: string;
     worktree: { path: string; branch: string; base: string } | null;
+    busy: boolean;
   } {
     const runner = this.#runner(id);
     const { worktreePath, worktreeBranch, worktreeBase } = runner.record;
@@ -786,6 +787,7 @@ export class TaskPool {
         worktreePath !== null && worktreeBranch !== null && worktreeBase !== null
           ? { path: worktreePath, branch: worktreeBranch, base: worktreeBase }
           : null,
+      busy: runner.status === "running" || runner.status === "needs_you",
     };
   }
 

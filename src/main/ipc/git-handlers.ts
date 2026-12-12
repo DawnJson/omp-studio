@@ -7,12 +7,14 @@ import {
   type GitDiffContext,
   type GitHunkRef,
   type GitLinesRef,
+  type GitSwitchTarget,
   type ReviewComment,
 } from "../../shared/git.ts";
 import { app, shell } from "electron";
 import type { HandlerGroup, TaskId } from "../../shared/ipc.ts";
 import { generateCommitMessage, type OmpCommand } from "../git/commit-message.ts";
 import { getChangeStats } from "../git/numstat.ts";
+import { listBranches, switchBranch } from "../git/branches.ts";
 import { commit, createPullRequest, lastCommit, push } from "../git/remote.ts";
 import { taskPullRequestUrl } from "../git/pull-request-url.ts";
 import { currentBranch, requireRepoRoot } from "../git/repo.ts";
@@ -53,6 +55,16 @@ import {
   parseString,
   parseTaskId,
 } from "./validate.ts";
+
+/** 分支名、远端引用的长度上限（git 本身没有硬上限，这里只防超长输入）。 */
+const BRANCH_MAX = 255;
+
+function parseSwitchTarget(value: unknown): GitSwitchTarget {
+  const record = parseRecord(value, "target");
+  const kind = parseOneOf(record["kind"], "target.kind", ["local", "remote", "create"]);
+  if (kind === "remote") return { kind, ref: parseString(record["ref"], "target.ref", BRANCH_MAX) };
+  return { kind, name: parseString(record["name"], "target.name", BRANCH_MAX) };
+}
 
 const MAX_LINE = 10_000_000;
 const MAX_LINES_PER_OP = 100_000;
@@ -143,6 +155,8 @@ export const gitHandlers: HandlerGroup<
   | "generateCommitMessage"
   | "cancelCommitMessage"
   | "pushGit"
+  | "listGitBranches"
+  | "switchGitBranch"
   | "createPullRequest"
   | "openTaskPullRequest"
 > = {
@@ -347,6 +361,23 @@ export const gitHandlers: HandlerGroup<
     const pool = await getTaskPool();
     const result = await push(pool.taskGitContext(parseTaskId(taskId)).cwd);
     log.info("git push", { result: result.kind });
+    return result;
+  },
+
+  listGitBranches: async (taskId) => {
+    const pool = await getTaskPool();
+    return listBranches(pool.taskGitContext(parseTaskId(taskId)).cwd);
+  },
+
+  // worktree 任务的分支是固定的 studio/…（合并回基分支、丢弃都认它）；omp 干活时不换掉它脚下的文件。界面同样不给入口。
+  switchGitBranch: async (taskId, target) => {
+    const pool = await getTaskPool();
+    const { cwd, worktree, busy } = pool.taskGitContext(parseTaskId(taskId));
+    if (worktree !== null) throw new Error("a worktree task stays on its own branch");
+    if (busy) throw new Error("wait until the task stops before switching branches");
+    const parsed = parseSwitchTarget(target);
+    const result = await switchBranch(cwd, parsed);
+    log.info("git switch", { result: result.kind, target: parsed.kind });
     return result;
   },
 

@@ -73,6 +73,23 @@ export function TaskPlace({ taskId, path }: { taskId: TaskId; path: string }) {
         onSelect: () => openReview(taskId),
       },
       { kind: "separator", id: "sep-review" },
+    ];
+    // worktree 任务的分支固定（合并回基分支、丢弃都认它），不给切换；omp 干活时不换掉它脚下的文件。
+    if (!worktree) {
+      const busy = task?.status === "running" || task?.status === "needs_you";
+      items.push(
+        {
+          id: "switch",
+          label: t("git.menu.switch"),
+          icon: <Branch />,
+          testId: "git-menu-switch",
+          ...(busy && { disabledReason: t("git.branch.busy") }),
+          onSelect: () => openGitDialog({ kind: "branch", taskId }),
+        },
+        { kind: "separator", id: "sep-switch" },
+      );
+    }
+    items.push(
       {
         id: "commit",
         label: t("git.menu.commit"),
@@ -88,7 +105,7 @@ export function TaskPlace({ taskId, path }: { taskId: TaskId; path: string }) {
         }),
         onSelect: () => void pushBranch(t, taskId),
       },
-    ];
+    );
     // 创建 PR 要先推送：没有可用远端（或 detached HEAD）时不可行，直接不列；gh 缺失 / 未登录由结果 toast 说明。
     if (status.canPush) {
       items.push({

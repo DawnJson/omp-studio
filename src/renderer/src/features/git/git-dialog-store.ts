@@ -5,6 +5,7 @@ import { createStore, useStoreValue } from "../../store/create-store.ts";
 
 export type GitDialogState =
   | { kind: "commit"; taskId: TaskId }
+  | { kind: "branch"; taskId: TaskId }
   | { kind: "pr"; taskId: TaskId; defaultTitle: string }
   | { kind: "discard"; taskId: TaskId; branch: string }
   | { kind: "conflict"; files: string[] }

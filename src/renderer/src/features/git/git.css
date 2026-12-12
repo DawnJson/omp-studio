@@ -144,6 +144,13 @@
   min-height: 0;
   resize: none;
 }
+/* 切换分支的列表：搜索框下面，分支多时在框里滚动 */
+.git-branch-list {
+  max-height: 50vh;
+  margin-top: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 /* 冲突文件 / 清理报告的列表：一块凹底，行之间有间距，长路径在块里折行；太长时块内滚动（2026-10-29 审计 DLG-30） */
 .git-files {
   display: grid;

@@ -12,6 +12,7 @@ How to write it:
 
 ### Added
 
+- The Git menu below the input box can switch branches: search local and remote branches, or type a new name to create one from the current commit; if uncommitted changes would be overwritten, it doesn't switch and says why.
 - Russian UI (translation by @nikimagic): the language setting in Settings → General is now a dropdown with System, 简体中文, English and Русский, and a Russian system language picks Russian automatically; the command palette has one "Switch language" entry per other language.
 
 ## [0.13.5] - 2026-12-11

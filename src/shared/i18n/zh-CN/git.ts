@@ -29,6 +29,14 @@ export const git = {
   "row.worktree": "Worktree 分支 {branch}",
 
   // 菜单
+  "menu.switch": "切换分支…",
+  "branch.title": "切换分支",
+  "branch.search": "搜索或新建分支",
+  "branch.remote": "远端",
+  "branch.create": "新建分支 {name}",
+  "branch.busy": "任务停下后才能切换",
+  "branch.switched": "已切换到 {branch}",
+  "branch.failed": "没有切换分支",
   "menu.commit": "提交",
   "menu.push": "推送",
   "menu.pr": "创建 PR",

@@ -239,6 +239,23 @@ export function splitCommitMessage(message: string): { summary: string; descript
   return { summary: text.slice(0, at).trim(), description: text.slice(at + 1).trim() };
 }
 
+/**
+ * 切换分支的选择框（Git 菜单"切换分支…"）：本地分支按最近提交排在前面；remote 是本地没有同名分支的远端分支
+ * （ref 如 `origin/feature`，选它 = 建同名本地分支跟踪它）。current 是当前分支，detached HEAD 为 null。
+ */
+export interface GitBranches {
+  current: string | null;
+  local: string[];
+  remote: { ref: string; name: string }[];
+}
+
+/** 切到哪：已有的本地分支、远端分支（建同名本地分支跟踪它）、从当前提交新建的分支。 */
+export type GitSwitchTarget =
+  { kind: "local"; name: string } | { kind: "remote"; ref: string } | { kind: "create"; name: string };
+
+/** `git switch` 的结果；不带 force，本地改动会被覆盖时 git 拒绝，message 是 git 的原话。 */
+export type GitSwitchResult = { kind: "switched"; branch: string } | { kind: "failed"; message: string };
+
 export type GitPushResult =
   | { kind: "pushed"; remote: string; branch: string }
   | { kind: "no_remote" }

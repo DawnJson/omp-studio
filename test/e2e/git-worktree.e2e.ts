@@ -169,6 +169,8 @@ test("工作树任务：在 worktree 里运行 → 提交 → 合并 → 推送 
     await page.getByTestId("git-menu").click();
     await expect(gitMenu).toBeVisible();
     await expect(gitMenu.getByRole("menuitem", { name: /^查看改动/ })).toHaveCount(0);
+    // worktree 任务的分支固定，没有切换分支。
+    await expect(page.getByTestId("git-menu-switch")).toHaveCount(0);
     await page.getByTestId("git-menu").click({ force: true });
     await expect(gitMenu).toHaveCount(0);
     await page.getByTestId("git-menu").click();
@@ -279,6 +281,50 @@ test("工作树任务：在 worktree 里运行 → 提交 → 合并 → 推送 
     await expect(page.getByTestId("git-cleanup-kept")).toContainText("没合并的提交");
     expect(existsSync(path.join(parent, "orphan1"))).toBe(false);
     expect(existsSync(path.join(parent, "orphan2"))).toBe(true);
+  } finally {
+    await session.cleanup();
+  }
+});
+
+test("切换分支（不是 worktree 的任务）：切到已有分支、搜索后 Enter 新建；会覆盖本地改动时 git 拒绝，分支和改动都不动", async () => {
+  let repo = "";
+  const session = await start(async (work) => {
+    repo = await makeRepo(work);
+    sh(repo, "switch", "-q", "-c", "冲突");
+    await put(repo, "a.txt", "冲突分支的内容\n");
+    sh(repo, "commit", "-qam", "冲突");
+    sh(repo, "switch", "-q", "main");
+    sh(repo, "branch", "功能-甲");
+    return repo;
+  });
+  const { page } = session;
+  try {
+    await createTaskFromDraft(page, "切分支", false);
+    await expect(page.getByTestId("git-branch")).toHaveText("main");
+
+    await openGitMenu(page, /切换分支/);
+    const dialog = page.getByTestId("git-branch-dialog");
+    await expect(dialog.getByRole("menuitemradio", { name: "main" })).toHaveAttribute("aria-checked", "true");
+    await dialog.getByRole("menuitemradio", { name: "功能-甲" }).click();
+    await expect(page.getByTestId("git-branch")).toHaveText("功能-甲");
+    expect(sh(repo, "branch", "--show-current")).toBe("功能-甲");
+
+    // 输入的名字没有对应分支：最后一项是新建，Enter 选第一项（这里就是它）。
+    await openGitMenu(page, /切换分支/);
+    await page.getByTestId("git-branch-search").fill("新-分支");
+    await expect(page.getByTestId("git-branch-create")).toHaveText("新建分支 新-分支");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("git-branch")).toHaveText("新-分支");
+    expect(sh(repo, "branch", "--show-current")).toBe("新-分支");
+
+    await put(repo, "a.txt", "没提交的改动\n");
+    await openGitMenu(page, /切换分支/);
+    await page.getByTestId("git-branch-search").fill("冲突");
+    await expect(page.getByTestId("git-branch-local")).toHaveText(["冲突"]);
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("没有切换分支")).toBeVisible();
+    expect(sh(repo, "branch", "--show-current")).toBe("新-分支");
+    expect(sh(repo, "diff", "--name-only")).toBe("a.txt");
   } finally {
     await session.cleanup();
   }
