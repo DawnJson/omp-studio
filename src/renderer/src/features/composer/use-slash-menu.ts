@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent, type RefObject } from "react";
 import type { AvailableSlashCommand } from "../../../../shared/omp-wire/rpc-wire.generated.ts";
 import { primaryMod } from "../../app/platform-keys.ts";
 import { applySlashCompletion, isPrefixMatch, matchSlashToken, slashToken, type SlashToken } from "./slash-match.ts";
+import { useSlashUsage } from "./slash-usage.ts";
 
 export interface SlashMenu {
   open: boolean;
@@ -35,7 +36,8 @@ export function useSlashMenu(
   const typed = token === null ? null : text.slice(token.start, token.end);
   const tokenKey = token === null ? null : `${token.start}:${typed}`;
   const live = token !== null && closedFor !== tokenKey;
-  const matches = live ? matchSlashToken(commands, token) : [];
+  const usage = useSlashUsage();
+  const matches = live ? matchSlashToken(commands, token, usage) : [];
   // 正文里的 `/词` 可能只是路径（`/usr/bin`）：没有匹配的 skill 时不开菜单。
   const open = live && (!token.inline || matches.length > 0);
   const active = Math.min(index, Math.max(matches.length - 1, 0));

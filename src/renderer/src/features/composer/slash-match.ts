@@ -3,6 +3,14 @@
 import { MENU_HIDDEN_COMMANDS } from "../../../../shared/omp-tui-commands.ts";
 import type { AvailableSlashCommand } from "../../../../shared/omp-wire/rpc-wire.generated.ts";
 
+/** 一个命令名用过几次、最近一次的时间（slash-usage.ts 记，键是小写的名字）。 */
+export interface SlashUse {
+  count: number;
+  last: number;
+}
+
+export type SlashUsage = Readonly<Record<string, SlashUse>>;
+
 export interface SlashToken {
   /** `/` 在文本里的下标。 */
   start: number;
@@ -56,10 +64,35 @@ export function isPrefixMatch(command: AvailableSlashCommand, token: SlashToken)
   return commandNames(command, token.inline).some((name) => name.startsWith(q));
 }
 
-/** 菜单里的候选：正文形式只有 skill 命令（名字是 `skill:<名字>`）。 */
+/** 命令名和别名合起来用过几次、最近一次的时间。 */
+function useOf(command: AvailableSlashCommand, usage: SlashUsage): SlashUse {
+  let count = 0;
+  let last = 0;
+  for (const name of [command.name, ...(command.aliases ?? [])]) {
+    const use = usage[name.toLowerCase()];
+    if (use === undefined) continue;
+    count += use.count;
+    last = Math.max(last, use.last);
+  }
+  return { count, last };
+}
+
+/** 次数多的在前，一样多时最近用的在前；没用过的保持原来的顺序（sort 是稳定的）。 */
+function byUse(commands: AvailableSlashCommand[], usage: SlashUsage): AvailableSlashCommand[] {
+  if (Object.keys(usage).length === 0) return commands;
+  const uses = new Map(commands.map((command) => [command, useOf(command, usage)]));
+  return commands.sort((a, b) => {
+    const x = uses.get(a) as SlashUse;
+    const y = uses.get(b) as SlashUse;
+    return y.count - x.count || y.last - x.last;
+  });
+}
+
+/** 菜单里的候选：正文形式只有 skill 命令（名字是 `skill:<名字>`）。前缀匹配一组在前、包含匹配一组在后，组内常用的在前（slash-usage.ts）。 */
 export function matchSlashToken(
   commands: readonly AvailableSlashCommand[],
   token: SlashToken,
+  usage: SlashUsage = {},
 ): AvailableSlashCommand[] {
   const q = token.query.toLowerCase();
   const listed = commands.filter(
@@ -70,5 +103,14 @@ export function matchSlashToken(
   const contains = listed.filter(
     (command) => !prefix.includes(command) && commandNames(command, token.inline).some((name) => name.includes(q)),
   );
-  return [...prefix, ...contains];
+  // 已经敲全的命令名排第一：Enter 发它本身，不能被更常用的长命令名补全掉。
+  const exact = prefix.filter((command) => commandNames(command, token.inline).includes(q));
+  return [
+    ...exact,
+    ...byUse(
+      prefix.filter((command) => !exact.includes(command)),
+      usage,
+    ),
+    ...byUse(contains, usage),
+  ];
 }

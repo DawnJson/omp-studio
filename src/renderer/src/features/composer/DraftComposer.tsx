@@ -29,6 +29,7 @@ import { FileMenu } from "./FileMenu.tsx";
 import { SlashMenu } from "./SlashMenu.tsx";
 import { draftSlashRunner, useDraftSlashCommandList } from "./use-draft-slash.ts";
 import { useSlashMenu } from "./use-slash-menu.ts";
+import { recordSlashUse } from "./slash-usage.ts";
 import { useAttach } from "./use-attach.ts";
 import { useDraftView } from "./use-draft-view.ts";
 import { useFileMenu } from "./use-file-menu.ts";
@@ -92,6 +93,7 @@ export function DraftComposer({ project }: { project: Project | null }) {
     const submission = buildSubmission(current);
     const text = submission.text.trim();
     if (sending || (text === "" && submission.images.length === 0 && submission.files.length === 0)) return;
+    recordSlashUse(text);
     // studio 接管的命令（/settings /usage /model …）：不创建任务，直接开 studio 的界面。
     const runStudio =
       submission.images.length === 0 && submission.files.length === 0 ? draftSlashRunner(text, t) : null;

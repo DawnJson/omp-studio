@@ -21,6 +21,7 @@ import { cycleHistory, isCycling, mergeEntries, resetHistoryCursor, shouldCycle 
 import { recordHistory, useProjectHistory } from "./history-store.ts";
 import { HistorySearch } from "./HistorySearch.tsx";
 import { decideSlashSend } from "./slash-guard.ts";
+import { recordSlashUse } from "./slash-usage.ts";
 import { withStudioSlash } from "./studio-slash.ts";
 import { studioSlashCommands } from "./studio-slash-table.ts";
 import { FileMenu } from "./FileMenu.tsx";
@@ -132,6 +133,7 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
   };
   const sendNow = (whenBusy: Delivery) => {
     if (task !== null) recordHistory(task.projectId, historyText(getDraft(taskId)));
+    recordSlashUse(getDraft(taskId).text.trim());
     resetHistoryCursor(taskId);
     setSlashNotice(null);
     void sendDraft(taskId, whenBusy, t);

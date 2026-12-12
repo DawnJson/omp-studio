@@ -119,6 +119,31 @@ describe("斜杠菜单匹配", () => {
     // 光标在词中间：词包括光标后面的部分。
     expect(slashToken("hi /skill:p more", 7)).toEqual({ start: 3, end: 11, query: "ski", inline: true });
   });
+  it("组内常用的在前（别名的次数算在命令上，一样多看最近）；前缀组永远在包含组前；已敲全的命令名排第一", () => {
+    const listed = [
+      { name: "compact", source: "builtin" as const },
+      { name: "commit", source: "builtin" as const },
+      { name: "context", source: "builtin" as const, aliases: ["ctx"] },
+      { name: "recompile", source: "builtin" as const },
+      { name: "co", source: "builtin" as const },
+    ];
+    const ranked = (text: string, usage: Parameters<typeof matchSlashToken>[2]) =>
+      matchSlashToken(listed, slashToken(text, text.length)!, usage).map((c) => c.name);
+    expect(ranked("/com", {})).toEqual(["compact", "commit", "recompile"]);
+    expect(ranked("/com", { commit: { count: 3, last: 1 }, recompile: { count: 9, last: 9 } })).toEqual([
+      "commit",
+      "compact",
+      "recompile",
+    ]);
+    expect(
+      ranked("/c", { ctx: { count: 2, last: 1 }, context: { count: 1, last: 2 }, commit: { count: 2, last: 5 } }),
+    ).toEqual(["context", "commit", "compact", "co", "recompile"]);
+    expect(ranked("/c", { compact: { count: 1, last: 1 }, commit: { count: 1, last: 2 } }).slice(0, 2)).toEqual([
+      "commit",
+      "compact",
+    ]);
+    expect(ranked("/co", { context: { count: 9, last: 9 } })[0]).toBe("co");
+  });
   it("正文形式不成立的情况", () => {
     expect(query("hi/co")).toBeNull();
     expect(query("hi /co x")).toBeNull();
