@@ -1,0 +1,37 @@
+import type { MessageEntry } from "../index.ts";
+import type { tree as en } from "../en/tree.ts";
+
+export const tree = {
+  title: "Дерево сессии",
+  empty: "В этой сессии пока нет ваших сообщений",
+  loading: "Загрузка дерева сессии…",
+  imageOnly: "(изображение)",
+  current: "Текущая позиция",
+  pick: "Вернуться к моменту перед этим сообщением",
+  fork: "Создать ответвление отсюда",
+  summarize: "Составить сводку по ветке, из которой вы уходите",
+  summarizeHint: "Потребуется один запрос к модели",
+  summarizing: "Подготовка сводки…",
+  forking: "Создание ответвления…",
+  forkFailed: "Не удалось создать ответвление: {message}",
+  branchFailed: "Не удалось вернуться к этому сообщению: {message}",
+  loadFailed: "Не удалось загрузить дерево сессии: {message}",
+  searchPlaceholder: "Поиск",
+  searchLabel: "Поиск по дереву сессии",
+  noMatch: "Подходящих сообщений нет",
+  compaction: "Контекст сжат",
+  compactionTokens: "Токенов до сжатия: {tokens}",
+  branchSummary: "Сводка по ветке сессии",
+  discard: {
+    one: "Из текущего чата будет исключён {count} обмен сообщениями",
+    few: "Из текущего чата будут исключены {count} обмена сообщениями",
+    many: "Из текущего чата будет исключено {count} обменов сообщениями",
+    other: "Обменов сообщениями вне текущего чата: {count}",
+  },
+  addLabel: "Добавить метку",
+  editLabel: "Изменить метку",
+  labelPlaceholder: "Метка",
+  labelInputLabel: "Метка",
+  labelFailed: "Не удалось сохранить метку: {message}",
+  labelBusy: "Пока задача выполняется, изменить метку нельзя",
+} satisfies Partial<Record<keyof typeof en, MessageEntry>>;

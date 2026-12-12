@@ -1,0 +1,35 @@
+import type { MessageEntry } from "../index.ts";
+import type { task as en } from "../en/task.ts";
+
+export const task = {
+  untitled: "Новая задача",
+  rename: "Переименовать",
+  pin: "Закрепить вверху",
+  unpin: "Открепить",
+  pinned: "Закреплено",
+  renameLabel: "Название задачи",
+  archive: "В архив",
+  archived: "В архиве",
+  delete: "Удалить сессию…",
+  deleteTitle: "Удалить сессию?",
+  deleteBody:
+    "Файл сессии «{title}» будет удалён с диска. Сессия исчезнет и из терминала OMP. Отменить удаление нельзя.",
+  deleteConfirm: "Удалить",
+  deleteFailed: "Не удалось удалить сессию: {message}",
+  undo: "Отменить",
+  openFolder: "Открыть рабочую папку",
+  reveal: "Показать файл сессии",
+  copyId: "Копировать ID сессии",
+  copyPath: "Копировать путь к файлу сессии",
+  stopped: "Остановлено",
+  more: "Другие действия",
+  runningFor: "{n} мин",
+  noSession: "У этой задачи пока нет файла сессии.",
+  restart: "Перезагрузить сессию",
+  restartTip: "Заново загрузить чат из файла сессии, а также навыки, MCP-серверы, плагины и настройки",
+  restartBusyRunning: "Дождитесь завершения задачи, чтобы перезагрузить сессию",
+  restartBusyWaiting: "Сначала ответьте на запрос агента",
+  restartBusyStarting: "Задача запускается",
+  restartBusyBackground: "Сначала дождитесь завершения фоновых задач",
+  exportHtml: "Экспортировать в HTML…",
+} satisfies Partial<Record<keyof typeof en, MessageEntry>>;
