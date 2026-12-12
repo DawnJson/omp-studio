@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-12
+
 ### Added
 
 - File paths written as inline code in answers (like `src/a.ts:12`) open in the preview; when the link has a line number, the preview scrolls to those lines and marks them.
