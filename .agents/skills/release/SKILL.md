@@ -1,11 +1,11 @@
 ---
 name: release
-description: 发一个新版本：结束占着 release\ 的进程、跑发版脚本、推送 main 和 tag、上传 GitHub Release、确认 mac / Linux 构建。只在仓库所有者明确说"发版"时用；平时改完只收尾（skill finish），不发版。
+description: 发一个新版本：结束占着 release\ 的进程、跑发版脚本、推送 main 和 tag、上传 GitHub Release、确认 mac / Linux 构建。只在仓库所有者明确说"发版"时用；平时改完只提交推送，不发版。
 ---
 
 # 发版
 
-**只在仓库所有者说"发版"时才做**（2026-10-21 起）。只改了测试、文档、开发脚本（安装包内容不变）时不发版。先按 skill `finish` 把这一轮的改动提交干净：发版脚本要求工作区没有未提交的改动。
+**只在仓库所有者说"发版"时才做**（2026-10-21 起）。只改了测试、文档、开发脚本（安装包内容不变）时不发版。先把这一轮的改动提交干净：发版脚本要求工作区没有未提交的改动。
 
 ## 1. 定版本号
 
@@ -67,7 +67,7 @@ env -u GITHUB_TOKEN gh run list --limit 5
 env -u GITHUB_TOKEN gh run watch <run id>
 ```
 
-失败了先看日志找原因，修好后按 skill `finish` 提交。
+失败了先看日志找原因，修好后再提交。
 
 ## 6. 报告
 

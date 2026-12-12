@@ -35,6 +35,8 @@ describe("bash", () => {
     "git push origin main",
     "git checkout -- src/a.ts",
     "cat ~/.omp/agent/config.yml",
+    "ls ~/.omp 2>/dev/null | head; find ~/.omp -maxdepth 3 -iname '*x*' 2>/dev/null",
+    "ls ~/.omp/extensions > /dev/null 2>&1",
     "ls .omp/extensions && rm .omp/extensions/old.ts",
     "taskkill //PID 1234 //F",
   ])("放行 %s", (command) => {

@@ -43,7 +43,7 @@ omp-studio：oh-my-pi（omp）的桌面端（Electron + React，Windows 为主�
 
 - 中大型（跨模块、改协议或数据格式、改界面结构）先用 skill `plan` 写计划，所有者批准再动手；需求有几种理解时列出来给所有者选。
 - 只做这次需要的；同类 bug 一起修或说明为什么不修。沿整条路径查：渲染进程 → preload → IPC → 主进程 → omp → 界面。
-- 回归测试要撤掉修复跑一次，确认会失败；改了主进程或协议要起应用真发一次 prompt。交付带证据：跑了什么、结果、没试什么。收尾用 skill `finish`；只在所有者说"发版"时用 skill `release`。
+- 回归测试要撤掉修复跑一次，确认会失败；改了主进程或协议要起应用真发一次 prompt。交付带证据：跑了什么、结果、没试什么。用户能看到的改动在 `CHANGELOG.md`「未发布」和 `CHANGELOG.en.md`「Unreleased」各记一条（写法见文件开头）；修 issue 的提交标题末尾写 `(#N)`（发版后靠它关 issue）；只在所有者说"发版"时用 skill `release`。
 - omp 行为的实测结论写进对应的 `docs/architecture/<功能>.md`，写明 omp 版本；没实测的标推测。
 
 ## 犯错之后

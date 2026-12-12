@@ -17,7 +17,9 @@ export interface GuardContext {
 }
 
 const ELECTRON_COMMAND = /\b(playwright|electron(?:-vite)?|test:e2e|task-real-omp|smoke-packaged)\b/;
-const MUTATING = /(\brm\b|\bmv\b|\bcp\b|sed\s+-i|>|\btee\b|\bRemove-Item\b|\bStop-Process\b|\bdel\b|\btaskkill\b)/;
+// 写文件的重定向：`>` / `>>`，不算 `2>/dev/null`、`2>&1` 这类只丢弃输出的（消融实验里 9 次 T1 运行全被误拦在 `ls ~/.omp 2>/dev/null` 上，2026-12-12）。
+const MUTATING =
+  /(\brm\b|\bmv\b|\bcp\b|sed\s+-i|\btee\b|\bRemove-Item\b|\bStop-Process\b|\bdel\b|\btaskkill\b|(?<![0-9&])>>?(?!\s*(\/dev\/null|&\d|nul\b)))/i;
 
 const normalize = (value: string) => value.replaceAll("\\", "/").toLowerCase();
 

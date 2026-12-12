@@ -867,7 +867,24 @@ async function checkCommitMessage(file: string): Promise<Finding[]> {
       ? []
       : scanPrivateInfo(message, privatePatterns).map((f) => ({ ...f, id: "commit-msg-private" }))),
     ...(noMention === null ? [] : mentions(message, noMention, "commit-msg-mention")),
+    ...checkCommitSubject(lines),
   ];
+}
+
+/** 标题 `类型: 说明`，类型 feat / fix / test / chore（`chore(release)` 和 dependabot 的 `chore(deps)` 带范围）；合并、回退提交照 git 生成的放行。 */
+function checkCommitSubject(lines: string[]): Finding[] {
+  const subject = lines.find((line) => line.trim() !== "" && !line.startsWith("#"));
+  if (subject === undefined || /^(Merge|Revert) /.test(subject)) return [];
+  return /^(feat|fix|test|chore)(\([\w-]+\))?: \S/.test(subject)
+    ? []
+    : [
+        {
+          file: "COMMIT_EDITMSG",
+          line: 1,
+          id: "commit-msg-subject",
+          message: "标题写成 `类型: 说明`，类型是 feat / fix / test / chore",
+        },
+      ];
 }
 
 // ───────── 工具：oxlint、prettier、tsc（和 package.json 的 lint、format:check、typecheck 同参数） ─────────
@@ -1014,7 +1031,25 @@ async function repoScans(staged: boolean): Promise<Finding[]> {
     ...scanIgnoredRules(),
     ...(await scanThemeThumbs()),
     ...scanAddedDependencies(staged, files),
+    ...scanScratchFiles(),
   ];
+}
+
+/**
+ * 临时文件不进仓库：探针输出、草稿脚本、解包的依赖（消融实验里 9 次 T1 有 6 次把 `_probe.mjs`、`.probe/`、`scratch-probe/`、
+ * `_tmp_*`、`.tmp-omp/`（约 90 万行）留在工作区当成改动，2026-12-12）。临时文件放系统临时目录。
+ */
+function scanScratchFiles(): Finding[] {
+  const scratch = /(^|\/)(_tmp|tmp_|\.tmp-|\.probe|_probe|scratch)[^/]*(\/|$)/i;
+  return git(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+    .split("\0")
+    .filter((name) => scratch.test(name))
+    .map((name) => ({
+      file: name,
+      line: 1,
+      id: "scratch-file",
+      message: "临时文件（探针、草稿、解包的依赖）放系统临时目录，用完删掉，不留在仓库里",
+    }));
 }
 
 /**
