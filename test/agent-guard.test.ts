@@ -29,6 +29,7 @@ describe("bash", () => {
 
   test.each([
     "npx playwright test test/e2e/tsp.e2e.ts > out.log 2>&1; tail -40 out.log",
+    "npx playwright test test/e2e/tsp.e2e.ts > out.log 2>&1; grep -E 'failed' out.log | head -30",
     "git log --oneline | head -5",
     "PI_CODING_AGENT_DIR=/tmp/agent omp --version",
     "(HOME=/tmp/x omp --version)",

@@ -46,7 +46,8 @@ function mentionsProtected(command: string, ctx: GuardContext): boolean {
 }
 
 function guardBash(command: string, ctx: GuardContext): string | null {
-  if (ELECTRON_COMMAND.test(command) && /\|\s*head\b/.test(command))
+  // 只看同一条管道：先把输出重定向进文件、下一条命令再 `grep 文件 | head` 不算。
+  if (command.split(/;|&&|\|\||\n/).some((pipeline) => ELECTRON_COMMAND.test(pipeline) && /\|\s*head\b/.test(pipeline)))
     return "会起 Electron 的命令输出不接 `| head`：管道一关测试进程就死，来不及清理，留下孤儿 electron / omp。输出重定向到文件再看。";
   if (/\bexport\s+(PI_CODING_AGENT_DIR|HOME|USERPROFILE)=/.test(command))
     return "常驻 shell 里不 export 隔离变量（PI_CODING_AGENT_DIR / HOME / USERPROFILE），否则后面的 omp 命令读写错的目录。写成命令前缀或放进子 shell。";
