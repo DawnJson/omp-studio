@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.13.5] - 2026-12-11
+
 ### Added
 
 - The desktop pet can keep a fixed look: pick a stage it has already reached from the right-click "Appearance" menu or `/pet look <stage>` (for example, stay a small baby), while its level and stats keep growing; "Follow growth" switches back.
