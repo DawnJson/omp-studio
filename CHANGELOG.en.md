@@ -10,8 +10,14 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- File paths written as inline code in answers (like `src/a.ts:12`) open in the preview; when the link has a line number, the preview scrolls to those lines and marks them.
+- The slash command menu puts the commands you use most at the top.
+
 ### Fixed
 
+- The session tree can go back to a message in the middle of an older branch after the session has forked; it used to say the action didn't finish (thanks to @Karbo123, whose fork found and fixed it first).
 - Settings → About: in a narrow window the "Restart and install" button no longer wraps to the next line; the update status is truncated instead.
 
 ## [0.14.0] - 2026-12-12

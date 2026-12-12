@@ -20,6 +20,7 @@ import { showTspMenu, type TspMenuEntry } from "./menu-store.ts";
 import { contextEntries } from "./nodes/menu-model.ts";
 import { watchOutside } from "./outside-actions.ts";
 import { isRecord } from "../../../../shared/type-guards.ts";
+import { splitPosition, type FileRef } from "../../../../shared/ui/file-ref.ts";
 
 /** 节点自己才知道怎么做的内置动作（折叠、放大）。 */
 export interface OwnActions {
@@ -56,8 +57,8 @@ function nodeText(node: DocNode, ctx: Pick<TspContext, "taskId" | "sf">): string
     .join(" ");
 }
 
-/** 去掉 file:// 前缀和 `:12`、`#L3` 之类的位置后缀，得到可交给文件预览的路径。 */
-function hrefToPath(href: string): string {
+/** 去掉 file:// 前缀，拆出 `:12`、`#L3-L9` 之类的位置后缀，得到可交给文件预览的路径和要看的行。 */
+function hrefToRef(href: string): FileRef {
   let path = href;
   if (/^file:\/\//i.test(path)) {
     path = decodeURIComponent(path.replace(/^file:\/\//i, ""));
@@ -69,7 +70,11 @@ function hrefToPath(href: string): string {
       // 不是 %XX 编码，原样用。
     }
   }
-  return path.replace(/#L\d+(?:-L?\d+)?$/, "").replace(/:\d+(?:[:-]\d+)?$/, "");
+  return splitPosition(path);
+}
+
+function hrefToPath(href: string): string {
+  return hrefToRef(href).path;
 }
 
 /** 本地文件链接复用预览的路径解码；网页、内部 URI 和网络共享保留原右键行为。 */
@@ -92,7 +97,8 @@ export function openHref(href: string, ctx: Pick<TspContext, "taskId">): void {
     window.studio.openExternal(href).catch((error: unknown) => reportErrorNow(error));
     return;
   }
-  openFilePreview(ctx.taskId, hrefToPath(href));
+  const { path, lines } = hrefToRef(href);
+  openFilePreview(ctx.taskId, path, lines);
 }
 
 /**

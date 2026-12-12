@@ -281,6 +281,45 @@ test("回答里的文件链接（file:// 和相对路径）在右侧预览打开
   }
 });
 
+test("回答里行内代码写的文件路径可以点：预览滚到那一行并标出来；再点同一文件的另一段只换标出的行", async () => {
+  const recordedPath = path.join(import.meta.dirname, "..", "..", "fixtures", "tsp", "task.jsonl");
+  const recordedLines = (await readFile(recordedPath, "utf8")).split("\n").filter((line) => line.trim() !== "");
+  const prompt = recordedLines
+    .map((line) => JSON.parse(line) as { dir: string; body: { ev?: string; text?: string } })
+    .find((entry) => entry.dir === "in" && entry.body.ev === "send")?.body.text;
+  if (prompt === undefined) throw new Error("task.jsonl 里没有 send 事件");
+  const { launched, cleanup } = await start(async (work, project) => {
+    await mkdir(path.join(project, "代码"), { recursive: true });
+    const body = Array.from({ length: 300 }, (_, i) => `const line${i + 1} = ${i + 1};`).join("\n");
+    await writeFile(path.join(project, "代码", "长文件.ts"), `${body}\n`);
+    const fixture = path.join(work, "task-code-paths.jsonl");
+    const answer = "看 `代码/长文件.ts:150` 和 `代码/长文件.ts#L10-L12` 两个并";
+    await writeFile(fixture, `${recordedLines.join("\n").replace('"text":"两个并"', `"text":"${answer}"`)}\n`);
+    return testOmp(fixture);
+  });
+  try {
+    const { page } = launched;
+    await page.getByTestId("composer-input").fill(prompt);
+    await page.getByTestId("composer-input").press("Enter");
+    const view = page.getByTestId("tsp-view");
+    const first = view.locator("a.md-code-link", { hasText: "代码/长文件.ts:150" });
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    await first.click();
+    await expect(page.getByTestId("file-preview-name")).toHaveText("长文件.ts");
+    const lines = page.getByTestId("file-preview-code").locator(".md-line");
+    const targeted = page.getByTestId("file-preview-code").locator(".md-line[data-target]");
+    await expect(targeted).toHaveText([/^const line150 = 150;\s*$/]);
+    await expect(lines.nth(149)).toBeInViewport();
+
+    await view.locator("a.md-code-link", { hasText: "#L10-L12" }).click();
+    await expect(page.getByTestId("preview-tab")).toHaveCount(1);
+    await expect(targeted).toHaveText([/line10 = 10;/, /line11 = 11;/, /line12 = 12;/]);
+    await expect(lines.nth(9)).toBeInViewport();
+  } finally {
+    await cleanup();
+  }
+});
+
 test("回答里 html / svg / markdown 代码块在侧栏预览：从内存渲染，网页默认不跑脚本，渲染 / 源码可切换", async () => {
   // 同上，在录制最后的回答“两个并”前面插几个围栏代码块。
   const recordedPath = path.join(import.meta.dirname, "..", "..", "fixtures", "tsp", "task.jsonl");

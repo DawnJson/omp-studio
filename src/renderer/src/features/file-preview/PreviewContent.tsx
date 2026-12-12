@@ -1,6 +1,7 @@
 // 预览页的正文：md 渲染 / 图片（svg 也只当图片）/ html 沙箱 iframe / mermaid 片段交给代码块画图 / 其余文本高亮源码；
 // 二进制和过大文件只给提示。
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { LineRange } from "../../../../shared/ui/file-ref.ts";
 import { previewUrl, type PreviewFile } from "../../../../shared/ipc.ts";
 import { reportErrorNow } from "../../ui/errors.ts";
 import { Button } from "../../ui/controls.tsx";
@@ -44,7 +45,35 @@ interface ContentProps {
   isMarkdown: boolean;
   /** 回答里的 mermaid 片段（snippet.ts）：渲染时和回答里一样由代码块画成图。 */
   isMermaid: boolean;
+  /** 链接带的行：源码视图滚到那里并标出来（Markdown 渲染视图不标）。 */
+  lines: LineRange | null;
+  reveal: number;
   onExternal: (() => void) | null;
+}
+
+/**
+ * 源码视图滚到要看的行，并给这几行加 `data-target`（file-preview.css 画底色）。
+ * 高亮是异步的、换内容时行会重建，所以每次渲染后都按 lines 重新标；只在 reveal 变了（新点了一次链接）时滚动。
+ */
+function LineTarget({ lines, reveal, children }: { lines: LineRange | null; reveal: number; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const scrolled = useRef<number | null>(null);
+  useEffect(() => {
+    const all = box.current?.querySelectorAll<HTMLElement>(".md-line");
+    if (all === undefined || all.length === 0) return;
+    all.forEach((line, index) => {
+      const on = lines !== null && index + 1 >= lines.from && index + 1 <= lines.to;
+      if (on !== line.hasAttribute("data-target")) line.toggleAttribute("data-target", on);
+    });
+    if (lines === null || scrolled.current === reveal) return;
+    scrolled.current = reveal;
+    all[Math.min(lines.from, all.length) - 1]?.scrollIntoView({ block: "center" });
+  });
+  return (
+    <div ref={box} className="file-preview-code" data-testid="file-preview-code">
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -148,6 +177,8 @@ export function PreviewContent({
   imageRef,
   isMarkdown,
   isMermaid,
+  lines,
+  reveal,
   onExternal,
 }: ContentProps) {
   const t = useT();
@@ -185,6 +216,10 @@ export function PreviewContent({
           </div>
         );
       }
-      return <CodeBlock code={file.text ?? ""} lang={ext} closed />;
+      return (
+        <LineTarget lines={lines} reveal={reveal}>
+          <CodeBlock code={file.text ?? ""} lang={ext} closed />
+        </LineTarget>
+      );
   }
 }

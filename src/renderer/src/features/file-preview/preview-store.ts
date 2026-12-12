@@ -6,6 +6,7 @@ import type { PreviewKind } from "../../markdown/code-preview.ts";
 import { createStore, useStoreValue } from "../../store/create-store.ts";
 import { activateTab, addTab, removeTab, type TabList } from "./preview-tabs.ts";
 import type { Snippet } from "./snippet.ts";
+import type { LineRange } from "../../../../shared/ui/file-ref.ts";
 
 export type PreviewTab =
   | {
@@ -17,11 +18,15 @@ export type PreviewTab =
       root: number | undefined;
       /** 对话里的文件链接：直接只读预览（readLinkedPreviewFile），可以在工作区外。 */
       fromLink: boolean;
+      /** 链接带的行（`a.ts:12`、`#L3-L9`）：源码视图滚到那里并标出来；没有为 null。 */
+      lines: LineRange | null;
+      /** 每次从链接打开加一：同一个标签再点一次同一行也重新滚过去。 */
+      reveal: number;
     }
   | { id: number; kind: "snippet"; snippet: Snippet };
 
 type NewTab =
-  | { kind: "file"; path: string; root: number | undefined; fromLink: boolean }
+  | { kind: "file"; path: string; root: number | undefined; fromLink: boolean; lines: LineRange | null }
   | { kind: "snippet"; snippet: Omit<Snippet, "id"> };
 
 interface PreviewState {
@@ -69,25 +74,30 @@ function openTab(key: TerminalKey, next: NewTab): void {
   }
   const current = state.byKey.get(key);
   const existing = current?.tabs.find((tab) => sameTab(tab, next));
+  seq += 1;
   if (current !== undefined && existing !== undefined) {
-    setTabs(key, activateTab(current, existing.id), key);
+    // 已开着的文件：换成这次要看的行，重新滚过去。
+    const tabs =
+      existing.kind === "file" && next.kind === "file"
+        ? current.tabs.map((tab) => (tab === existing ? { ...existing, lines: next.lines, reveal: seq } : tab))
+        : current.tabs;
+    setTabs(key, activateTab({ ...current, tabs }, existing.id), key);
     return;
   }
-  seq += 1;
   const id = seq;
   const tab: PreviewTab =
-    next.kind === "file" ? { id, ...next } : { id, kind: "snippet", snippet: { id, ...next.snippet } };
+    next.kind === "file" ? { id, ...next, reveal: seq } : { id, kind: "snippet", snippet: { id, ...next.snippet } };
   setTabs(key, addTab(current, tab), key);
 }
 
-/** 对话里的文件链接：直接只读预览本机文件（可以在工作区外）。 */
-export function openFilePreview(taskId: TaskId, path: string): void {
-  openTab(taskId, { kind: "file", path, root: undefined, fromLink: true });
+/** 对话里的文件链接：直接只读预览本机文件（可以在工作区外）；带行号时滚到那几行。 */
+export function openFilePreview(taskId: TaskId, path: string, lines: LineRange | null = null): void {
+  openTab(taskId, { kind: "file", path, root: undefined, fromLink: true, lines });
 }
 
 /** 侧栏文件树里点了文件：按树当前的根读取。 */
 export function openTreeFile(key: TerminalKey, path: string, root: number): void {
-  openTab(key, { kind: "file", path, root: root > 0 ? root : undefined, fromLink: false });
+  openTab(key, { kind: "file", path, root: root > 0 ? root : undefined, fromLink: false, lines: null });
 }
 
 /** 回答里代码块的"在侧栏预览"：一段代码一个标签；同一段已经开着就切过去。 */

@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { PreviewFile, ProjectFilesTarget } from "../../../../shared/ipc.ts";
 import { errorDetail } from "../../../../shared/ui/errors.ts";
+import type { LineRange } from "../../../../shared/ui/file-ref.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { External, Folder } from "../../icons.tsx";
 import { useFigurePalette } from "../../markdown/figure-palette.ts";
@@ -34,11 +35,17 @@ export function PreviewPage({
   path,
   snippet,
   fromLink,
+  lines,
+  reveal,
 }: {
   target: ProjectFilesTarget;
   path: string | null;
   snippet: Snippet | null;
   fromLink: boolean;
+  /** 链接带的行：源码视图滚到那里并标出来。 */
+  lines: LineRange | null;
+  /** 变了就再滚一次（同一个链接再点一次）。 */
+  reveal: number;
 }) {
   const t = useT();
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -252,6 +259,8 @@ export function PreviewPage({
             imageRef={imageRef}
             isMarkdown={isMarkdown}
             isMermaid={isMermaid}
+            lines={lines}
+            reveal={reveal}
             onExternal={taskId === null ? null : () => run(file.canOpen ? "openTaskFile" : "revealTaskFile")}
           />
         )}

@@ -68,6 +68,21 @@ describe("危险链接协议被拒", () => {
     expect(withFile("[顶](#top) [内](omp://x) [信](mailto:a@b.c) [x](javascript:alert(1))")).not.toMatch(/href=/i);
   });
 
+  it("行内代码整段是文件路径时是链接（带行号原样交给 openFile）；链接里面的不再套链接；没给 openFile 时不变", () => {
+    const opened: string[] = [];
+    const out = renderToStaticMarkup(
+      renderMarkdown("看 `src/a.ts:12` 和 `npm run build`，[`b.ts`](src/b.ts)", {
+        openLink: () => {},
+        openFile: (href) => opened.push(href),
+        katex,
+      }),
+    );
+    expect(out).toContain('<a href="src/a.ts:12" title="src/a.ts:12" class="md-link md-code-link"><code');
+    expect(out).not.toContain('href="npm run build"');
+    expect(out.match(/<a /g)).toHaveLength(2);
+    expect(html("看 `src/a.ts:12`")).not.toContain("<a ");
+  });
+
   it("远程图片不加载，显示为链接；data:image 保留", () => {
     const remote = html("![logo](https://example.com/logo.png)");
     expect(remote).not.toMatch(/<img/i);

@@ -399,9 +399,20 @@
   padding: var(--space-4) var(--space-5);
 }
 
+/* 源码视图外面的一层（PreviewContent 的 LineTarget）不占盒子：代码块照样是预览区的弹性子项。
+   链接带的行（`a.ts:12`）铺满一行底色，颜色同对话内查找的匹配（--st-waiting）。 */
+.file-preview-code {
+  display: contents;
+}
+.file-preview-code .md-line[data-target] {
+  display: block;
+  background: color-mix(in srgb, var(--st-waiting) 22%, transparent);
+}
+
 /* 源码：代码块贴满面板宽度。不收缩：代码块是 overflow: hidden（markdown.css），作为列方向的弹性子项最小高度会变成 0，
    被压到预览区的高度、超出的行直接裁掉，外框没有可滚的内容，滚轮滚不动（2026-11-03）。 */
-.file-preview-body > .md-codeblock {
+.file-preview-body > .md-codeblock,
+.file-preview-code > .md-codeblock {
   flex-shrink: 0;
   margin: 0;
   border: 0;
@@ -411,6 +422,7 @@
 /* 图片以外的内容按 Ctrl+滚轮整体缩放（PreviewPage 的 textZoom）；iframe 上的 zoom 连里面的网页一起缩放 */
 .file-preview-md,
 .file-preview-body > .md-codeblock,
+.file-preview-code > .md-codeblock,
 .file-preview-frame {
   zoom: var(--preview-zoom);
 }

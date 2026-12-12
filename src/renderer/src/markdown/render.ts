@@ -2,6 +2,7 @@
 // 链接只放行 http/https（调用方给了 openFile 时再加本地文件链接），图片只放行 markdown-it 已校验的 data:image 和交给调用方读的本地路径。无 JSX，方便在 Node 里测试。
 import type Katex from "katex";
 import { createElement as h, Fragment, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { inlineCodeFileRef } from "../../../shared/ui/file-ref.ts";
 import { blockTokens, type MarkdownBlock, type Token } from "./parse.ts";
 
 export interface RenderContext {
@@ -127,7 +128,12 @@ function renderInlineChildren(nodes: TreeNode[], ctx: RenderContext, inCell: boo
 
 function renderInline(node: TreeNode, key: number, ctx: RenderContext, inCell: boolean): ReactNode {
   const { token } = node;
-  const children = renderInlineChildren(node.children, ctx, inCell);
+  // 链接里面不再套链接：行内代码里的路径（下面 code_inline）只在链接外面变成链接。
+  const children = renderInlineChildren(
+    node.children,
+    token.type === "link_open" && ctx.openFile !== undefined ? { ...ctx, openFile: undefined } : ctx,
+    inCell,
+  );
   const text = (content: ReactNode): ReactNode => (inCell ? breakIdentifiers(content) : content);
   switch (token.type) {
     case "text":
@@ -138,12 +144,22 @@ function renderInline(node: TreeNode, key: number, ctx: RenderContext, inCell: b
       return "\n";
     case "hardbreak":
       return h("br", { key });
-    case "code_inline":
-      return h(
+    case "code_inline": {
+      const code = h(
         "code",
         { key, className: "md-code-inline", "data-nowrap": inCell && shortCode(token.content) ? "" : undefined },
         text(token.content),
       );
+      // 整段是本地文件路径（`src/a.ts:12`）时和文件链接一样：点了预览、跳到那一行（shared/ui/file-ref.ts）。
+      const open = ctx.openFile;
+      if (open === undefined || inlineCodeFileRef(token.content) === null) return code;
+      const href = token.content.trim();
+      const onClick = (event: MouseEvent) => {
+        event.preventDefault();
+        open(href);
+      };
+      return h("a", { key, href, title: href, className: "md-link md-code-link", onClick }, code);
+    }
     case "math_inline":
       return renderMath(token, key, false, ctx);
     case "em_open":
