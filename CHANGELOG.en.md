@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-12
+
 ### Added
 
 - The Git menu below the input box can switch branches: search local and remote branches, or type a new name to create one from the current commit; if uncommitted changes would be overwritten, it doesn't switch and says why.
