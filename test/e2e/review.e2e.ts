@@ -392,7 +392,7 @@ test("评审：文件树每行 +a −d、变更行左缘竖条、改动块/整�
     const original = page.viewportSize();
     for (const width of [900, 1200]) {
       await page.setViewportSize({ width, height: 700 });
-      for (const locale of ["zh-CN", "en"] as const) {
+      for (const locale of ["zh-CN", "ru", "en"] as const) {
         await setLocaleTheme(page, locale, "light");
         await expectNoOverflow(page.getByTestId("review-commit"));
       }
@@ -541,7 +541,7 @@ test("提交对话框：和评审同一份表单（摘要 / 说明 / 生成）�
     // 窄窗中英文下不横向溢出。
     const original = page.viewportSize();
     await page.setViewportSize({ width: 900, height: 700 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(dialog);
     }

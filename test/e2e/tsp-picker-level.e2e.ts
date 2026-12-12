@@ -101,7 +101,7 @@ test("模型切换器(omp 19.2.1 录制):思考强度滑杆按录制的档位画
     };
     await expect.poll(placement).toEqual({ above: true, leftAligned: true });
 
-    for (const locale of ["en", "zh-CN"] as const) {
+    for (const locale of ["en", "ru", "zh-CN"] as const) {
       await setLocale(page, locale);
       await expectNoOverflow(picker.locator(".tspi-pk-sheet"));
     }

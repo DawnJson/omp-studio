@@ -215,5 +215,7 @@ registerShutdownHook(() => saving);
 
 export function resolveLocale(): Locale {
   if (settings.locale !== "system") return settings.locale;
-  return app.getLocale().toLowerCase().startsWith("zh") ? "zh-CN" : "en";
+  const system = app.getLocale().toLowerCase();
+  if (system.startsWith("zh")) return "zh-CN";
+  return system.startsWith("ru") ? "ru" : "en";
 }

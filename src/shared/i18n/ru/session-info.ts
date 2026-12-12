@@ -39,7 +39,7 @@ export const sessionInfo = {
   "pin.label": "Закреплена",
   pinnedToast: "Сессия закреплена.",
   unpinnedToast: "Сессия откреплена.",
-  pinUnchanged: "Статус закрепления не изменился. OMP не сообщил причину.",
+  pinUnchanged: "Статус закрепления не изменился. omp не сообщил причину.",
   "usage.title": "Расход",
   "usage.requests": "Запросы",
   "usage.requestsTip": {
@@ -60,7 +60,7 @@ export const sessionInfo = {
   "usage.refresh": "Обновить",
   "trace.open": "Открыть в браузере",
   "trace.openTip": "Недоступно во время выполнения задачи",
-  "trace.opened": "OMP открыл журнал запросов в браузере",
+  "trace.opened": "omp открыл журнал запросов в браузере",
   "trace.empty": "Запросов в журнале нет",
   "trace.summary": "Запросов: {requests} · С ошибкой: {failed} · Вызовов инструментов: {tools} · {cost}",
   "trace.truncated": "Показаны только последние записи ({count}).",
@@ -99,6 +99,6 @@ export const sessionInfo = {
   "share.gistUrl": "Ссылка на Gist",
   "share.copy": "Копировать ссылку",
   "share.open": "Открыть в браузере",
-  "share.raw": "Вывод OMP (не удалось распознать ссылку)",
+  "share.raw": "Вывод omp (не удалось распознать ссылку)",
   "retry.button": "Повторить",
 } satisfies Partial<Record<keyof typeof en, MessageEntry>>;

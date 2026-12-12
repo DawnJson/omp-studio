@@ -2,6 +2,7 @@
 // 骨（bones.ts）：稀有度、帽子、闪光、出生属性，按本机种子现算、不存盘；物种第一次抽出来后存进 pet.json（物种表变了也不换）。
 // 魂：名字和性格，孵化时让 omp 的 smol 角色写一次，存 userData/pet.json。
 // 成长（growth.ts）：经验、等级、阶段、分支、属性成长，存 userData/pet.json。
+import type { Locale } from "../ipc.ts";
 
 /** 物种（顺序就是图鉴顺序）。π 是 studio 的吉祥物，抽中概率低一些（bones.ts）。 */
 export const speciesList = [
@@ -154,7 +155,7 @@ export interface PetView {
   mood: Mood;
   /** 说话（气泡）开着。 */
   talk: boolean;
-  locale: "zh-CN" | "en";
+  locale: Locale;
   /** html 的 data-theme（null = 跟随系统）。 */
   theme: string | null;
   reduceMotion: boolean;

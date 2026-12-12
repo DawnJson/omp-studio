@@ -538,7 +538,7 @@ function scanDeadExports(files: SourceFile[]): Finding[] {
 const DYNAMIC_NAMESPACES: Record<string, string> = {
   ompcfg: 'features/settings/config-meta.ts 按 omp 的配置键查 dictionaries[locale]["ompcfg"]',
 };
-const I18N_DICTIONARIES = /^src\/shared\/i18n\/(zh-CN|en|run)\//;
+const I18N_DICTIONARIES = /^src\/shared\/i18n\/(zh-CN|en|ru|run)\//;
 /** 整个是 `ns.key` 的字符串字面量（任一种引号；模板字面量里没有插值）。 */
 const KEY_LITERAL = /(["'`])([A-Za-z][\w-]*\.[^"'`$\s]+)\1/g;
 /** 以 `ns.` 开头、走到 `${` 的模板字面量，前面这段是前缀。 */
@@ -594,7 +594,7 @@ function scanUnusedMessages(files: SourceFile[]): Finding[] {
           file,
           line: index === -1 ? 1 : index + 1,
           id: "i18n-unused",
-          message: `${full} 没有地方用，zh-CN 和 en 里一起删掉`,
+          message: `${full} 没有地方用，zh-CN、en、ru 里一起删掉`,
         });
     }
   }

@@ -3,7 +3,7 @@ import type { goal as en } from "../en/goal.ts";
 
 export const goal = {
   title: "Цель",
-  slashDesc: "Задать цель. OMP продолжит работу до её достижения.",
+  slashDesc: "Задать цель. omp продолжит работу до её достижения.",
   pause: "Приостановить",
   resume: "Продолжить",
   completed: "Цель достигнута",

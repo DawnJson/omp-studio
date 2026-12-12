@@ -54,5 +54,6 @@ const commandIcons: Record<string, ComponentType> = {
 };
 
 export function commandIcon(id: string): ComponentType {
-  return commandIcons[id] ?? CommandIcon;
+  // 每种别的语言一条（language-en、language-ru…），图标都是语言。
+  return commandIcons[id.startsWith("language-") ? "language" : id] ?? CommandIcon;
 }

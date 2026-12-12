@@ -142,7 +142,9 @@ export interface PreviewFile {
 
 // ───────── 应用和设置 ─────────
 
-export type Locale = "zh-CN" | "en";
+/** 界面语言，按设置页下拉框里的顺序。 */
+export const locales = ["zh-CN", "en", "ru"] as const;
+export type Locale = (typeof locales)[number];
 export type LocalePreference = Locale | "system";
 /** 主区背景图：theme = 当前主题自带的插图（没有插图的主题不画），custom = 用户自己选的图片，none = 不画。 */
 export type BackdropMode = "theme" | "custom" | "none";

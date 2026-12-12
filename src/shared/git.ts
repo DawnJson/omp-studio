@@ -1,5 +1,6 @@
 // 阶段 3（评审）和阶段 4（worktree 与 git）的共用类型，以及渲染进程也要用的纯函数。
 // 路径一律是相对仓库根的正斜杠路径；主进程不会把绝对路径交给渲染进程。
+import type { Locale } from "./ipc.ts";
 
 // ───────── 状态 ─────────
 
@@ -139,7 +140,7 @@ export const REVIEW_COMMENTS_MAX = 200;
  * 把攒下的评论格式化成发给 agent 的一条用户消息（docs/architecture/review-comments.md：宿主自己格式化，`文件:行范围`）。
  * 按文件第一次出现的顺序分组，同一文件内按起始行排序；多行评论正文的续行缩进，保持编号清晰。
  */
-export function formatReviewComments(comments: readonly ReviewComment[], locale: "zh-CN" | "en"): string {
+export function formatReviewComments(comments: readonly ReviewComment[], locale: Locale): string {
   if (comments.length === 0) throw new Error("no review comments to format");
   const fileOrder = new Map<string, number>();
   for (const comment of comments) if (!fileOrder.has(comment.file)) fileOrder.set(comment.file, fileOrder.size);
@@ -151,6 +152,7 @@ export function formatReviewComments(comments: readonly ReviewComment[], locale:
         a.comment.startLine - b.comment.startLine ||
         a.position - b.position,
     );
+  // 发给 agent 的话：中文界面写中文，其余写英文（俄语界面不另写俄语）。
   const zh = locale === "zh-CN";
   const lines = [zh ? "请按下面的评审意见修改代码：" : "Please address these review comments:", ""];
   sorted.forEach(({ comment }, i) => {

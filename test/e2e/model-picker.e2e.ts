@@ -148,7 +148,7 @@ test("角色范围：选 Task 再选模型并应用，modelRoles.task 写入 omp
     await expect(page.getByRole("option", { name: "role-two" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     // 每个备用模型单独一行，模型和思考强度与主模型那一行同列同宽；"添加备用…"在最下面一行、模型那一列。窄窗口、中英文下都不越界。
-    for (const locale of ["en", "zh-CN"] as const) {
+    for (const locale of ["en", "ru", "zh-CN"] as const) {
       await setLocaleTheme(page, locale, "light");
       for (const width of [900, 1200]) {
         await page.setViewportSize({ width, height: 900 });
@@ -381,7 +381,7 @@ test("备用模型链的结构化编辑器：带后缀的值显示档位，改�
     await page.getByTestId("chain-level-smol-0").click();
     await page.getByRole("option", { name: /^Medium$/ }).click();
     await expect.poll(() => chains(page), { timeout: 30_000 }).toEqual({ smol: ["role-local/role-two:medium"] });
-    for (const locale of ["en", "zh-CN"] as const) {
+    for (const locale of ["en", "ru", "zh-CN"] as const) {
       await setLocaleTheme(page, locale, "light");
       for (const width of [900, 1200]) {
         await page.setViewportSize({ width, height: 900 });

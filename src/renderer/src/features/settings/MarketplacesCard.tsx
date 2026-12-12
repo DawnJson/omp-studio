@@ -327,7 +327,7 @@ export function MarketplacesCard({
               <ListRow
                 key={preset.source}
                 icon={<Storefront />}
-                title={preset.label[locale]}
+                title={preset.label[locale === "zh-CN" ? "zh-CN" : "en"]}
                 meta={preset.source}
                 testId={`marketplace-preset-${preset.name}`}
                 actions={

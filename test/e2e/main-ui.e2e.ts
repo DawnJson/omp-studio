@@ -211,7 +211,7 @@ test("对话列宽度读盘：存的百分比按主区宽度换算，越界的�
   expect(Math.abs(invalid.column - Math.min(1200, Math.max(840, invalid.panel * 0.8)))).toBeLessThanOrEqual(1);
 });
 
-for (const locale of ["zh-CN", "en"] as const) {
+for (const locale of ["zh-CN", "ru", "en"] as const) {
   test(`拖对话列右缘改宽度（${locale}）：拖动量两倍、到 1200 停、双击回默认、方向键 16px、拖动中不通知 omp、重启保留`, async () => {
     // 起两次应用。
     test.setTimeout(150_000);

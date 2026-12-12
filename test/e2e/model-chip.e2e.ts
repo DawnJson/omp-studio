@@ -201,7 +201,7 @@ test("切换项目：模型胶囊逐帧无闪变、无空白，档位随项目�
     await pick(0);
     await expect(page.getByTestId("chip-thinking")).toBeVisible();
     await expect.poll(() => chipText(page)).toBe("Chip A·high");
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       for (const theme of ["light", "dark"] as const) {
         await setLocaleTheme(page, locale, theme);
         const m = await measureChipLayout(page);

@@ -189,6 +189,7 @@ export function GeneralSection() {
     { value: "system", label: t("settings.language.system") },
     { value: "zh-CN", label: t("settings.language.zh") },
     { value: "en", label: t("settings.language.en") },
+    { value: "ru", label: t("settings.language.ru") },
   ] as const;
   const backdrop = settings?.backdrop ?? "theme";
   const backdropOptions = (["theme", "custom", "none"] as const).map((value) => ({
@@ -278,7 +279,7 @@ export function GeneralSection() {
           )}
           <Row label={t("settings.language")}>
             {(labelId) => (
-              <Segmented<LocalePreference>
+              <Select<LocalePreference>
                 size="sm"
                 value={settings?.locale ?? "system"}
                 options={localeOptions}

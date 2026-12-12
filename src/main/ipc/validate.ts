@@ -4,6 +4,7 @@ import type { IpcMainInvokeEvent } from "electron";
 import {
   fontSizeSteps,
   limits,
+  locales,
   type BackdropMode,
   type BackdropStrength,
   type LocalePreference,
@@ -105,7 +106,7 @@ export function parseTitle(value: unknown): string {
 }
 
 export function parseLocalePreference(value: unknown): LocalePreference {
-  return parseOneOf(value, "locale", ["system", "zh-CN", "en"]);
+  return parseOneOf(value, "locale", ["system", ...locales]);
 }
 
 export function parseThemePreference(value: unknown): ThemePreference {

@@ -154,7 +154,7 @@ test("menu / buttons 节点和右键菜单对象项：split 是一个控件，�
 
     // 900 宽、中英文：底栏一行和打开的菜单都不越界。
     await page.setViewportSize({ width: 900, height: 700 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocale(page, locale);
       await expectNoOverflow(node(page, "mx"));
       await more.click();

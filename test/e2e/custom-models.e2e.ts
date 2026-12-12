@@ -82,7 +82,7 @@ test("自定义提供商：添加（拉取后在浮层里挑选、手动添加�
     await expect(page.getByTestId("custom-base-url")).toHaveAttribute("placeholder", "https://api.example.com/v1");
     // 窄窗口（900 宽）下中英文的说明都不越界。
     await page.setViewportSize({ width: 900, height: 900 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await api.click();
       await expectNoOverflow(apiList);
@@ -566,7 +566,7 @@ test("自定义提供商：模型标成生图 → models.yml 写 api: openai-ima
     await expect(page.getByTestId("custom-model-contextWindow-img-a")).toHaveCount(0);
     await expect(page.getByTestId("custom-model-reasoning-chat-a")).toBeVisible();
     await page.setViewportSize({ width: 900, height: 900 });
-    for (const locale of ["zh-CN", "en"] as const) {
+    for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(form);
     }

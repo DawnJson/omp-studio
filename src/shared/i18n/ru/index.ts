@@ -1,0 +1,110 @@
+// 俄语：部分字典，缺的 key 由 t() 退回 en（src/shared/i18n/index.ts）；process、tool 只有英文。
+import { shell } from "./shell.ts";
+import { sidebar } from "./sidebar.ts";
+import { conversation } from "./conversation.ts";
+import { composer } from "./composer.ts";
+import { dialogs } from "./dialogs.ts";
+import { palette } from "./palette.ts";
+import { settings } from "./settings.ts";
+import { omp } from "./omp.ts";
+import { window } from "./window.ts";
+import { menu } from "./menu.ts";
+import { model } from "./model.ts";
+import { thinking } from "./thinking.ts";
+import { approval } from "./approval.ts";
+import { msg } from "./msg.ts";
+import { code } from "./code.ts";
+import { scroll } from "./scroll.ts";
+import { toast } from "./toast.ts";
+import { notify } from "./notify.ts";
+import { error } from "./error.ts";
+import { slash } from "./slash.ts";
+import { common } from "./common.ts";
+import { time } from "./time.ts";
+import { dropzone } from "./dropzone.ts";
+import { project } from "./project.ts";
+import { task } from "./task.ts";
+import { status } from "./status.ts";
+import { empty } from "./empty.ts";
+import { cmd } from "./cmd.ts";
+import { history } from "./history.ts";
+import { login } from "./login.ts";
+import { shortcut } from "./shortcut.ts";
+import { ompcfg } from "./ompcfg.ts";
+import { usage } from "./usage.ts";
+import { plugins } from "./plugins.ts";
+import { review } from "./review.ts";
+import { git } from "./git.ts";
+import { custom } from "./custom.ts";
+import { terminal } from "./terminal.ts";
+import { btw } from "./btw.ts";
+import { goal } from "./goal.ts";
+import { tree } from "./tree.ts";
+import { preview } from "./preview.ts";
+import { tspi } from "./tspi.ts";
+import { tsp } from "./tsp.ts";
+import { toggles } from "./toggles.ts";
+import { integrations } from "./integrations.ts";
+import { sessionInfo } from "./session-info.ts";
+import { agents } from "./agents.ts";
+import { browser } from "./browser.ts";
+import { board } from "./board.ts";
+import { modes } from "./modes.ts";
+import { pet } from "./pet.ts";
+import { tabs } from "./tabs.ts";
+
+export const ru = {
+  shell,
+  sidebar,
+  conversation,
+  composer,
+  dialogs,
+  palette,
+  settings,
+  omp,
+  window,
+  menu,
+  model,
+  thinking,
+  approval,
+  msg,
+  code,
+  scroll,
+  toast,
+  notify,
+  error,
+  slash,
+  common,
+  time,
+  dropzone,
+  project,
+  task,
+  status,
+  empty,
+  cmd,
+  history,
+  login,
+  shortcut,
+  ompcfg,
+  usage,
+  plugins,
+  review,
+  git,
+  custom,
+  terminal,
+  btw,
+  goal,
+  tree,
+  preview,
+  tspi,
+  tsp,
+  toggles,
+  integrations,
+  sessionInfo,
+  agents,
+  browser,
+  board,
+  modes,
+  pet,
+  tabs,
+};
