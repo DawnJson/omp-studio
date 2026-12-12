@@ -17,6 +17,8 @@ export interface TspTreePicker {
   current: string[];
   /** 选择器底栏的动作 id（`switch`、`summarize`、`label`…）；`action` 事件的 `act`。 */
   actions: string[];
+  /** 过滤标签 id（`branches`、`default`、`all`…）；`action {act:"tab", value}` 切换。 */
+  tabs: string[];
 }
 
 /** layer 里的会话树选择器（`layout:"tree"` 的 picker）；没有为 null。模型选择器不是 tree 布局，不会认错。 */
@@ -42,7 +44,13 @@ export function findTreePicker(doc: TspDocument): TspTreePicker | null {
           actions.push(action.id);
       }
     }
-    return { sf: surface.id, id: node.id, items, current, actions };
+    const tabs: string[] = [];
+    if (Array.isArray(node.p.tabs)) {
+      for (const tab of node.p.tabs as readonly unknown[]) {
+        if (tab !== null && typeof tab === "object" && "id" in tab && typeof tab.id === "string") tabs.push(tab.id);
+      }
+    }
+    return { sf: surface.id, id: node.id, items, current, actions, tabs };
   }
   return null;
 }

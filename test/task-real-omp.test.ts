@@ -155,5 +155,20 @@ describe.skipIf(!enabled)("真实 omp", () => {
     await until((s) => s.status === "idle" || s.status === "error");
     expect(pool.listTasks()[0]?.error).toBeNull();
     expect(registry.findTask(created.id)?.sessionFile).toBe(sessionFile);
-  }, 120_000);
+
+    // 会话分叉之后回到旧分支中间的消息：omp 的 /tree 这时开在 Branches 图（只列分支末端），studio 要先切到 All。
+    const ask = async (text: string) => {
+      const before = JSON.stringify(states.at(-1)?.lastTurn ?? null);
+      await pool?.sendPrompt(created.id, { text, whenBusy: "steer" });
+      await until((s) => s.lastTurn !== null && JSON.stringify(s.lastTurn) !== before && s.status === "idle");
+    };
+    const entryOf = async (text: string) =>
+      (await pool?.getSessionTree(created.id))?.nodes.find((node) => node.text === text)?.entryId ?? "";
+    await ask("Reply with exactly: TWO. No tools.");
+    await ask("Reply with exactly: THREE. No tools.");
+    const two = await entryOf("Reply with exactly: TWO. No tools.");
+    await pool.branchTask(created.id, two);
+    await ask("Reply with exactly: FOUR. No tools.");
+    expect(await pool.branchTask(created.id, two)).toMatchObject({ text: "Reply with exactly: TWO. No tools." });
+  }, 240_000);
 });

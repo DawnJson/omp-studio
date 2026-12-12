@@ -12,6 +12,7 @@ import {
   findTreeLabelInput,
   findTreePicker,
   hasNavigatedToast,
+  type TspTreePicker,
 } from "../../shared/tsp/session-tree.ts";
 import type { TspSession } from "../tsp/tsp-session.ts";
 import {
@@ -31,6 +32,8 @@ import { CONFIRM_TIMEOUT_MS, ESC_KEY, PICKER_TIMEOUT_MS } from "./tsp-commands.t
 const NAVIGATION_SETTLE_MS = 1_500;
 /** 回溯时让 omp 摘要被放弃的分支：要调一次模型，实测约 10 秒，留足余量。 */
 const SUMMARY_TIMEOUT_MS = 120_000;
+/** 切到 All 标签后等选择器重画；omp 本地重画，不等模型。 */
+const TREE_TAB_TIMEOUT_MS = 2_000;
 
 /** prepareFork 的分叉点：回到用户消息之前（它的文字回输入框），或停在它的回答上（输入框空着）。 */
 export type ForkPoint =
@@ -153,6 +156,35 @@ export class TspSessionTree {
   }
 
   /**
+   * `/tree` 打开选择器，让 `entryId` 出现在 `items` 里。omp 的 `treeFilterMode` 默认 `branches`：会话分叉过以后选择器开在 Branches，
+   * 只列每条分支的末端，旧分支中间的消息不在里面（实测 omp 19.5.1）；这时切到 All 标签再找。还是没有就 Esc 并报错。
+   */
+  async #openTreeAt(
+    session: TspSession,
+    composer: { sf: string; id: string },
+    entryId: string,
+  ): Promise<TspTreePicker> {
+    session.sendEvent({ ev: "send", sf: composer.sf, id: composer.id, text: "/tree" });
+    const picker = await this.#host.awaitDocument(
+      (document) => findTreePicker(document),
+      PICKER_TIMEOUT_MS,
+      "omp's session tree did not open in time",
+    );
+    if (picker.items.includes(entryId) || !picker.tabs.includes("all")) return picker;
+    session.sendEvent({ ev: "action", sf: picker.sf, id: picker.id, act: "tab", value: "all" });
+    return await this.#host
+      .awaitDocument(
+        (document) => {
+          const next = findTreePicker(document);
+          return next !== null && next.items.includes(entryId) ? next : null;
+        },
+        TREE_TAB_TIMEOUT_MS,
+        "omp's session tree did not list that entry",
+      )
+      .catch(() => findTreePicker(session.document) ?? picker);
+  }
+
+  /**
    * `/tree` → activate（`summarize` 时 select + action summarize）`entryId` → 等选择器关闭 → 清空 omp 在输入框里的预填。
    * 调用方已在 #exclusive 里。
    */
@@ -162,12 +194,7 @@ export class TspSessionTree {
     const composer = await this.#host.awaitComposer();
     const session = this.#host.liveSession();
     await this.#host.takeEditorText(session);
-    session.sendEvent({ ev: "send", sf: composer.sf, id: composer.id, text: "/tree" });
-    const picker = await this.#host.awaitDocument(
-      (document) => findTreePicker(document),
-      PICKER_TIMEOUT_MS,
-      "omp's session tree did not open in time",
-    );
+    const picker = await this.#openTreeAt(session, composer, entryId);
     if (!picker.items.includes(entryId) || (summarize && !picker.actions.includes("summarize"))) {
       session.sendKeys(ESC_KEY);
       throw new Error("omp's session tree does not offer that");
@@ -234,12 +261,7 @@ export class TspSessionTree {
       const composer = await this.#host.awaitComposer();
       const session = this.#host.liveSession();
       await this.#host.takeEditorText(session);
-      session.sendEvent({ ev: "send", sf: composer.sf, id: composer.id, text: "/tree" });
-      const picker = await this.#host.awaitDocument(
-        (document) => findTreePicker(document),
-        PICKER_TIMEOUT_MS,
-        "omp's session tree did not open in time",
-      );
+      const picker = await this.#openTreeAt(session, composer, entryId);
       if (!picker.items.includes(entryId) || !picker.actions.includes(TREE_ACT_LABEL)) {
         session.sendKeys(ESC_KEY);
         throw new Error("omp's session tree does not offer labelling that entry");

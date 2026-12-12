@@ -207,6 +207,23 @@ describe("branchTask（TSP：驱动 omp 自己的 /tree）", () => {
     ]);
   }, 60_000);
 
+  // 录制来自 Karbo123/omp-studio@2e0737c：/tree 开在 Branches 标签，items 里没有目标。
+  it("选择器开在 Branches 标签、目标不在 items 里：切到 All 再 activate", async () => {
+    const h = await harness();
+    h.fixture.current = "session-tree-branches";
+    const { id } = await taskWithSession(h);
+    expect(await h.pool.branchTask(id, BETA)).toEqual({
+      text: "Reply with exactly: BETA. No tools.",
+      summarized: false,
+    });
+    expect(received(h.log)).toEqual([
+      { ev: "send", sf: "s:1", id: "j.line/input", text: "/tree" },
+      { ev: "action", sf: "s:1", id: "s.^picker", act: "tab", value: "all" },
+      { ev: "activate", sf: "s:1", id: "s.^picker", item: BETA },
+      { ev: "edit", sf: "s:1", id: "j.line/input", from: 0, to: 35, text: "", cursor: 0, len: 35 },
+    ]);
+  }, 60_000);
+
   it("不是用户消息（或不在这个会话里）的条目被拒绝，不往 omp 发任何东西", async () => {
     const h = await harness();
     const { id } = await taskWithSession(h);
