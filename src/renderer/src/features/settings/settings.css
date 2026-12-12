@@ -451,6 +451,23 @@
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);
 }
+/* 关于页"版本 · 更新状态 · 按钮"：不折行，窄时只省略状态 */
+.st-about-line {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+.st-about-line > * {
+  flex: none;
+}
+.st-about-line > .st-update-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .st-error-text {
   color: var(--st-error);

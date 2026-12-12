@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings → About: in a narrow window the "Restart and install" button no longer wraps to the next line; the update status is truncated instead.
+
 ## [0.14.0] - 2026-12-12
 
 ### Added
