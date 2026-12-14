@@ -15,6 +15,7 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { CHANGELOGS, nextHeading } from "../src/shared/changelog.ts";
 import { dictionaries } from "../src/shared/i18n/index.ts";
+import { locales } from "../src/shared/ipc.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const MAX_LINES = 40;
@@ -36,6 +37,18 @@ interface SourceFile {
 
 /** 扫描的例外：文件 + 那一行里的一段原文 + 理由。只在这里加，不在代码里写注释豁免。 */
 const ALLOW: { id: string; file: string; text: string; reason: string }[] = [
+  {
+    id: "implicit-locale",
+    file: "src/renderer/src/features/settings/monogram.ts",
+    text: 'new Intl.Segmenter(undefined, { granularity: "grapheme" })',
+    reason: "按字素切分，各语言结果一样，不出现在界面文字的写法里",
+  },
+  {
+    id: "implicit-locale",
+    file: "src/main/log/diagnostics.ts",
+    text: "app.getLocale()",
+    reason: "诊断里如实记下 Chromium 的界面语言，和系统语言、区域格式并排，排查语言问题用",
+  },
   {
     id: "css-has",
     file: "src/renderer/src/features/tsp/tsp.css",
@@ -204,6 +217,45 @@ function scanNativeTooltips(files: SourceFile[]): Finding[] {
     "悬停提示用元素的 title 属性（TooltipLayer 自绘），不用 SVG <title>、<abbr>、<details>",
     true,
   );
+}
+
+/**
+ * 语言和格式都要说清楚用哪一种：Intl 的默认语言、`app.getLocale()`、`navigator.language` 是 Chromium 的界面语言，
+ * 只打包了几种语言包（electron-builder.yml 的 electronLanguages），系统语言没有语言包时退回 en-US。
+ * 俄语 Windows 上"跟随系统"显示英文、时钟变成 12 小时制，就是这个（#35）。界面语言用 resolveLocale / useLocale，
+ * 系统区域格式用 platform/regional-format.ts。
+ */
+function scanImplicitLocale(files: SourceFile[]): Finding[] {
+  const targets = files.filter((file) => file.path.startsWith("src/") && CODE.test(file.path));
+  return grepLines(
+    targets,
+    /\.toLocale(?:Date|Time)?String\(\s*\)|new Intl\.\w+\(\s*(?:undefined\b|\))|\bapp\.getLocale\(\)|\bnavigator\.languages?\b/,
+    "implicit-locale",
+    "不用 Intl / Chromium 的默认语言：传界面语言（resolveLocale、useLocale）或系统区域格式（platform/regional-format.ts）",
+    true,
+  );
+}
+
+/** 每种界面语言都打包 Chromium 语言包：网页面板的 Accept-Language、Chromium 自带的文字（表单校验、拼写）跟着它。 */
+function scanLocalePaks(files: SourceFile[]): Finding[] {
+  const builder = files.find((file) => file.path === "electron-builder.yml");
+  if (builder === undefined) return [];
+  const start = builder.lines.findIndex((line) => line.startsWith("electronLanguages:"));
+  const paks = new Set<string>();
+  for (const line of builder.lines.slice(start + 1)) {
+    const item = /^\s+-\s+(\S+)/.exec(line);
+    if (item === null) break;
+    paks.add(item[1] as string);
+  }
+  return locales
+    .map((locale) => (locale === "en" ? "en-US" : locale))
+    .filter((pak) => !paks.has(pak))
+    .map((pak) => ({
+      file: builder.path,
+      line: start + 1,
+      id: "locale-pak",
+      message: `界面语言 ${pak} 没有打包 Chromium 语言包，加进 electronLanguages`,
+    }));
 }
 
 /**
@@ -1010,6 +1062,8 @@ async function repoScans(staged: boolean): Promise<Finding[]> {
     ...(noMention === null ? [] : scanUnreleasedMentions(files, noMention)),
     ...scanInnerHtml(files),
     ...scanShellTrue(files),
+    ...scanImplicitLocale(files),
+    ...scanLocalePaks(files),
     ...scanNativeTooltips(files),
     ...scanKeyOwner(files),
     ...scanUnthemedSvg(files),

@@ -1,7 +1,7 @@
 // 子代理面板的 Activity 页（omp Agent Hub 的 "2 Activity"）：所有子代理的工具调用、回复、错误按时间从新到旧排成一条流，
 // 可按 All / Errors / Responses / Tools 过滤；点一行 = 回到 Agents 页并选中那个子代理。数据：use-agents-records.ts（子代理记录文件）。
 import { useMemo, useState } from "react";
-import type { TaskId } from "../../../../shared/ipc.ts";
+import type { Locale, TaskId } from "../../../../shared/ipc.ts";
 import {
   ACTIVITY_FILTERS,
   filterActivity,
@@ -9,16 +9,20 @@ import {
   type ActivityFilter,
 } from "../../../../shared/tsp/agent-activity.ts";
 import type { HubAgent } from "../../../../shared/tsp/agent-hub.ts";
-import { useT } from "../../i18n/use-t.ts";
+import { useLocale, useT } from "../../i18n/use-t.ts";
 import { Segmented } from "../../ui/controls.tsx";
 import { useAgentsRecords } from "./use-agents-records.ts";
 
-const clock = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-});
+const clocks = new Map<Locale, Intl.DateTimeFormat>();
+/** 24 小时制的时:分:秒，按界面语言（不用 Intl 的默认语言，那是 Chromium 的界面语言）。 */
+function clockFor(locale: Locale): Intl.DateTimeFormat {
+  let clock = clocks.get(locale);
+  if (clock === undefined) {
+    clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    clocks.set(locale, clock);
+  }
+  return clock;
+}
 
 export function AgentsActivity({
   taskId,
@@ -30,6 +34,7 @@ export function AgentsActivity({
   onOpenAgent(name: string): void;
 }) {
   const t = useT();
+  const clock = clockFor(useLocale());
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const { records, loading } = useAgentsRecords(taskId, agents);
   const items = useMemo(() => mergeActivity(records), [records]);

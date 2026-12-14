@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- With the language set to System, Studio showed English on Russian Windows; it now follows the system display language. Number and time formatting no longer depends on which language packs are bundled.
+
 ## [0.14.1] - 2026-12-12
 
 ### Added

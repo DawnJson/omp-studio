@@ -2,12 +2,14 @@ appId: dev.omp-studio.app
 productName: omp-studio
 directories:
   output: release
-# Chromium 的界面语言包（locales/*.pak）只留界面会用到的：settings-store.ts 按 app.getLocale() 选中文 / 英文，
-# getLocale 只会返回有语言包的语言；留 zh-TW 是为了繁体中文系统照旧显示中文。其余 50 多个包约 45 MB。
+# Chromium 的界面语言包（locales/*.pak）只留界面有翻译的语言（scripts/check.ts 的 locale-pak 查每种界面语言都在）：
+# 网页面板的 Accept-Language 和 Chromium 自带的文字跟着它。界面语言不看它（settings-store.ts 的 resolveLocale 读系统显示语言，#35）；
+# 留 zh-TW 是为了繁体中文系统里 Chromium 自带的文字也是中文。其余 50 多个包约 45 MB。
 electronLanguages:
   - en-US
   - zh-CN
   - zh-TW
+  - ru
 files:
   - out/**
   - package.json

@@ -34,6 +34,13 @@ import { BatchTimer } from "../platform/batch-timer.ts";
 import { withPtyLock } from "../platform/pty-lock.ts";
 import { TspStreamParser, type TspStreamEvent } from "./stream.ts";
 
+/** 传给 omp 的外观和区域偏好。 */
+export interface TspAppearance {
+  dark: boolean;
+  reduceMotion: boolean;
+  hour12: boolean;
+}
+
 /** 回 hello 和 error 事件的终端名。 */
 const TERM_NAME = "omp-studio";
 /** 回给 omp 的 DA1 应答（VT220 级，带 ANSI 颜色）：和 Tern 一样只作为 hello 之后的哨兵。 */
@@ -177,8 +184,11 @@ export interface TspSessionOptions {
   rows?: number;
   /** `TERM_PROGRAM_VERSION` 和 hello 的 `ver`：应用版本。 */
   appVersion: string;
-  /** hello 回复里的外观；之后的变化用 `setAppearance` 发 `theme` / `motion` 事件。 */
-  appearance: { dark: boolean; reduceMotion: boolean };
+  /**
+   * hello 回复里的外观；之后的变化用 `setAppearance` 发 `theme` / `motion` 事件。
+   * hour12：系统区域格式的时钟是不是 12 小时制（platform/regional-format.ts），只在 hello 回复里用。
+   */
+  appearance: TspAppearance;
   /** 一批文档消息（合批时机见 platform/batch-timer.ts）。 */
   onBatch(batch: TspSessionBatch): void;
   onExit(exit: TspSessionExit): void;
@@ -220,7 +230,7 @@ export class TspSession {
   #cols: number;
   #textTail = "";
   /** 最近一次告诉 omp 的外观（hello 回复和之后的 theme / motion 事件）。 */
-  #appearance: { dark: boolean; reduceMotion: boolean };
+  #appearance: TspAppearance;
   /** 本块数据里每个 surface 最高的帧号：块处理完回一次 ack（规范：ack 覆盖此前所有帧）。 */
   readonly #acks = new Map<string, number>();
 
@@ -321,9 +331,9 @@ export class TspSession {
   }
 
   /** 深浅主题或减少动效变了：给 omp 发 `theme` / `motion` 事件（规范 tsp.generated.ts 的 TspEvent）；没变的不发，之后的 hello 回复也用新值（hello 回复之前不发，同 resize）。 */
-  setAppearance(next: { dark: boolean; reduceMotion: boolean }): void {
+  setAppearance(next: Pick<TspAppearance, "dark" | "reduceMotion">): void {
     const previous = this.#appearance;
-    this.#appearance = { ...next };
+    this.#appearance = { ...previous, ...next };
     if (this.#hasExited || !this.#helloSeen) return;
     if (next.dark !== previous.dark) this.#safeEvent({ ev: "theme", dark: next.dark });
     if (next.reduceMotion !== previous.reduceMotion) this.#safeEvent({ ev: "motion", reduce: next.reduceMotion });
@@ -486,7 +496,7 @@ export class TspSession {
         cols: this.#cols,
         dark: this.#appearance.dark,
         reduceMotion: this.#appearance.reduceMotion,
-        hour12: new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12 === true,
+        hour12: this.#appearance.hour12,
       });
       log.info("tsp session: hello", { app: query["app"], ver: query["ver"], features: query["features"] });
       if (!this.#helloSeen) {

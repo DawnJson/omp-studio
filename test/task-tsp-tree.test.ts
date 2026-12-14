@@ -119,7 +119,7 @@ async function harness(): Promise<Harness> {
       },
       session: {
         appVersion: "9.9.9",
-        appearance: () => ({ dark: true, reduceMotion: false }),
+        appearance: () => ({ dark: true, reduceMotion: false, hour12: false }),
         assignJob: () => () => undefined,
       },
     },

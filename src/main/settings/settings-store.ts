@@ -9,6 +9,7 @@ import {
   PROMPT_ENHANCE_STYLES,
   type PromptEnhanceSettings,
 } from "../../shared/prompt-enhance.ts";
+import { pickLocale } from "../../shared/i18n/index.ts";
 import { themes } from "../../shared/themes.ts";
 import { emitEvent } from "../ipc/events.ts";
 import {
@@ -213,9 +214,11 @@ export function updateSettings(patch: Partial<StudioSettings>): void {
 // 退出前等设置写完。
 registerShutdownHook(() => saving);
 
+/**
+ * 设置里选了语言就用它；"跟随系统"按系统显示语言（`app.getPreferredSystemLanguages`）。
+ * 不用 `app.getLocale()`：那是 Chromium 的界面语言，只在打包了对应语言包时才等于系统语言，否则退回 en-US（俄语 Windows 上显示英文，#35）。
+ */
 export function resolveLocale(): Locale {
   if (settings.locale !== "system") return settings.locale;
-  const system = app.getLocale().toLowerCase();
-  if (system.startsWith("zh")) return "zh-CN";
-  return system.startsWith("ru") ? "ru" : "en";
+  return pickLocale(app.getPreferredSystemLanguages());
 }

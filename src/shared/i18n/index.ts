@@ -60,6 +60,19 @@ export function t(locale: Locale, key: MessageKey, params?: MessageParams): stri
   return params ? text.replace(/\{(\w+)\}/g, (whole, name: string) => String(params[name] ?? whole)) : text;
 }
 
+/**
+ * 设置为"跟随系统"时的界面语言：系统显示语言列表（按用户排的顺序，如 `["de-DE", "ru-RU"]`）里第一种有翻译的；都没有用英文。
+ * 只看显示语言，不看区域格式：俄语界面配英文区域格式是俄语，反过来是英文（#35）。
+ */
+export function pickLocale(languages: readonly string[]): Locale {
+  for (const language of languages) {
+    const code = language.toLowerCase().split(/[-_]/)[0];
+    if (code === "zh") return "zh-CN";
+    if (code === "ru" || code === "en") return code;
+  }
+  return "en";
+}
+
 export type TFunction = (key: MessageKey, params?: MessageParams) => string;
 
 /** 绑定语言的 t，给 hook 和主进程的原生对话框用。 */

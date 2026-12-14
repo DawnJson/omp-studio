@@ -76,6 +76,7 @@ import {
   TspExitedError,
   TspHandshakeError,
   TspSession,
+  type TspAppearance,
   type TspSessionExit,
   type TspSessionOptions,
 } from "../tsp/tsp-session.ts";
@@ -123,8 +124,8 @@ export type TspSessionDeps = Pick<
   TspSessionOptions,
   "appVersion" | "spawn" | "killTree" | "assignJob" | "helloTimeoutMs"
 > & {
-  /** hello 回复里的外观（深色、减少动效）；每次启动时读一次。 */
-  appearance(): { dark: boolean; reduceMotion: boolean };
+  /** hello 回复里的外观（深色、减少动效、12 小时制）；每次启动时读一次。 */
+  appearance(): TspAppearance;
 };
 
 export interface TspRunnerHost {

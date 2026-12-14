@@ -101,7 +101,7 @@ describe.skipIf(!enabled)("真实 omp", () => {
         }),
         session: {
           appVersion: "0.0.0-test",
-          appearance: () => ({ dark: true, reduceMotion: false }),
+          appearance: () => ({ dark: true, reduceMotion: false, hour12: false }),
         },
       },
       events: {

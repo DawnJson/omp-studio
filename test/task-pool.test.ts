@@ -159,7 +159,7 @@ async function harness(
       },
       session: {
         appVersion: "9.9.9",
-        appearance: () => ({ dark: true, reduceMotion: false }),
+        appearance: () => ({ dark: true, reduceMotion: false, hour12: false }),
         assignJob: () => () => undefined,
       },
     },
@@ -358,7 +358,7 @@ describe("任务池：启动过程中的归档和退出（不留孤儿进程、�
         },
         session: {
           appVersion: "9.9.9",
-          appearance: () => ({ dark: true, reduceMotion: false }),
+          appearance: () => ({ dark: true, reduceMotion: false, hour12: false }),
           assignJob: () => () => undefined,
         },
       },

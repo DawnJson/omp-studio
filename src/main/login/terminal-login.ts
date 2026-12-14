@@ -16,6 +16,7 @@ import {
   TspExitedError,
   TspHandshakeError,
   TspSession,
+  type TspAppearance,
   type TspSessionOptions,
 } from "../tsp/tsp-session.ts";
 
@@ -36,7 +37,7 @@ export interface TerminalLoginDeps {
   /** 临时 omp 的启动方式：可执行文件、参数、studio 自己的临时 cwd、环境（不改 PI_CODING_AGENT_DIR）。 */
   launch(): Promise<OmpLaunch>;
   appVersion: string;
-  appearance(): { dark: boolean; reduceMotion: boolean };
+  appearance(): TspAppearance;
   /** TSP 批次的出口（经 IPC 推给渲染进程）。 */
   onBatch(batch: TspBatch): void;
   /** 测试替身（假 pty、假 taskkill、跳过 Job Object、缩短握手超时）。 */

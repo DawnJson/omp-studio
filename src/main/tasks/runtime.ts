@@ -36,6 +36,7 @@ import { sessionLeaseHeld } from "../history/session-lease.ts";
 import { runOmpCommand } from "../usage/usage-service.ts";
 import { serviceCwd } from "../service/service-omp.ts";
 import { petOnTaskNotice, petOnTaskRemoved, petOnTaskState } from "../pet/pet-service.ts";
+import { systemHour12 } from "../platform/regional-format.ts";
 
 /** `omp session lease` 的上限：打开任务时也要等它（实测一次约 0.1–0.2 秒，omp 18.19.0）。 */
 const LEASE_TIMEOUT_MS = 10_000;
@@ -157,7 +158,11 @@ function createPool(): Promise<TaskPool> {
       session: {
         appVersion: app.getVersion(),
         // hello 回复里的外观；之后的变化由 syncAppearance（下面）发 theme / motion 事件。
-        appearance: () => ({ dark: nativeTheme.shouldUseDarkColors, reduceMotion: getSettings().reduceMotion }),
+        appearance: () => ({
+          dark: nativeTheme.shouldUseDarkColors,
+          reduceMotion: getSettings().reduceMotion,
+          hour12: systemHour12(),
+        }),
       },
     },
     events: {

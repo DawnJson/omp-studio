@@ -84,7 +84,7 @@ async function run(
     launch,
     cols: 100,
     appVersion: "9.9.9",
-    appearance: { dark: true, reduceMotion: false },
+    appearance: { dark: true, reduceMotion: false, hour12: true },
     assignJob: () => () => undefined,
     onBatch: (batch) => batches.push(batch),
     onExit: (exit) => exited.resolve(exit),
@@ -126,6 +126,7 @@ describe("TspSession + 假 omp：整份录制回放", () => {
       cols: 100,
       dark: true,
       reduceMotion: false,
+      hour12: true,
     });
     // 有组件的种类才声明：button（omp.btn 行换成 button 节点）、shell（bash 的命令区换成 shell 节点）有了；json 没有组件，不声明。
     const kinds = hello?.["kinds"] as string[];
@@ -322,7 +323,7 @@ describe("TspSession：操作和关闭", () => {
       },
       cols: 100,
       appVersion: "9.9.9",
-      appearance: { dark: false, reduceMotion: false },
+      appearance: { dark: false, reduceMotion: false, hour12: false },
       assignJob: () => () => undefined,
       onBatch: () => undefined,
       onExit: () => undefined,
@@ -342,7 +343,7 @@ describe("TspSession：操作和关闭", () => {
       },
       cols: 100,
       appVersion: "9.9.9",
-      appearance: { dark: false, reduceMotion: false },
+      appearance: { dark: false, reduceMotion: false, hour12: false },
       assignJob: () => () => undefined,
       helloTimeoutMs: 300,
       onBatch: () => undefined,

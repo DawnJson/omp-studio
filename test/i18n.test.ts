@@ -1,7 +1,7 @@
 // 防的是：运行过程的文案（run/ 下，两种语言共用英文）在中文界面按中文复数规则选成 "1 tool calls"；
 // 以及其余界面的中文复数被英文规则带偏。
 import { describe, expect, it } from "vitest";
-import { createT } from "../src/shared/i18n/index.ts";
+import { createT, pickLocale } from "../src/shared/i18n/index.ts";
 
 describe("t() 的复数", () => {
   const zh = createT("zh-CN");
@@ -17,5 +17,18 @@ describe("t() 的复数", () => {
   it("其余界面照常按各自语言", () => {
     expect(zh("composer.queueRestored", { count: 1 })).toBe("已停止 · 1 条排队消息已放回输入框");
     expect(en("composer.queueRestored", { count: 1 })).toBe("Stopped · 1 queued message put back in the box");
+  });
+});
+
+describe("跟随系统时的界面语言（#35）", () => {
+  it("取系统显示语言列表里第一种有翻译的，区域格式不参与；都没有用英文", () => {
+    expect(pickLocale(["ru-RU"])).toBe("ru");
+    expect(pickLocale(["ru"])).toBe("ru");
+    expect(pickLocale(["en-US", "ru-RU"])).toBe("en");
+    expect(pickLocale(["de-DE", "ru-RU"])).toBe("ru");
+    expect(pickLocale(["zh-Hans-CN"])).toBe("zh-CN");
+    expect(pickLocale(["zh-TW"])).toBe("zh-CN");
+    expect(pickLocale(["ja-JP", "fr-FR"])).toBe("en");
+    expect(pickLocale([])).toBe("en");
   });
 });

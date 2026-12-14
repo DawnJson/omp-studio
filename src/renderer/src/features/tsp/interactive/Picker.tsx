@@ -13,7 +13,7 @@ import type {
   TspPickerScope,
   TspTone,
 } from "../../../../../shared/tsp/tsp.generated.ts";
-import { useT } from "../../../i18n/use-t.ts";
+import { useLocale, useT } from "../../../i18n/use-t.ts";
 import { Badge, Button, IconButton, type Tone } from "../../../ui/controls.tsx";
 import { gateKeyHint } from "../fmt.ts";
 import { resolveIconName, toolIconName } from "../icon-names.ts";
@@ -49,6 +49,7 @@ const isEscape = (a: TspPickerAction) => a.keys?.some((k) => k === "esc" || k ==
 export function Picker(props: NodeProps) {
   const { node, ctx } = props;
   const t = useT();
+  const locale = useLocale();
   const p = node.p as TspPickerProps;
   const layout = p.layout ?? "rows";
   const size = p.size ?? "lg";
@@ -149,7 +150,7 @@ export function Picker(props: NodeProps) {
     state === "loading"
       ? "…"
       : p.total !== undefined && p.total !== rows
-        ? t("tspi.countOf", { shown: rows, total: p.total.toLocaleString() })
+        ? t("tspi.countOf", { shown: rows, total: p.total.toLocaleString(locale) })
         : String(rows);
   const tabs = p.tabs ?? [];
   const scopes = p.scopes ?? [];
@@ -522,13 +523,14 @@ function isUiTone(tone: TspTone | undefined): tone is Tone {
 }
 
 function GroupLabel({ entry }: { entry: Extract<PickerEntry, { kind: "group" }> }) {
+  const locale = useLocale();
   return (
     <>
       <span className="tspi-pk-gl">
         <TspSpans text={entry.group.label} />
       </span>
       {entry.group.count !== undefined ? (
-        <span className="tspi-pk-gc">{entry.group.count.toLocaleString()}</span>
+        <span className="tspi-pk-gc">{entry.group.count.toLocaleString(locale)}</span>
       ) : null}
     </>
   );
@@ -551,6 +553,7 @@ function Scopes({
   head: React.ReactNode;
   onPick(id: string): void;
 }) {
+  const locale = useLocale();
   const out: React.ReactNode[] = [];
   let lastGroup: string | undefined;
   scopes.forEach((scope, i) => {
@@ -566,7 +569,7 @@ function Scopes({
     }
     const disabled = scope.disabled !== undefined;
     const label = plainText(scope.label);
-    const railTip = scope.count !== undefined ? `${label} · ${scope.count.toLocaleString()}` : label;
+    const railTip = scope.count !== undefined ? `${label} · ${scope.count.toLocaleString(locale)}` : label;
     out.push(
       <div
         key={scope.id}
@@ -584,7 +587,7 @@ function Scopes({
             <span className="lbl">
               <TspSpans text={scope.label} />
             </span>
-            {scope.count !== undefined ? <span className="meta">{scope.count.toLocaleString()}</span> : null}
+            {scope.count !== undefined ? <span className="meta">{scope.count.toLocaleString(locale)}</span> : null}
             {disabled ? <span className="tspi-pk-lock">🔒</span> : null}
           </>
         )}

@@ -10,6 +10,7 @@ import { serviceOmp } from "../service/service-omp.ts";
 import { getSettings } from "../settings/settings-store.ts";
 import { registerShutdownHook } from "../window/shutdown.ts";
 import { TerminalLogin } from "./terminal-login.ts";
+import { systemHour12 } from "../platform/regional-format.ts";
 
 /**
  * 临时 omp 的工作目录：userData/login-cwd，不是任何项目或任务的目录（omp 在 cwd 里读项目配置和扩展，这里要一个什么都没有的地方）。
@@ -43,7 +44,11 @@ export function terminalLogin(): TerminalLogin {
       return buildTspLaunch({ cwd, noSession: true });
     },
     appVersion: app.getVersion(),
-    appearance: () => ({ dark: nativeTheme.shouldUseDarkColors, reduceMotion: getSettings().reduceMotion }),
+    appearance: () => ({
+      dark: nativeTheme.shouldUseDarkColors,
+      reduceMotion: getSettings().reduceMotion,
+      hour12: systemHour12(),
+    }),
     onBatch: (batch) => tspFeed().push(batch),
   });
   const login = instance;
