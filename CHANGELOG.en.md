@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-14
+
 ### Added
 
 - The Advisor row in the session toggles menu has a button that opens the model picker straight at the advisor's model.
