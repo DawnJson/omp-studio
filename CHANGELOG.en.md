@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- On Linux with a C / POSIX system locale, tasks failed as soon as they started; this is why 0.15.0 shipped without a Linux package. This release adds it.
+
 ## [0.15.0] - 2026-12-13
 
 ### Changed

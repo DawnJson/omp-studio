@@ -47,7 +47,7 @@ const ALLOW: { id: string; file: string; text: string; reason: string }[] = [
     id: "implicit-locale",
     file: "src/main/log/diagnostics.ts",
     text: "app.getLocale()",
-    reason: "诊断里如实记下 Chromium 的界面语言，和系统语言、区域格式并排，排查语言问题用",
+    reason: "诊断里如实记下 Chromium 的界面语言和系统区域名原文（同一行），排查语言问题用",
   },
   {
     id: "css-has",
@@ -229,9 +229,9 @@ function scanImplicitLocale(files: SourceFile[]): Finding[] {
   const targets = files.filter((file) => file.path.startsWith("src/") && CODE.test(file.path));
   return grepLines(
     targets,
-    /\.toLocale(?:Date|Time)?String\(\s*\)|new Intl\.\w+\(\s*(?:undefined\b|\))|\bapp\.getLocale\(\)|\bnavigator\.languages?\b/,
+    /\.toLocale(?:Date|Time)?String\(\s*\)|new Intl\.\w+\(\s*(?:undefined\b|\))|\bapp\.getLocale\(\)|\bnavigator\.languages?\b|(?<!localeTag\()\bapp\.getSystemLocale\(\)/,
     "implicit-locale",
-    "不用 Intl / Chromium 的默认语言：传界面语言（resolveLocale、useLocale）或系统区域格式（platform/regional-format.ts）",
+    "不用 Intl / Chromium 的默认语言：传界面语言（resolveLocale、useLocale）或系统区域格式（platform/regional-format.ts）；系统区域名先过 localeTag（Linux 的 C / POSIX 交给 Intl 会抛错）",
     true,
   );
 }

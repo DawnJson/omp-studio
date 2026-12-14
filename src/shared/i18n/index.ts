@@ -73,6 +73,21 @@ export function pickLocale(languages: readonly string[]): Locale {
   return "en";
 }
 
+/**
+ * 系统给的区域名换成 Intl 认的语言标记；认不出的（Linux 的 `C`、`POSIX`、空串）返回 undefined，按 Intl 默认算。
+ * Intl 拿到这些会抛 RangeError（Linux CI 的 C 语言环境里每个任务都起不来，v0.15.0）。`en_US.UTF-8` → `en-US`。
+ */
+export function localeTag(raw: string): string | undefined {
+  const tag = (raw.split(/[.@]/)[0] ?? "").replace(/_/g, "-");
+  // "POSIX" 碰巧是个合法的语言子标记（5-8 个字母），要单独排除。
+  if (/^(c|posix)$/i.test(tag)) return undefined;
+  try {
+    return Intl.getCanonicalLocales(tag)[0];
+  } catch {
+    return undefined;
+  }
+}
+
 export type TFunction = (key: MessageKey, params?: MessageParams) => string;
 
 /** 绑定语言的 t，给 hook 和主进程的原生对话框用。 */

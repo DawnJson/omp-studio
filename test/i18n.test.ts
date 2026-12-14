@@ -1,7 +1,7 @@
 // 防的是：运行过程的文案（run/ 下，两种语言共用英文）在中文界面按中文复数规则选成 "1 tool calls"；
 // 以及其余界面的中文复数被英文规则带偏。
 import { describe, expect, it } from "vitest";
-import { createT, pickLocale } from "../src/shared/i18n/index.ts";
+import { createT, localeTag, pickLocale } from "../src/shared/i18n/index.ts";
 
 describe("t() 的复数", () => {
   const zh = createT("zh-CN");
@@ -30,5 +30,17 @@ describe("跟随系统时的界面语言（#35）", () => {
     expect(pickLocale(["zh-TW"])).toBe("zh-CN");
     expect(pickLocale(["ja-JP", "fr-FR"])).toBe("en");
     expect(pickLocale([])).toBe("en");
+  });
+});
+
+describe("系统区域名交给 Intl 之前先规整", () => {
+  it("POSIX 写法换成语言标记，C / POSIX / 空串交给 Intl 默认，不抛错", () => {
+    expect(localeTag("en_US.UTF-8")).toBe("en-US");
+    expect(localeTag("ru-RU")).toBe("ru-RU");
+    expect(localeTag("de_DE@euro")).toBe("de-DE");
+    for (const raw of ["C", "C.UTF-8", "POSIX", ""]) {
+      expect(localeTag(raw)).toBeUndefined();
+      expect(() => new Intl.DateTimeFormat(localeTag(raw), { hour: "numeric" })).not.toThrow();
+    }
   });
 });
