@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { t } from "../../src/shared/i18n/index.ts";
 import { expectNoOverflow, launchApp, setLocale, testOmp, type LaunchedApp } from "./launch.ts";
 
 const fixture = "slash-status";
@@ -238,7 +239,7 @@ for (const locale of ["zh-CN", "ru", "en"] as const) {
         const resizeCalls = () =>
           launched.app.evaluate(() => (globalThis as unknown as { __resizeCalls: number }).__resizeCalls);
         const handle = page.getByTestId("column-resizer");
-        await expect(handle).toHaveAttribute("aria-label", locale === "en" ? "Conversation width" : "对话列宽度");
+        await expect(handle).toHaveAttribute("aria-label", t(locale, "conversation.resizeColumn"));
         await expect(handle).toHaveAttribute("aria-valuenow", "80");
         const start0 = await columnWidths(page);
 

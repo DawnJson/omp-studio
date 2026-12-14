@@ -545,7 +545,7 @@ export function Agent(props: NodeProps) {
           {model !== undefined && (
             <span className="model" title={model}>
               <i className="dot" style={{ background: thinkingTone ? `var(--tsp-c-${thinkingTone})` : undefined }} />
-              {model.slice(model.lastIndexOf("/") + 1)}
+              <span className="m">{model.slice(model.lastIndexOf("/") + 1)}</span>
             </span>
           )}
           {tools !== undefined && tools > 0 && (

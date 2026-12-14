@@ -4,6 +4,8 @@
 // 算截断的：overflow 是 hidden / clip 的元素，内容比可见区域高（或宽）出 2px 以上，并且连续 CLIP_STREAK 次采样都这样
 // （展开 / 收起动画、换页淡入中间的帧不算：自己或里面还有没播完的一次性动画、窗口藏起来时都跳过）。不算的：overflow 是 auto / scroll（本来就滚）、横向的 text-overflow: ellipsis、
 // -webkit-line-clamp（有意截断，完整内容在 title 或展开按钮里）、输入框、xterm 内部、aria-hidden 的装饰、带 data-clip 的元素（有意裁剪，属性值写原因）。
+// 另查绘制隔离（content-visibility: auto / hidden、contain: paint）：它不改 overflow，scrollWidth 也不算往左伸出去的部分，
+// 所以直接比后代的框有没有伸出隔离元素的框（对话分段裁掉卡片两侧的红底，2026-12-14）。只查视口里的，不往 overflow 不是 visible 的后代里钻。
 import { expect, type Page } from "@playwright/test";
 
 const CLIP_INTERVAL_MS = 400;
@@ -19,6 +21,10 @@ export async function installClipWatch(page: Page): Promise<void> {
       interface Rect {
         width: number;
         height: number;
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
       }
       interface El {
         tagName: string;
@@ -28,6 +34,7 @@ export async function installClipWatch(page: Page): Promise<void> {
         scrollWidth: number;
         clientWidth: number;
         parentElement: El | null;
+        children: ArrayLike<El>;
         getAttribute(name: string): string | null;
         closest(selector: string): El | null;
         getBoundingClientRect(): Rect;
@@ -40,6 +47,8 @@ export async function installClipWatch(page: Page): Promise<void> {
         overflowY: string;
         textOverflow: string;
         visibility: string;
+        contain: string;
+        contentVisibility: string;
         getPropertyValue(name: string): string;
       }
       const g = globalThis as unknown as ClipWindow & {
@@ -48,6 +57,8 @@ export async function installClipWatch(page: Page): Promise<void> {
           querySelectorAll(selector: string): ArrayLike<El>;
         };
         getComputedStyle(el: El): Style;
+        innerWidth: number;
+        innerHeight: number;
         setInterval(fn: () => void, ms: number): number;
         clearInterval(id: number): void;
       };
@@ -69,6 +80,35 @@ export async function installClipWatch(page: Page): Promise<void> {
       };
       const streaks = new Map<El, number>();
       const found: Record<string, string> = {};
+      const isolates = (style: Style): boolean =>
+        style.contentVisibility === "auto" ||
+        style.contentVisibility === "hidden" ||
+        /\b(paint|strict|content)\b/.test(style.contain);
+      /** 隔离元素里伸出它的框最多的那个后代（伸出不到 2px 的不算）。 */
+      const bleed = (root: El): { el: El; px: number } | null => {
+        const box = root.getBoundingClientRect();
+        let worst: { el: El; px: number } | null = null;
+        const visit = (el: El) => {
+          for (const child of Array.from(el.children)) {
+            if (child.closest('[data-clip], [aria-hidden="true"]') !== null) continue;
+            const style = g.getComputedStyle(child);
+            if (style.visibility === "hidden") continue;
+            const rect = child.getBoundingClientRect();
+            if (rect.width > 1 && rect.height > 1) {
+              const px = Math.max(
+                box.left - rect.left,
+                rect.right - box.right,
+                box.top - rect.top,
+                rect.bottom - box.bottom,
+              );
+              if (px > 2 && (worst === null || px > worst.px)) worst = { el: child, px };
+            }
+            if (style.overflowX === "visible" && style.overflowY === "visible") visit(child);
+          }
+        };
+        visit(root);
+        return worst;
+      };
       const sample = () => {
         // 窗口藏起来时动画停在半路（折叠区域的展开帧会一直裁着），这段不算，计数从头来。
         if (g.document.hidden) {
@@ -77,6 +117,20 @@ export async function installClipWatch(page: Page): Promise<void> {
         }
         const seen = new Set<El>();
         for (const el of Array.from(g.document.querySelectorAll("body *"))) {
+          if (isolates(g.getComputedStyle(el))) {
+            const box = el.getBoundingClientRect();
+            const onScreen = box.bottom > 0 && box.top < g.innerHeight && box.right > 0 && box.left < g.innerWidth;
+            const worst = onScreen ? bleed(el) : null;
+            if (worst !== null) {
+              seen.add(el);
+              const count = (streaks.get(el) ?? 0) + 1;
+              streaks.set(el, count);
+              const key = `${label(el)} 绘制隔离`;
+              if (count >= streak && found[key] === undefined)
+                found[key] = `${label(worst.el)} 伸出 ${Math.round(worst.px)}px 被裁${where(el)}`;
+              continue;
+            }
+          }
           const tall = el.scrollHeight > el.clientHeight + 2;
           const wide = el.scrollWidth > el.clientWidth + 2;
           if (!tall && !wide) continue;

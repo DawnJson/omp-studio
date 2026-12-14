@@ -18,6 +18,7 @@ How to write it:
 
 - With the language set to System, Studio showed English on Russian Windows; it now follows the system display language. Number and time formatting no longer depends on which language packs are bundled.
 - Settings → Advanced: the memory "rollout payload" share is a 0–1 fraction and no longer shows a stray % sign.
+- In the conversation, the red background of a failed tool card (and the hover background of cards) was cut off at both sides, so the text touched its edges; the full background and rounded corners show again.
 
 ## [0.14.1] - 2026-12-12
 
