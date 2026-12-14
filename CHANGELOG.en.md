@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-13
+
 ### Changed
 
 - Settings → Advanced: all 500+ omp settings now have readable names, grouped by what they change into 12 categories and sections (for example "Providers & accounts → Prompt cache") instead of by key prefix. In Chinese every setting also has a translated description and common option values are translated; if omp later changes a setting's description, Studio shows omp's new text instead of an outdated translation.
