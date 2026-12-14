@@ -23,8 +23,27 @@ describe("omp 高级设置的翻译表", () => {
 
   it("没有表的语言用英文标签和 omp 原文；表里没有的键没有标签", () => {
     const key = Object.keys(en)[0] ?? "";
-    expect(settingText("ru", key, "anything")).toEqual({ label: en[key]?.[0], description: null });
+    const saved = settingTables.ru;
+    try {
+      Reflect.deleteProperty(settingTables, "ru");
+      expect(settingText("ru", key, "anything")).toEqual({ label: en[key]?.[0], description: null });
+    } finally {
+      if (saved) Object.assign(settingTables, { ru: saved });
+    }
     expect(settingText("zh-CN", "brandNewSetting", "")).toEqual({ label: null, description: null });
+  });
+
+  it("俄语说明只在原文匹配时显示，过期后保留俄语标签", () => {
+    const key = "auth.broker.url";
+    const text = settingTables.ru?.[key];
+    expect(text?.[0]).toMatch(/[а-яё]/i);
+    expect(text?.[1]).toMatch(/[а-яё]/i);
+    expect(settingText("ru", key, "")).toEqual({ label: text?.[0], description: text?.[1] });
+    expect(settingText("ru", key, "Updated")).toEqual({ label: text?.[0], description: null });
+    const source = "What to do on exit with worktrees created since omp started (on start or with `/wt`)";
+    const exit = settingText("ru", "worktree.onExit", source);
+    expect(exit.description).toMatch(/[а-яё]/i);
+    expect(settingText("ru", "worktree.onExit", source + "!")).toEqual({ label: exit.label, description: null });
   });
 
   it("中文表每项都有说明和指纹，英文表都有同一项（其他语言缺键时退回英文标签）", () => {

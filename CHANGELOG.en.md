@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Advanced now has Russian labels, descriptions, categories and sections, with search in Russian.
+
 ## [0.15.1] - 2026-12-13
 
 ### Fixed
