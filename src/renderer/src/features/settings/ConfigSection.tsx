@@ -1,38 +1,29 @@
-// omp 设置的展示：各节页面上的常用项（小标题 + 格子）、"高级"（页内目录 + 选中分组的全部项平铺）、搜索结果（格子，同各节页面）。
-// 高级：左侧目录 = omp-studio 的 8 个分组（带个数）+ 当前分组下的前缀小组；右侧是选中分组的项，没有折叠，前缀做小标题。
+// omp 设置的展示：各节页面上的常用项（小标题 + 格子）、"高级"（页内目录 + 选中大类的全部项平铺）、搜索结果（格子，同各节页面）。
+// 高级：左侧目录 = 大类（带个数）+ 当前大类的小节（shared/ui/config-sections.ts）；右侧是选中大类的项，没有折叠，小节做小标题。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { OmpConfigItem } from "../../../../shared/ipc.ts";
 import { useLocale, useT } from "../../i18n/use-t.ts";
 import { SectionHead } from "../../ui/controls.tsx";
 import { Reveal } from "../../ui/Reveal.tsx";
 import { createStore, useStoreValue } from "../../store/create-store.ts";
-import { groupConfigItems } from "../../../../shared/ui/config-groups.ts";
-import { prefixTitle } from "../../../../shared/ui/config-labels.ts";
+import { placeConfigItems } from "../../../../shared/ui/config-sections.ts";
 import { Cells, Group, Groups } from "./Cells.tsx";
 import { fitsCell } from "./ConfigControls.tsx";
 import { ConfigRow } from "./ConfigRow.tsx";
-import { advancedGroups, commonBlocks, groupTitle, type CommonBlockId } from "./config-meta.ts";
+import { advancedCategories, categoryTitle, commonBlocks, sectionTitle, type CommonBlockId } from "./config-meta.ts";
 
 /**
  * 一组设置的格子（spec §4.19 格子排法，Cells.tsx）。
  * 各节页面上：控件窄的在前，文本框、标签输入、JSON 排在后面（它们占两列以上）；
  * `allCells`（高级页）：保持 omp 的顺序。
  */
-function ConfigGrid({
-  items,
-  keyPrefix = "",
-  allCells = false,
-}: {
-  items: readonly OmpConfigItem[];
-  keyPrefix?: string;
-  allCells?: boolean;
-}) {
+function ConfigGrid({ items, allCells = false }: { items: readonly OmpConfigItem[]; allCells?: boolean }) {
   const ordered = allCells ? items : [...items.filter(fitsCell), ...items.filter((item) => !fitsCell(item))];
   if (ordered.length === 0) return null;
   return (
     <Cells>
       {ordered.map((item) => (
-        <ConfigRow key={item.key} item={item} keyPrefix={keyPrefix} />
+        <ConfigRow key={item.key} item={item} />
       ))}
     </Cells>
   );
@@ -73,23 +64,23 @@ export function CommonConfig({
   );
 }
 
-// 目录选中的分组和小组记在模块里（不随 AdvancedConfig 卸载）：换节再回来保持原样。
-const pickedStore = createStore<{ group: string | null; prefix: string | null }>({ group: null, prefix: null });
+// 目录选中的大类和小节记在模块里（不随 AdvancedConfig 卸载）：换节再回来保持原样。
+const pickedStore = createStore<{ category: string | null; section: string | null }>({ category: null, section: null });
 
-const anchorId = (group: string, prefix: string) => `cfg-sub-${group}-${prefix === "" ? "other" : prefix}`;
+const anchorId = (category: string, section: string) => `cfg-sub-${category}-${section === "" ? "other" : section}`;
 
-/** 高级：左侧目录 + 选中分组的全部行（按前缀小标题分段）。 */
+/** 高级：左侧目录 + 选中大类的全部行（按小节分段）。 */
 export function AdvancedConfig({ items }: { items: readonly OmpConfigItem[] }) {
   const t = useT();
   const locale = useLocale();
-  const groups = useMemo(() => advancedGroups(items), [items]);
+  const categories = useMemo(() => advancedCategories(items), [items]);
   const picked = useStoreValue(pickedStore, (state) => state);
-  const current = groups.find((group) => group.group === picked.group) ?? groups[0];
+  const current = categories.find((category) => category.category === picked.category) ?? categories[0];
   // 目录跟着滚动：滚到哪个小组，目录就选中哪个（2026-10-29 审计 SET-05：原来只记最后点的那个）。
   const [spied, setSpied] = useState<string | null>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
   const clickedRef = useRef(false);
-  const sectionKey = current === undefined ? "" : current.group;
+  const sectionKey = current === undefined ? "" : current.category;
   useEffect(() => {
     const rows = rowsRef.current;
     const root = rows?.closest<HTMLElement>(".settings-scroll");
@@ -109,7 +100,7 @@ export function AdvancedConfig({ items }: { items: readonly OmpConfigItem[] }) {
         atBottom && !clickedRef.current
           ? sections.findLast((section) => section.getBoundingClientRect().top < root.getBoundingClientRect().bottom)
           : reached.at(-1);
-      setSpied((hit ?? first).dataset["prefix"] ?? "");
+      setSpied((hit ?? first).dataset["section"] ?? "");
     };
     const onScroll = () => {
       if (frame === 0) frame = requestAnimationFrame(update);
@@ -132,44 +123,46 @@ export function AdvancedConfig({ items }: { items: readonly OmpConfigItem[] }) {
     };
   }, [sectionKey]);
   if (current === undefined) return null;
-  const activePrefix = spied ?? picked.prefix ?? current.prefixes[0]?.prefix ?? "";
+  const activeSection = spied ?? picked.section ?? current.sections[0]?.section ?? "";
+  const title = (section: string) =>
+    section === "" ? t("settings.cfg.other") : sectionTitle(locale, current.category, section);
 
   return (
     <div className="st-adv">
       <nav className="st-toc" aria-label={t("settings.advanced.toc")} data-testid="advanced-toc">
-        {groups.map((group) => {
-          const open = group.group === current.group;
+        {categories.map((category) => {
+          const open = category.category === current.category;
           return (
-            <div key={group.group} className="st-toc-block">
+            <div key={category.category} className="st-toc-block">
               <button
                 type="button"
                 className="st-toc-group"
                 aria-current={open ? "true" : undefined}
                 onClick={(event) => {
-                  pickedStore.set({ group: group.group, prefix: null });
+                  pickedStore.set({ category: category.category, section: null });
                   event.currentTarget.closest(".settings-scroll")?.scrollTo({ top: 0 });
                 }}
-                data-testid={`advanced-toc-${group.group}`}
+                data-testid={`advanced-toc-${category.category}`}
               >
-                {groupTitle(locale, group.group)}
-                <span className="ui-count">{group.count}</span>
+                {categoryTitle(locale, category.category)}
+                <span className="ui-count">{category.count}</span>
               </button>
               <Reveal open={open}>
-                {group.prefixes.map(({ prefix }) => (
+                {category.sections.map(({ section }) => (
                   <button
-                    key={prefix}
+                    key={section}
                     type="button"
                     className="st-toc-item"
-                    aria-current={prefix === activePrefix ? "true" : undefined}
+                    aria-current={section === activeSection ? "true" : undefined}
                     onClick={() => {
                       clickedRef.current = true;
-                      setSpied(prefix);
-                      pickedStore.set({ group: picked.group, prefix });
-                      document.getElementById(anchorId(group.group, prefix))?.scrollIntoView({ block: "start" });
+                      setSpied(section);
+                      pickedStore.set({ category: category.category, section });
+                      document.getElementById(anchorId(category.category, section))?.scrollIntoView({ block: "start" });
                     }}
-                    data-testid={`advanced-toc-${group.group}-${prefix || "other"}`}
+                    data-testid={`advanced-toc-${category.category}-${section || "other"}`}
                   >
-                    {prefix === "" ? t("settings.cfg.other") : prefixTitle(locale, prefix)}
+                    {title(section)}
                   </button>
                 ))}
               </Reveal>
@@ -177,26 +170,20 @@ export function AdvancedConfig({ items }: { items: readonly OmpConfigItem[] }) {
           );
         })}
       </nav>
-      <div className="st-adv-rows st-groups" ref={rowsRef} data-testid={`cfg-advanced-${current.group}`}>
-        {current.prefixes.map(({ prefix, items: bucket, modified }) => (
+      <div className="st-adv-rows st-groups" ref={rowsRef} data-testid={`cfg-advanced-${current.category}`}>
+        {current.sections.map(({ section, items: bucket, modified }) => (
           <Group
-            key={prefix}
-            id={anchorId(current.group, prefix)}
+            key={section}
+            id={anchorId(current.category, section)}
             className="st-adv-sub"
-            data-prefix={prefix}
-            data-testid={`cfg-group-${current.group}-${prefix || "other"}`}
+            data-section={section}
+            data-testid={`cfg-group-${current.category}-${section || "other"}`}
           >
             <SectionHead
-              title={
-                prefix === "" ? (
-                  t("settings.cfg.other")
-                ) : (
-                  <span title={`${prefix}.*`}>{prefixTitle(locale, prefix)}</span>
-                )
-              }
+              title={title(section)}
               count={modified > 0 ? t("settings.cfg.modifiedCount", { count: modified }) : undefined}
             />
-            <ConfigGrid items={bucket} keyPrefix={prefix} allCells />
+            <ConfigGrid items={bucket} allCells />
           </Group>
         ))}
       </div>
@@ -204,21 +191,24 @@ export function AdvancedConfig({ items }: { items: readonly OmpConfigItem[] }) {
   );
 }
 
-/** 搜索结果：按 omp-studio 的分组分段，全部展开（匹配的项数通常不多）；排法同各节页面的格子，同一项在页面上和搜索里一个样子。 */
+/** 搜索结果：按大类分段，全部展开（匹配的项数通常不多）；排法同各节页面的格子，同一项在页面上和搜索里一个样子。 */
 export function ConfigResults({ items, query }: { items: readonly OmpConfigItem[]; query: string }) {
   const locale = useLocale();
   return (
     <Groups>
-      {[...groupConfigItems(items)].map(([group, inGroup]) => (
-        <Group key={group} data-testid={`cfg-result-${group}`}>
-          <SectionHead title={groupTitle(locale, group)} count={inGroup.length} />
-          <Cells>
-            {inGroup.map((item) => (
-              <ConfigRow key={item.key} item={item} query={query} />
-            ))}
-          </Cells>
-        </Group>
-      ))}
+      {[...placeConfigItems(items)].map(([category, sections]) => {
+        const inCategory = [...sections.values()].flat();
+        return (
+          <Group key={category} data-testid={`cfg-result-${category}`}>
+            <SectionHead title={categoryTitle(locale, category)} count={inCategory.length} />
+            <Cells>
+              {inCategory.map((item) => (
+                <ConfigRow key={item.key} item={item} query={query} />
+              ))}
+            </Cells>
+          </Group>
+        );
+      })}
     </Groups>
   );
 }

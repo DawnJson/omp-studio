@@ -149,7 +149,7 @@ export function Group({
   id?: string | undefined;
   tabIndex?: number | undefined;
   className?: string | undefined;
-  "data-prefix"?: string | undefined;
+  "data-section"?: string | undefined;
   "data-testid"?: string | undefined;
 }) {
   const { className, ...attrs } = rest;

@@ -10,9 +10,14 @@ How to write it:
 
 ## [Unreleased]
 
+### Changed
+
+- Settings → Advanced: all 500+ omp settings now have readable names, grouped by what they change into 12 categories and sections (for example "Providers & accounts → Prompt cache") instead of by key prefix. In Chinese every setting also has a translated description and common option values are translated; if omp later changes a setting's description, Studio shows omp's new text instead of an outdated translation.
+
 ### Fixed
 
 - With the language set to System, Studio showed English on Russian Windows; it now follows the system display language. Number and time formatting no longer depends on which language packs are bundled.
+- Settings → Advanced: the memory "rollout payload" share is a 0–1 fraction and no longer shows a stray % sign.
 
 ## [0.14.1] - 2026-12-12
 

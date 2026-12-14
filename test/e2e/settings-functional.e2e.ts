@@ -403,6 +403,13 @@ test("omp 设置：各节只放常用项，其余在“高级”；终端专用�
     await page.getByTestId("advanced-toc-tools").click();
     await expect(page.getByTestId("cfg-advanced-tools")).toBeVisible();
     await expect(page.getByTestId("cfg-tools.approvalMode")).toHaveCount(0);
+    // 按要改的事归类，不按 key 前缀：providers.cacheRetention 在"Provider 与账号 -> 提示词缓存"，行上是中文标签。
+    await page.getByTestId("advanced-toc-providers").click();
+    const cache = page.getByTestId("cfg-group-providers-cache");
+    await expect(cache.getByTestId("cfg-providers.cacheRetention")).toBeVisible();
+    await expect(cache.getByTestId("cfg-providers.cacheRetention")).toContainText("缓存");
+    await page.getByTestId("settings-search").fill("提示词缓存");
+    await expect(page.getByTestId("cfg-providers.cacheRetention")).toBeVisible();
     await page.getByTestId("settings-search").fill("theme.dark");
     await expect(page.getByText("没有匹配")).toBeVisible();
     await page.getByTestId("settings-search").fill("statusLine");

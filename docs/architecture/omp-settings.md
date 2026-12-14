@@ -23,9 +23,14 @@
 界面规格（节、行、控件、高级、搜索、格子排法）见 spec §4.19；这里只记和数据有关的约定。
 
 - 分节和"不分 omp-studio 的 / omp 的"是仓库所有者定的（2026-10-19、2026-10-22），见 spec §4.19。**各节只放常用项**——有人话标签的键（`ompcfg` 字典里有 `<key>.label` 的，`config-meta.ts` 的 `commonItems`，按字典顺序）；已有专门控件的键不再重复一行（`useCommonConfigItems` 的 `omit`，如 `defaultThinkingLevel`）。**其余全部在"高级"**（`AdvancedConfig`），常用项不在高级里重复。
-- 分组按用户要做的事分，不照搬 omp 的 tab（那是按终端菜单分的）；规则在 `src/shared/ui/config-groups.ts`（`test/config-groups.test.ts`）。终端专用、隐藏的项（见下节）搜索也不找。
+- 分组按用户要做的事分，不照搬 omp 的 tab（那是按终端菜单分的）；规则在 `src/shared/ui/config-groups.ts`（`test/config-groups.test.ts`），决定各节页面放哪些常用项、哪些项隐藏。终端专用、隐藏的项（见下节）搜索也不找。"高级"和搜索结果再细分成大类 → 小节（`src/shared/ui/config-sections.ts`，`test/config-sections.test.ts`）。
 - 主进程自己改了设置（启动时 `goal.continuationModes`、`startup.setupWizard` 的默认值）会发 `ompConfigChanged`，打开着的设置页静默重读。
-- 常用项的人话标签和中英文说明在 i18n 的 `ompcfg` 命名空间（`<key>.label` / `<key>.desc`）；其余项显示 key 和 omp 原文。number 的特殊值（如 -1 / 0）的占位文字在 `ompcfg` 的 `<key>.special`，键列表是 `config-meta.ts` 的 `numberSpecials`。
+- 常用项的人话标签和中英文说明在 i18n 的 `ompcfg` 命名空间（`<key>.label` / `<key>.desc`）。number 的特殊值（如 -1 / 0，取自 omp 自己的预设选项）的占位文字在 `ompcfg` 的 `<key>.special`，键列表是 `config-meta.ts` 的 `numberSpecials`。
+- **高级项的翻译**在 `src/shared/i18n/omp-settings/`，每种语言一张、都可以缺键：`[标签, 说明?, 指纹?]`。
+  - 英文表只有标签（取 omp 源码里的 `ui.label`，没有的自己写），说明用 omp 原文；中文表有标签和说明（omp 19.6.0 的 544 项，2026-12-14）。omp 没写说明的项（原文是空串），中文说明是对着 omp 源码里读这一项的代码写的。
+  - 指纹是翻译时 omp 原文（`config list --json` 的 description）的 FNV-1a 32 位。显示时对不上就用 omp 原文：omp 改了某项的行为和说明，界面不会继续讲旧的。标签不比对。
+  - 缺语言、缺键：标签退回英文表，再退回 key。俄语等贡献者维护的语言可以只翻一部分（#36）。
+  - 升 omp 之后跑 `npm run omp:settings-texts`：每种语言缺多少、多少说明过期、多少键 omp 已经没有；`-- zh-CN --todo` 输出待翻译的 key、原文和指纹。
 - **`goal.continuationModes` 画成开关「目标自动推进」**（`ConfigControls.tsx`）：开 ⇔ 列表里有 `"rpc"`；切换时只增减 `"rpc"`，别的条目保留（`src/shared/ui/goal-continuation.ts`，`test/goal-continuation.test.ts`），写的就是上面那条 `omp config set`，不另存副本、不用 `--config` 覆盖，所以终端里的 omp 看到同一份值，反过来也一样。omp-studio 启动时若发现它没被用户明确设置过，会加上 `"rpc"` 一次（默认允许，细节和“怎么分辨设过”见 `conversation.md` 目标一节）。终端版 omp 只看 `"interactive"`，不受影响。
 - **`startup.setupWizard` 启动时默认关掉**：空 agent 目录里 omp 的 5 步首次运行引导会占满第一个 TSP 任务（`tsp-real-omp-probes.md` §1）。omp-studio 启动时若 config.yml 里没有这个键（嵌套或平铺都算；读不了、解析不了按设过处理），就经 `omp config set startup.setupWizard false` 设一次并发 `ompConfigChanged`（`omp-config/setup-wizard-default.ts`，`test/setup-wizard-default.test.ts`；仓库所有者批准，2026-10-21）。设过的（包括明确设成 true）不碰，设置页照常能改。和 goal 的默认依次执行，TSP 任务的 omp 进程启动前等它们（`omp-config/startup-defaults.ts`）。
 

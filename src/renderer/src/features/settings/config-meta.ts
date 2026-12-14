@@ -1,8 +1,10 @@
-// omp 设置项的展示辅助：人话标签（常用项）、搜索、分组、值的显示。
-// 常用项的标签和中文说明在 i18n 的 ompcfg 命名空间（`<键>.label` / `<键>.desc`）；没有的显示 key 加 omp 原始英文描述。
+// omp 设置项的展示辅助：人话标签、搜索、分门别类、值的显示。
+// 常用项的标签和说明在 i18n 的 ompcfg 命名空间（`<键>.label` / `<键>.desc`）；其余项的在 i18n/omp-settings 的表里，
+// 说明和 omp 原文对不上时显示 omp 原文；表里也没有的显示 key。
 import { dictionaries, lookup } from "../../../../shared/i18n/index.ts";
+import { settingSearchTexts, settingText } from "../../../../shared/i18n/omp-settings/index.ts";
 import { locales, type Locale, type OmpConfigItem } from "../../../../shared/ipc.ts";
-import { groupConfigItems, groupOf, type ConfigGroup } from "../../../../shared/ui/config-groups.ts";
+import { placeConfigItems, placeOf, type ConfigCategory } from "../../../../shared/ui/config-sections.ts";
 
 function entry(locale: Locale, name: string): string | undefined {
   const value = lookup(locale, "ompcfg", name)?.entry;
@@ -10,16 +12,17 @@ function entry(locale: Locale, name: string): string | undefined {
 }
 
 interface ConfigText {
-  /** 常用项的人话标签；其余为 null（界面显示 key）。 */
+  /** 人话标签；两处都没有为 null（界面显示 key）。 */
   label: string | null;
-  /** 描述；常用项是中/英文说明，其余是 omp 原文。 */
+  /** 描述：翻译的说明，或 omp 原文。 */
   description: string;
 }
 
 export function configText(locale: Locale, item: OmpConfigItem): ConfigText {
   const label = entry(locale, `${item.key}.label`);
   if (label !== undefined) return { label, description: entry(locale, `${item.key}.desc`) ?? item.description };
-  return { label: null, description: item.description };
+  const text = settingText(locale, item.key, item.description);
+  return { label: text.label, description: text.description ?? item.description };
 }
 
 /** 常用项的顺序就是 zh-CN 字典里的顺序（按模型角色、审批/工具、压缩、记忆、子代理、retry 排）。 */
@@ -29,24 +32,35 @@ const commonOrder: ReadonlyMap<string, number> = new Map(
     .map((name, index) => [name.slice(0, -".label".length), index]),
 );
 
-/** omp-studio 分组的名字（`group.<id>`）。 */
-export function groupTitle(locale: Locale, group: string): string {
-  return entry(locale, `group.${group}`) ?? group;
+/** 大类的名字（`cat.<大类>`）。 */
+export function categoryTitle(locale: Locale, category: ConfigCategory): string {
+  return entry(locale, `cat.${category}`) ?? category;
+}
+
+/** 小节的名字（`sec.<大类>.<小节>`）；"" 是"其他"，由调用方显示 settings.cfg.other。 */
+export function sectionTitle(locale: Locale, category: ConfigCategory, section: string): string {
+  return entry(locale, `sec.${category}.${section}`) ?? section;
 }
 
 /**
  * 按 key、omp 原描述、各种语言的标签和说明搜索（不区分大小写）；多个词要全部命中。
- * 常用项的标签不再带页面名前缀（"最大并发数"，原来是"Subagent 最大并发数"），所以把所在分组的名字也算进去，搜"subagent"仍找得到。
+ * 标签不带所在页面、小节的前缀（"最大并发数"，不是"Subagent 最大并发数"），所以把大类和小节的名字也算进去，搜"subagent"仍找得到。
  */
 export function matchesQuery(item: OmpConfigItem, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
-  const group = groupOf(item.key);
+  const place = placeOf(item.key);
   const haystack = [
     item.key,
     item.description,
     ...locales.flatMap((locale) => [entry(locale, `${item.key}.label`), entry(locale, `${item.key}.desc`)]),
-    ...(group !== null && isCommon(item.key) ? locales.map((locale) => groupTitle(locale, group)) : []),
+    ...settingSearchTexts(item.key),
+    ...(place === null
+      ? []
+      : locales.flatMap((locale) => [
+          categoryTitle(locale, place.category),
+          place.section === "" ? undefined : sectionTitle(locale, place.category, place.section),
+        ])),
   ]
     .filter((part): part is string => !!part)
     .join("\n")
@@ -125,33 +139,6 @@ export function commonBlocks(items: readonly OmpConfigItem[], withLeads: readonl
   });
 }
 
-export interface PrefixGroup {
-  /** key 的第一段；"" = 没有点号的顶层键和只有一项的前缀，合成"其他"。 */
-  prefix: string;
-  items: OmpConfigItem[];
-}
-
-/** "高级"里一个分组的非常用项：按 key 的第一段分小组，保持 omp 的顺序；只有一项的前缀并进最后的"其他"，不单独占一行。 */
-function prefixGroups(items: readonly OmpConfigItem[]): PrefixGroup[] {
-  const byPrefix = new Map<string, OmpConfigItem[]>();
-  for (const item of items) {
-    if (isCommon(item.key)) continue;
-    const dot = item.key.indexOf(".");
-    const prefix = dot === -1 ? "" : item.key.slice(0, dot);
-    const bucket = byPrefix.get(prefix);
-    if (bucket) bucket.push(item);
-    else byPrefix.set(prefix, [item]);
-  }
-  const groups: PrefixGroup[] = [];
-  const rest: OmpConfigItem[] = [];
-  for (const [prefix, bucket] of byPrefix) {
-    if (prefix === "" || bucket.length === 1) rest.push(...bucket);
-    else groups.push({ prefix, items: bucket });
-  }
-  if (rest.length > 0) groups.push({ prefix: "", items: rest });
-  return groups;
-}
-
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -171,12 +158,15 @@ export function shortValue(value: unknown, max = 48): string {
 
 export type NumberUnit = "ms" | "seconds" | "percent";
 
+/** 名字带 Percent、值却是 0-1 小数的键（omp 19.6.0 默认 0.7），不加 %。 */
+const fractionKeys: Readonly<Record<string, true>> = { "memories.rolloutPayloadPercent": true };
+
 /** 数字项的单位，从 key 最后一段的后缀推：Ms → ms、Seconds → 秒 / s、Percent → %。 */
 export function numberUnit(key: string): NumberUnit | null {
   const last = key.slice(key.lastIndexOf(".") + 1);
   if (last.endsWith("Ms")) return "ms";
   if (last.endsWith("Seconds")) return "seconds";
-  if (last.endsWith("Percent")) return "percent";
+  if (last.endsWith("Percent") && !Object.hasOwn(fractionKeys, key)) return "percent";
   return null;
 }
 
@@ -189,6 +179,26 @@ const numberSpecials: Readonly<Record<string, number>> = {
   "compaction.thresholdTokens": -1,
   "task.maxRuntimeMs": 0,
   "retry.maxDelayMs": 0,
+  temperature: -1,
+  topP: -1,
+  topK: -1,
+  minP: -1,
+  presencePenalty: -1,
+  repetitionPenalty: -1,
+  "providers.streamFirstEventTimeoutSeconds": -1,
+  "providers.streamIdleTimeoutSeconds": -1,
+  "loop.conditionTimeoutMs": 0,
+  "ask.timeout": 0,
+  "compaction.handoffTimeoutSeconds": 0,
+  "tools.outputMaxColumns": 0,
+  "tools.artifactMaxBytes": 0,
+  "images.questionTimeoutMs": 0,
+  "tools.maxTimeout": 0,
+  "task.workerThreads": 0,
+  "task.softRequestBudget": 0,
+  "title.refreshAfterPrompts": 0,
+  "browser.idleCloseSec": 0,
+  "disassembler.idleCloseSec": 0,
 };
 
 export function numberSpecial(locale: Locale, key: string): { value: number; placeholder: string } | null {
@@ -197,28 +207,29 @@ export function numberSpecial(locale: Locale, key: string): { value: number; pla
   return value === undefined || placeholder === undefined ? null : { value, placeholder };
 }
 
-/** 高级页的一个分组：前缀小组（带个数和改过的个数）。 */
-export interface AdvancedGroup {
-  group: ConfigGroup;
-  prefixes: (PrefixGroup & { modified: number })[];
-  count: number;
+/** 高级页的一个小节："" 是"其他"。 */
+export interface AdvancedSection {
+  section: string;
+  items: OmpConfigItem[];
   modified: number;
 }
 
-export function advancedGroups(items: readonly OmpConfigItem[]): AdvancedGroup[] {
-  const result: AdvancedGroup[] = [];
-  for (const [group, inGroup] of groupConfigItems(items)) {
-    const prefixes = prefixGroups(inGroup).map((bucket) => ({
-      ...bucket,
-      modified: bucket.items.filter(isModified).length,
+/** 高级页的一个大类：小节（带改过的个数），常用项不算（它们在各节页面上）。 */
+export interface AdvancedCategory {
+  category: ConfigCategory;
+  sections: AdvancedSection[];
+  count: number;
+}
+
+export function advancedCategories(items: readonly OmpConfigItem[]): AdvancedCategory[] {
+  const result: AdvancedCategory[] = [];
+  for (const [category, sections] of placeConfigItems(items.filter((item) => !isCommon(item.key)))) {
+    const list = [...sections].map(([section, bucket]) => ({
+      section,
+      items: bucket,
+      modified: bucket.filter(isModified).length,
     }));
-    if (prefixes.length === 0) continue;
-    result.push({
-      group,
-      prefixes,
-      count: prefixes.reduce((sum, bucket) => sum + bucket.items.length, 0),
-      modified: prefixes.reduce((sum, bucket) => sum + bucket.modified, 0),
-    });
+    result.push({ category, sections: list, count: list.reduce((sum, bucket) => sum + bucket.items.length, 0) });
   }
   return result;
 }

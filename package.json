@@ -23,6 +23,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "omp:update-wire": "node scripts/update-omp-wire.ts",
+    "omp:settings-texts": "node scripts/omp-settings-texts.ts",
     "icons": "node scripts/make-icons.ts",
     "dist": "electron-vite build && electron-builder --win nsis --publish never && node scripts/check-package.ts release/win-unpacked/resources/app.asar win32-x64",
     "dist:mac": "electron-vite build && electron-builder --mac --arm64 --publish never && node scripts/check-package.ts release/mac-arm64/omp-studio.app/Contents/Resources/app.asar darwin-arm64",

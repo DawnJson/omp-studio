@@ -1,4 +1,4 @@
-// omp 设置页里的两类文案：枚举设置的可选值、设置键第一段的分组名。纯函数，字典在 i18n 的 ompcfg 命名空间。
+// omp 设置页里枚举设置的可选值文案。纯函数，字典在 i18n 的 ompcfg 命名空间。
 import { dictionaries } from "../i18n/index.ts";
 import type { Locale } from "../ipc.ts";
 
@@ -10,11 +10,6 @@ function ompcfgEntry(locale: Locale, name: string): string | undefined {
 function lookup(locale: Locale, namespace: string, name: string): string | undefined {
   const value = (dictionaries[locale] as Record<string, Record<string, unknown> | undefined>)[namespace]?.[name];
   return typeof value === "string" ? value : undefined;
-}
-
-/** omp 设置键第一段的分组名（`prefix.<段>`）；没有翻译的原样首字母大写。 */
-export function prefixTitle(locale: Locale, prefix: string): string {
-  return ompcfgEntry(locale, `prefix.${prefix}`) ?? prefix.charAt(0).toUpperCase() + prefix.slice(1);
 }
 
 /** 审批模式的值 → 输入框胶囊（approval 命名空间）里同一个模式的文案 key。 */
