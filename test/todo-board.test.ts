@@ -3,11 +3,13 @@
 import { describe, expect, it } from "vitest";
 import { parseTaskCommand, taskCommandText, type TaskCommand } from "../src/shared/omp-output/index.ts";
 import type { TodoPhase } from "../src/shared/omp-wire/rpc-wire.generated.ts";
-import { statusToastTexts } from "../src/shared/tsp/composer-state.ts";
+import { commandReplies } from "../src/shared/tsp/command-reply.ts";
 import { applyMessage, createDocument, type TspDocument } from "../src/shared/tsp/document.ts";
 import { errorLines, newErrorLine } from "../src/shared/tsp/error-lines.ts";
 import { deriveTodoPhases, phasesOfChecklist, todoItemOps, todoMarkdown } from "../src/shared/tsp/todos.ts";
 import { loadTspFixture, tspDocMessages, type TspRecordLine } from "./tsp-fixtures.ts";
+
+const replyTexts = (doc: TspDocument): string[] => commandReplies(doc).map((reply) => reply.text);
 
 const lines = loadTspFixture("todo-commands");
 
@@ -107,7 +109,7 @@ describe("todoMarkdown（和 omp `/todo` 弹出的 Markdown 逐字相同）", ()
       const doc = docBefore("/todo", count);
       const phases = deriveTodoPhases(doc);
       applyReply(doc, "/todo", count);
-      const toast = statusToastTexts(doc).find((text) => text.startsWith("# "));
+      const toast = replyTexts(doc).find((text) => text.startsWith("# "));
       expect(toast).toBeDefined();
       expect(todoMarkdown(phases)).toBe(`${toast}\n`);
     }
@@ -186,9 +188,9 @@ describe("omp 的反馈：成功是 toast，失败是 `Error:` 行（真实录�
     ];
     for (const [text, count, toast] of expected) {
       const doc = docBefore(text, count);
-      const before = statusToastTexts(doc);
+      const before = replyTexts(doc);
       applyReply(doc, text, count);
-      expect(statusToastTexts(doc).filter((candidate) => !before.includes(candidate))).toContain(toast);
+      expect(replyTexts(doc).filter((candidate) => !before.includes(candidate))).toContain(toast);
       expect(newErrorLine(doc, errorLines(docBefore(text, count)))).toBeNull();
     }
   });
@@ -202,10 +204,10 @@ describe("omp 的反馈：成功是 toast，失败是 `Error:` 行（真实录�
     for (const [text, error] of expected) {
       const doc = docBefore(text);
       const before = errorLines(doc);
-      const toasts = statusToastTexts(doc);
+      const toasts = replyTexts(doc);
       applyReply(doc, text);
       expect(newErrorLine(doc, before)).toBe(error);
-      expect(statusToastTexts(doc)).toEqual(toasts);
+      expect(replyTexts(doc)).toEqual(toasts);
     }
     const doc = docBefore("/todo bogus");
     const before = errorLines(doc);

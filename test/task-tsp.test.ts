@@ -587,6 +587,42 @@ describe("任务池：TSP 任务", () => {
     expect(last.sessionToggles.prewalk).toMatch(/^Prewalk: target /);
   }, 60_000);
 
+  it("omp 19 的回话是对话里的 notice 行、有的命令成功时不说话（status-replies-19 录制，omp 19.6.1；issue #38）", async () => {
+    const h = await harness();
+    h.next.fixture = "status-replies-19";
+    const created = await h.pool.createTask({ projectId: h.projectId });
+    await h.events.until(created.id, (state) => state.status === "idle");
+    const run = (command: Parameters<typeof h.pool.runTaskCommand>[1]) => h.pool.runTaskCommand(created.id, command);
+
+    // 会话开关：回话是 `row role=omp.notice.info`，状态跟着更新（之前等 toast 超时，菜单一直停在关）。
+    await expect(run({ kind: "toggle", name: "skillful", on: false })).resolves.toEqual({
+      text: "Skill listing disabled for this session.",
+    });
+    await run({ kind: "toggle", name: "extendedContext", on: true });
+    await expect(run({ kind: "toggle", name: "advisor", on: true })).resolves.toEqual({ text: "Advisor enabled." });
+    await h.events.until(created.id, (state) => state.sessionToggles.advisor === true);
+    await expect(run({ kind: "toggle", name: "advisor", on: false })).resolves.toEqual({ text: "Advisor disabled." });
+    await run({ kind: "browserMode", mode: "headless" });
+    const toggled = await h.events.until(created.id, (state) => state.sessionToggles.browser === "headless");
+    expect(toggled.sessionToggles).toMatchObject({ skillful: false, extendedContext: true, advisor: false });
+
+    // 待办：成功时 omp 不说话，只改 HUD；失败是 error 行。
+    await expect(run({ kind: "todo", op: "append", phase: "Alpha", task: "First task" })).resolves.toEqual({
+      text: "",
+    });
+    await expect(run({ kind: "todo", op: "start", target: "zzz" })).rejects.toThrow('No task matched "zzz"');
+    await expect(run({ kind: "todo", op: "start", target: "First" })).resolves.toEqual({ text: "" });
+
+    // `/jobs kill` 认不出的 id：19.x 是 info 行，不能当成功吞掉。
+    await expect(run({ kind: "jobsKill", id: "bg_9" })).resolves.toEqual({
+      text: 'No running background job with id "bg_9".',
+    });
+
+    // 目标：暂停时 omp 不说话，只把事实行换成 pause 图标。
+    await h.pool.taskGoal(created.id, "create", "ship it");
+    await expect(h.pool.taskGoal(created.id, "pause")).resolves.toMatchObject({ status: "paused" });
+  }, 60_000);
+
   it("重开会话：忙时拒绝、restartable 为 false；空闲时关进程再用 --resume=<同一个会话文件> 起，回到 idle", async () => {
     const events = approvalEvents();
     const sessionFile = path.join(scratch, "sessions 重开", "r.jsonl");

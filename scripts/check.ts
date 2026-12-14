@@ -236,6 +236,29 @@ function scanImplicitLocale(files: SourceFile[]): Finding[] {
   );
 }
 
+/**
+ * omp 对命令的回话只经 src/shared/tsp/command-reply.ts 读。omp 19 把 `showStatus` 从 toast（`omp.toast.status`）换成了对话里的
+ * `row role=omp.notice.info`，各处自己认 toast 的代码全部看不见回话、超时报 "omp did not confirm"（#38：顾问模型开关打不开也关不掉）。
+ * 例外：error-lines.ts（压缩 / 切模型的错误行）、status-notes.ts（渲染进程画 18.x 一闪而过的 toast）。
+ */
+function scanOmpReplyRoles(files: SourceFile[]): Finding[] {
+  const owners: Record<string, true> = {
+    "src/shared/tsp/command-reply.ts": true,
+    "src/shared/tsp/error-lines.ts": true,
+    "src/shared/tsp/status-notes.ts": true,
+  };
+  const targets = files.filter(
+    (file) => /^src\/(main|shared)\//.test(file.path) && CODE.test(file.path) && owners[file.path] !== true,
+  );
+  return grepLines(
+    targets,
+    /omp\.toast|omp\.notice\.|\.k\s*[!=]==?\s*"toast"|kinds:\s*\[[^\]]*"toast"/,
+    "omp-reply-role",
+    "omp 的回话（toast / notice 行）只经 shared/tsp/command-reply.ts 读：commandReplies / replyMark / freshReplies",
+    true,
+  );
+}
+
 /** 每种界面语言都打包 Chromium 语言包：网页面板的 Accept-Language、Chromium 自带的文字（表单校验、拼写）跟着它。 */
 function scanLocalePaks(files: SourceFile[]): Finding[] {
   const builder = files.find((file) => file.path === "electron-builder.yml");
@@ -1063,6 +1086,7 @@ async function repoScans(staged: boolean): Promise<Finding[]> {
     ...scanInnerHtml(files),
     ...scanShellTrue(files),
     ...scanImplicitLocale(files),
+    ...scanOmpReplyRoles(files),
     ...scanLocalePaks(files),
     ...scanNativeTooltips(files),
     ...scanKeyOwner(files),

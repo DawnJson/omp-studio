@@ -10,16 +10,17 @@ import {
   deriveComposerInfo,
   findComposerTargets,
   findPicker,
-  statusToastTexts,
   type TspComposerInfo,
   type TspComposerTargets,
 } from "../../shared/tsp/composer-state.ts";
 import { compactionMark, compactionOutcome } from "../../shared/tsp/compaction.ts";
-import { errorLines, newErrorLine, warningLines } from "../../shared/tsp/error-lines.ts";
+import { freshReplies, isRefusal, replyMark } from "../../shared/tsp/command-reply.ts";
+import { errorLines, newErrorLine } from "../../shared/tsp/error-lines.ts";
 import { ACTION_CONTEXT_REPORT, findContextReport } from "../../shared/tsp/context-report.ts";
 import { deriveTaskStatus } from "../../shared/tsp/task-status.ts";
 import { findMessageTarget } from "../../shared/tsp/gate.ts";
 import { GOAL_TOASTS, findGoalDropPrompt } from "../../shared/tsp/goal.ts";
+import { deriveTodoPhases } from "../../shared/tsp/todos.ts";
 import {
   deriveComposerFacts,
   modeCommandBlocker,
@@ -47,15 +48,10 @@ const DELETE_POLL_MS = 100;
 const QUIET_SETTLED = "quiet-settled";
 /** 思考强度循环的最多步数（omp 最多 8 个级别，转满一圈就不会再有新的）。 */
 const MAX_THINKING_CYCLES = 10;
-/**
- * omp 自己冒出来、和刚发的命令无关的状态 toast：新进程起来约一秒后的 MCP 挂载通知（`xdev: xd://: mounted …`）、
- * 后台作业结束（`Background task … completed`）。等命令的回应时它们既不是结果也不是失败。
- */
-const AMBIENT_TOAST = /^(?:xdev: |Background task .* completed)/;
 
-/** 发送后新出现的、不是 omp 自发通知的状态 toast。和发送前文字完全相同的认不出（omp 复用同一个 toast 节点，只换文字）。 */
-function freshToast(document: TspDocument, before: readonly string[]): string | undefined {
-  return statusToastTexts(document).find((toast) => !before.includes(toast) && !AMBIENT_TOAST.test(toast));
+/** 发送后 omp 新回的第一句话（shared/tsp/command-reply.ts；不含 omp 自发的通知）。 */
+function firstReply(document: TspDocument, before: ReadonlySet<string>): string | undefined {
+  return freshReplies(document, before)[0]?.text;
 }
 
 export interface TspCommandsHost {
@@ -131,13 +127,16 @@ export class TspCommands {
       const previousChoice = this.#host.chosenKey();
       this.#host.setChosenKey(key);
       const errorsBefore = errorLines(session.document);
+      const repliesBefore = replyMark(session.document);
       session.sendEvent({ ev: "activate", sf: picker.sf, id: picker.id, item: id });
       /** 这次切换的结局：切过去了 error 为 null，omp 报了错是它的原文；还没有结局为 null。 */
       const outcome = (document: TspDocument): { error: string | null } | null => {
         const error = newErrorLine(document, errorsBefore);
         if (error !== null) return { error };
         if (findPicker(document) !== null) return null;
-        const confirmed = statusToastTexts(document).some((text) => text.includes(`Session-only model: ${id}`));
+        const confirmed = freshReplies(document, repliesBefore).some((reply) =>
+          reply.text.includes(`Session-only model: ${id}`),
+        );
         const renamed = deriveComposerInfo(document)?.modelName;
         return confirmed || (renamed !== undefined && renamed !== null && renamed !== nameBefore)
           ? { error: null }
@@ -244,27 +243,32 @@ export class TspCommands {
 
   /**
    * 把 `/命令` 当普通 `send` 交给 omp（实测:单独的 `/fast`、`/slow`、`/fast on` 在空闲和运行中都当命令执行；`/model <id>`
-   * 带参数的当普通消息），等 omp 的状态 toast，返回它的原文。`success` 判定哪条 toast 算成功（返回 true 就返回该 toast）；
-   * 没给时，第一条新出现的 toast 就是结果。给了 `success` 而出现新的、不满足它的 toast 就当失败，原文抛出。
-   * omp 自发的通知（`AMBIENT_TOAST`）不算新 toast。局限见 `freshToast`。
+   * 带参数的当普通消息），等 omp 的回话（shared/tsp/command-reply.ts：18.x 的 toast、19.x 的 notice 行），返回它的原文。
+   * `success` 判定哪句回话算成功；没给时第一句新回话就是结果，除非它是拒绝（warning / error 行），那就原文抛出。
+   * 给了 `success` 而出现新的、不满足它的回话就当失败，原文抛出。
+   * `done`：omp 成功时可能一句话都不说、只改状态节点的命令（19.x 的 `/goal pause`、`/fast on`）用它按文档判成功，返回 ""。
    */
-  async #runSlash(text: string, success?: (toast: string) => boolean): Promise<string> {
+  async #runSlash(
+    text: string,
+    success?: (reply: string) => boolean,
+    done?: (document: TspDocument) => boolean,
+  ): Promise<string> {
     await this.#host.start();
     const target = await this.#host.awaitComposer();
     const session = this.#host.liveSession();
-    const before = statusToastTexts(session.document);
+    const before = replyMark(session.document);
     session.sendEvent({ ev: "send", sf: target.sf, id: target.id, text });
     return this.#host.awaitDocument(
       (document) => {
-        const texts = statusToastTexts(document);
+        const fresh = freshReplies(document, before);
         if (success) {
-          const hit = texts.find(success);
-          if (hit !== undefined) return hit;
+          const hit = fresh.find((reply) => success(reply.text));
+          if (hit !== undefined) return hit.text;
         }
-        const fresh = freshToast(document, before);
-        if (fresh === undefined) return null;
-        if (success) throw new Error(fresh);
-        return fresh;
+        const first = fresh[0];
+        if (first !== undefined && (success !== undefined || isRefusal(first))) throw new Error(first.text);
+        if (done?.(document) === true) return "";
+        return first?.text ?? null;
       },
       CONFIRM_TIMEOUT_MS,
       `omp did not confirm ${text}`,
@@ -273,31 +277,33 @@ export class TspCommands {
   }
 
   /**
-   * 会话级斜杠命令（`TaskCommand` 拼出的文本，见 shared/omp-output）：串在界面操作队列里执行，返回 omp 的状态 toast 原文。
-   * 只有以 toast 回应的命令用得了；弹窗、main 里加文字的命令（`/jobs`、`/memory`…）等不到 toast，超时报 "omp did not confirm"。
+   * 会话级斜杠命令（`TaskCommand` 拼出的文本，见 shared/omp-output）：串在界面操作队列里执行，返回 omp 回话的原文。
+   * 只有会回话的命令用得了；弹窗类命令（`/jobs`、`/memory`…）等不到回话，超时报 "omp did not confirm"。
    */
-  runSessionCommand(text: string, success?: (toast: string) => boolean): Promise<string> {
+  runSessionCommand(text: string, success?: (reply: string) => boolean): Promise<string> {
     return this.#host.exclusive(() => this.#runSlash(text, success));
   }
 
   /**
-   * 成功时 omp 不发 toast、出错才发的会话命令（`/jobs kill <id>|all`，实测 18.12.5：成功只是作业卡片变 cancelled，
-   * 未知 id 是 `No running background job with id "x".`，缺参数是 `Usage: /jobs kill <id>|all`）。
-   * 发出后观察 `QUIET_SETTLE_MS`：出现新 toast 就以原文 reject，没出现算成功，返回 ""。
+   * 成功时 omp 可能什么都不说的会话命令（`/jobs kill <id>|all`、`/retry`）。实测 18.12.5：成功只是作业卡片变 cancelled，
+   * 未知 id 是 toast `No running background job with id "x".`；19.6.1：同一句变成 info 行，成功是 info 行 "Cancelled …"。
+   * 发出后观察 `QUIET_SETTLE_MS`：新的 toast 或 warning / error 行以原文 reject；info 行是 omp 的普通回话，原文返回（界面弹出来）；
+   * 什么都没有算成功，返回 ""。
    */
   runQuietCommand(text: string): Promise<string> {
     return this.#host.exclusive(async () => {
       await this.#host.start();
       const target = await this.#host.awaitComposer();
       const session = this.#host.liveSession();
-      const before = statusToastTexts(session.document);
+      const before = replyMark(session.document);
       session.sendEvent({ ev: "send", sf: target.sf, id: target.id, text });
       try {
         return await this.#host.awaitDocument<string>(
           (document) => {
-            const fresh = freshToast(document, before);
-            if (fresh !== undefined) throw new Error(fresh);
-            return null;
+            const fresh = freshReplies(document, before)[0];
+            if (fresh === undefined) return null;
+            if (fresh.tone === "info") return fresh.text;
+            throw new Error(fresh.text);
           },
           QUIET_SETTLE_MS,
           QUIET_SETTLED,
@@ -314,27 +320,23 @@ export class TspCommands {
    * 删掉当前会话：发 `/delete`（omp 18.18.6 实测，docs/architecture/session-history.md「删除会话」）。omp 删会话的 JSONL 和
    * artifact 目录，main 里写一行 `Session deleted`，换到一个还没落盘的新会话；vibe 模式下不删，写一条警告行 `Exit vibe mode first.`。
    * omp 的删除是尽力而为：删不掉（别的 omp 占着这个会话等）也照样说 `Session deleted`，所以成功的判据是 `file` 真的不在了。
-   * 轮询 `file`：不在了 resolve；在那之前出现新的错误行、警告行或状态 toast 就以原文 reject；到点还在 reject。
+   * 轮询 `file`：不在了 resolve；在那之前出现新的错误行、警告行或 toast 就以原文 reject（info 行不算：19.x 的
+   * `Session deleted` 之类的成功回话可能比文件消失先到）；到点还在 reject。
    */
   deleteSession(file: string): Promise<void> {
     return this.#host.exclusive(async () => {
       await this.#host.start();
       const target = await this.#host.awaitComposer();
       const session = this.#host.liveSession();
-      const toastsBefore = statusToastTexts(session.document);
-      const errorsBefore = errorLines(session.document);
-      const warningsBefore = warningLines(session.document);
+      const before = replyMark(session.document);
       session.sendEvent({ ev: "send", sf: target.sf, id: target.id, text: "/delete" });
       const deadline = Date.now() + DELETE_TIMEOUT_MS;
       for (;;) {
         if (await sessionFileMissing(file)) return;
         const live = this.#host.session();
         if (live === null) throw new Error("the omp process exited");
-        const failure =
-          newErrorLine(live.document, errorsBefore) ??
-          [...warningLines(live.document)].find(([key]) => !warningsBefore.has(key))?.[1] ??
-          freshToast(live.document, toastsBefore);
-        if (failure != null) throw new Error(failure);
+        const failure = freshReplies(live.document, before).find((reply) => reply.tone !== "info");
+        if (failure !== undefined) throw new Error(failure.text);
         if (Date.now() > deadline) throw new Error("omp did not delete the session file");
         await sleep(DELETE_POLL_MS);
       }
@@ -371,23 +373,26 @@ export class TspCommands {
   }
 
   /**
-   * `/todo <动词>`（omp 18.12.6 实测，docs/architecture/todo-board.md）：成功 = 一条新的状态 toast（`Appended to Alpha: …` /
-   * `Started: …` / `Marked completed: …` / `Removed: …` / `Cleared all todos.`），返回它的原文；失败（没匹配到、缺参数）不是 toast，
-   * 而是对话里新增一行 `Error: …`（shared/tsp/error-lines.ts），以原文 reject。
+   * `/todo <动词>`（docs/architecture/todo-board.md）：omp 18.12.6 成功 = 一条新 toast（`Appended to Alpha: …` / `Started: …` …），
+   * 返回它的原文；omp 19.6.1 成功时不说话，只改 HUD 待办（`omp.hud.todo`），返回 ""。失败（没匹配到、缺参数）是新增的
+   * error 行（19.6.1 也是），以原文 reject。
    */
   runTodoCommand(text: string): Promise<string> {
     return this.#host.exclusive(async () => {
       await this.#host.start();
       const target = await this.#host.awaitComposer();
       const session = this.#host.liveSession();
-      const toastsBefore = statusToastTexts(session.document);
-      const errorsBefore = errorLines(session.document);
+      const before = replyMark(session.document);
+      const phasesBefore = JSON.stringify(deriveTodoPhases(session.document));
       session.sendEvent({ ev: "send", sf: target.sf, id: target.id, text });
       return this.#host.awaitDocument(
         (document) => {
-          const error = newErrorLine(document, errorsBefore);
-          if (error !== null) throw new Error(error);
-          return freshToast(document, toastsBefore) ?? null;
+          const reply = freshReplies(document, before)[0];
+          if (reply !== undefined) {
+            if (isRefusal(reply)) throw new Error(reply.text);
+            return reply.text;
+          }
+          return JSON.stringify(deriveTodoPhases(document)) === phasesBefore ? null : "";
         },
         CONFIRM_TIMEOUT_MS,
         `omp did not confirm ${text}`,
@@ -411,11 +416,11 @@ export class TspCommands {
       const before = deriveComposerFacts(session.document).mode;
       const blocker = modeCommandBlocker(op, before);
       if (blocker !== null) throw new Error(blocker);
-      const toastsBefore = statusToastTexts(session.document);
+      const repliesBefore = replyMark(session.document);
       session.sendEvent({ ev: "send", sf: target.sf, id: target.id, text });
       return this.#host.awaitDocument(
         (document) => {
-          const toast = freshToast(document, toastsBefore);
+          const toast = firstReply(document, repliesBefore);
           // 输入框卡片被弹窗换掉时模式读不到，当作没变。
           const facts = deriveComposerFacts(document);
           const now = facts.composer ? facts.mode : before;
@@ -433,10 +438,10 @@ export class TspCommands {
   // ───── 目标模式（/goal） ─────
 
   /**
-   * `/goal` 的四个操作：`get` 读当前目标；`create` 发 `/goal <文字>`（成功时 omp 不发 toast，
-   * 输入框卡片上出现"Goal …"事实行；已有目标时 omp 以 toast 拒绝，原文抛出）；`pause` / `resume` 发 `/goal pause|resume`
-   * 等 omp 的确认 toast；`drop` 发 `/goal drop`，在 omp 弹出的 "Drop goal?" 选择器里点 Yes。返回操作之后的目标（已放弃 / 没有为 null）。
-   * 实测依据见 shared/tsp/goal.ts。
+   * `/goal` 的四个操作：`get` 读当前目标；`create` 发 `/goal <文字>`（成功时 omp 不回话，
+   * 输入框卡片上出现"Goal …"事实行；已有目标时 omp 回一句拒绝，原文抛出）；`pause` / `resume` 发 `/goal pause|resume`，
+   * 18.x 回确认 toast，19.x 不说话、只改事实行（以目标状态为准）；`drop` 发 `/goal drop`，在 omp 弹出的 "Drop goal?" 选择器里点 Yes。
+   * 返回操作之后的目标（已放弃 / 没有为 null）。实测依据见 shared/tsp/goal.ts。
    */
   goal(op: GoalOp, objective?: string): Promise<TaskState["goal"]> {
     if (op === "get") return Promise.resolve(this.#host.goal.goal);
@@ -447,8 +452,12 @@ export class TspCommands {
       return this.#host.exclusive(() => this.#createGoal(text));
     }
     if (op === "drop") return this.#host.exclusive(() => this.#dropGoal());
+    const settled = (): boolean => {
+      const status = this.#host.goal.goal?.status;
+      return op === "pause" ? status === "paused" : status !== undefined && status !== "paused";
+    };
     return this.#host.exclusive(async () => {
-      await this.#runSlash(`/goal ${op}`, (toast) => GOAL_TOASTS[op].test(toast));
+      await this.#runSlash(`/goal ${op}`, (reply) => GOAL_TOASTS[op].test(reply), settled);
       return this.#host.goal.goal;
     });
   }
@@ -457,7 +466,7 @@ export class TspCommands {
     await this.#host.start();
     const target = await this.#host.awaitComposer();
     const session = this.#host.liveSession();
-    const before = statusToastTexts(session.document);
+    const before = replyMark(session.document);
     const tracker = this.#host.goal;
     const hadGoal = tracker.goal !== null;
     tracker.expectObjective(objective);
@@ -465,9 +474,10 @@ export class TspCommands {
     try {
       await this.#host.awaitDocument(
         (document) => {
-          const fresh = freshToast(document, before);
+          if (!hadGoal && tracker.goal !== null) return true;
+          const fresh = firstReply(document, before);
           if (fresh !== undefined) throw new Error(fresh);
-          return !hadGoal && tracker.goal !== null ? true : null;
+          return null;
         },
         CONFIRM_TIMEOUT_MS,
         "omp did not confirm creating the goal",
@@ -483,13 +493,13 @@ export class TspCommands {
     await this.#host.start();
     const target = await this.#host.awaitComposer();
     const session = this.#host.liveSession();
-    const before = statusToastTexts(session.document);
+    const before = replyMark(session.document);
     session.sendEvent({ ev: "send", sf: target.sf, id: target.id, text: "/goal drop" });
     const prompt = await this.#host.awaitDocument(
       (document) => {
         const found = findGoalDropPrompt(document);
         if (found !== null) return found;
-        const fresh = freshToast(document, before);
+        const fresh = firstReply(document, before);
         if (fresh !== undefined) throw new Error(fresh);
         return null;
       },
@@ -507,22 +517,24 @@ export class TspCommands {
 
   // ───── 快速/慢速模式 ─────
 
-  /** `/fast on|off`。模型不支持时 omp 的 toast 原文作为错误抛出。 */
+  /** `/fast on|off`。成功 = 确认回话，或输入框模型名后的闪电图标变成预期（19.x 可能不回话）；模型不支持时 omp 的原文作为错误抛出。 */
   setFastMode(enabled: boolean): Promise<void> {
     return this.#host.exclusive(async () => {
       if (enabled && this.#host.composerInfo().fast) return;
-      await this.#runSlash(enabled ? "/fast on" : "/fast off", (toast) =>
-        (enabled ? /^Fast mode enabled/ : /^Fast mode disabled/).test(toast),
+      await this.#runSlash(
+        enabled ? "/fast on" : "/fast off",
+        (reply) => (enabled ? /^Fast mode enabled/ : /^Fast mode disabled/).test(reply),
+        (document) => deriveComposerInfo(document)?.fast === enabled,
       );
       this.#host.syncComposer();
     });
   }
 
-  /** `/slow on|off`。omp 的界面上没有慢速模式的状态节点，状态按它的 toast（"Slow mode on: …" / "Slow mode off: …"）记。 */
+  /** `/slow on|off`。omp 的界面上没有慢速模式的状态节点，状态按它的回话（"Slow mode on: …" / "Slow mode off: …"）记。 */
   setSlowMode(enabled: boolean): Promise<void> {
     return this.#host.exclusive(async () => {
       const hit = /^Slow mode (on|off)/.exec(
-        await this.#runSlash(enabled ? "/slow on" : "/slow off", (toast) => /^Slow mode (on|off)/.test(toast)),
+        await this.#runSlash(enabled ? "/slow on" : "/slow off", (reply) => /^Slow mode (on|off)/.test(reply)),
       );
       this.#host.setSlowEnabled(hit?.[1] === "on");
     });

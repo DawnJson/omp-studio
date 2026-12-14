@@ -9,8 +9,8 @@ import {
   parseCost,
   parseSubagentCost,
   parseTokenCount,
-  statusToastTexts,
 } from "../src/shared/tsp/composer-state.ts";
+import { commandReplies } from "../src/shared/tsp/command-reply.ts";
 import { loadTspFixture, tspDocMessages } from "./tsp-fixtures.ts";
 
 function replay(name: string) {
@@ -21,7 +21,7 @@ function replay(name: string) {
       info: deriveComposerInfo(doc),
       targets: findComposerTargets(doc),
       picker: findPicker(doc),
-      toasts: statusToastTexts(doc),
+      toasts: commandReplies(doc).map((reply) => reply.text),
     };
   });
 }

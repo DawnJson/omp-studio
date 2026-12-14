@@ -2,10 +2,10 @@
 // 实测 omp 18.12.5（fixtures/tsp/session-tree.jsonl）：
 //   · `send "/tree"` → layer 里出现 `picker`（title "Session tree"、`layout:"tree"`、`items[].id` 就是会话条目 id、`current` 是叶子所在条目）；
 //   · `activate item=<用户消息的条目 id>` → 选择器关闭，叶子移到这条消息的**父条目**，输入框（dock 里的 editor）被填成这条消息的文字，
-//     出现 toast "Navigated to selected point"（omp.toast.status）；会话文件不变、OSC omp_session_file 也不变（同一个文件内的移动）。
+//     出现回话 "Navigated to selected point"（18.x 是 toast，19.x 可能是 notice 行，统一经 command-reply.ts 读）；会话文件不变、OSC omp_session_file 也不变（同一个文件内的移动）。
 //   · 选当前叶子：什么都不发生（选择器留着、没有 toast）；调用方超时后按 Esc 并报错。omp 文档说 branchSummary.enabled 打开时会先问要不要摘要（未实测），选择器同样不会立刻关。
 import { nodeRole, findNode, liveSurfaces, type TspDocument } from "./document.ts";
-import { statusToastTexts } from "./composer-state.ts";
+import { freshReplies } from "./command-reply.ts";
 
 export interface TspTreePicker {
   sf: string;
@@ -92,9 +92,9 @@ export function findComposerEditor(doc: TspDocument): TspComposerEditor | null {
   return null;
 }
 
-/** omp 的状态 toast "Navigated to selected point" 在文档里（回溯完成的信号之一；输入框预填可能晚一帧）。 */
-export function hasNavigatedToast(doc: TspDocument): boolean {
-  return statusToastTexts(doc).some((text) => text.startsWith("Navigated to selected point"));
+/** `before`（replyMark）之后 omp 回了 "Navigated to selected point"（回溯完成的信号之一；输入框预填可能晚一帧）。 */
+export function hasNavigated(doc: TspDocument, before: ReadonlySet<string>): boolean {
+  return freshReplies(doc, before).some((reply) => reply.text.startsWith("Navigated to selected point"));
 }
 
 /** 树选择器里"给条目打标签"的输入框（`select` 一个条目再 `action label`；omp 18.12.6 源码：选择器预览里换成 `input` 节点，底栏动作换成 `label-save` / `close`）。 */

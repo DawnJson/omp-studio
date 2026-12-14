@@ -79,7 +79,7 @@ describe("输入框卡片的观察者", () => {
       catalog: () => [flash],
       knownModels: () => [],
       disposed: () => false,
-      scans: () => ({ todoPhases: [], toastTexts: [] }) as unknown as TspDocScans,
+      scans: () => ({ todoPhases: [], replies: [] }) as unknown as TspDocScans,
       readSessionFile: async () => null,
       publish: () => {},
     });
@@ -127,7 +127,7 @@ describe("输入框卡片的观察者", () => {
       catalog: () => [flash, hf],
       knownModels: () => [],
       disposed: () => false,
-      scans: () => ({ todoPhases: [], toastTexts: [] }) as unknown as TspDocScans,
+      scans: () => ({ todoPhases: [], replies: [] }) as unknown as TspDocScans,
       readSessionFile: async () => {
         sessionRead.resolve();
         const usage = { summary: () => ({ models: [] }), currentModel: () => hf.key };

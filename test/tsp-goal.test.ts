@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TaskGoal } from "../src/shared/ipc.ts";
 import { parseGoalSession } from "../src/shared/omp-output/goal.ts";
 import { applyMessage, createDocument, type TspDocument } from "../src/shared/tsp/document.ts";
-import { statusToastTexts } from "../src/shared/tsp/composer-state.ts";
+import { commandReplies } from "../src/shared/tsp/command-reply.ts";
 import {
   GOAL_TOASTS,
   findGoalDropPrompt,
@@ -47,7 +47,7 @@ function replay(name: string): { steps: Step[]; events: { at: number; text: stri
     return {
       at: (t - start) / 1000,
       state: deriveGoalFact(doc),
-      toasts: statusToastTexts(doc),
+      toasts: commandReplies(doc).map((reply) => reply.text),
       drop: findGoalDropPrompt(doc),
     };
   });

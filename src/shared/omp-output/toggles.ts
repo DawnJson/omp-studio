@@ -1,6 +1,7 @@
-// 会话开关（/skillful /extended-context /computer /advisor /browser /prewalk，以及 /fast /slow）的 omp 状态 toast 解析。
-// omp 18.12.5 在 TSP 里用 `omp.toast.status` 报告这些命令的结果；rpc-ui 用 `command_output` 给出同样的文字。文字格式不是 omp 的契约：
-// 认不出的文字返回 null（调用方原样显示 omp 的原文，不吞）。
+// 会话开关（/skillful /extended-context /computer /advisor /browser /prewalk，以及 /fast /slow）的 omp 回话文字解析。
+// 回话在 TSP 里是什么节点（18.x 的 toast、19.x 的 `omp.notice.info` 行）由 shared/tsp/command-reply.ts 统一读，这里只认文字；
+// rpc-ui 用 `command_output` 给出同样的文字。文字格式不是 omp 的契约：认不出的文字返回 null（调用方原样显示 omp 的原文，不吞）。
+// omp 19.6.1 实测文字和下面 18.12.5 的一致（"Advisor enabled." / "Advisor disabled." …，fixtures/tsp/status-replies-19.jsonl）。
 //
 // 实测原文（omp 18.12.5，fixtures/tsp/status-toggles.jsonl 与 native-ui-plan §2.1/§2.2）：
 //   /skillful            → "Skill listing disabled for this session."（不带参数是切换）
@@ -86,15 +87,6 @@ export function parseToggleToast(text: string): ToggleObservation | null {
   const prewalk = prewalkPattern.exec(trimmed);
   if (prewalk?.[1] !== undefined) return { name: "prewalk", message: prewalk[1].trim() };
   return null;
-}
-
-/**
- * 文档里的状态 toast 文字列表（statusToastTexts，节点按到达顺序、不会自己消失）相对上一次新出现的那些：
- * 多出来的尾部，加上同一个位置上文字变了的（omp 复用节点改文字）。删除节点造成的错位只会把旧句子再读一遍，
- * 按文档顺序依次合并，结果仍是每个开关最后一次的值。
- */
-export function freshToasts(previous: readonly string[], current: readonly string[]): string[] {
-  return current.filter((text, index) => index >= previous.length || previous[index] !== text);
 }
 
 /** 把一条观察合进开关状态（fast / slow 不在这里，原样返回）；值没变时返回同一个对象。 */

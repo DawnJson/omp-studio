@@ -15,7 +15,9 @@ import {
 import { useT } from "../../i18n/use-t.ts";
 import { Sliders } from "../../icons.tsx";
 import { reportOmpError } from "../../ui/errors.ts";
-import { Button, Segmented } from "../../ui/controls.tsx";
+import { Button, IconButton, Segmented } from "../../ui/controls.tsx";
+import { RoleIcon } from "../composer/RoleIcon.tsx";
+import { emitStudioCommand } from "../palette/studio-command.ts";
 import { Popover } from "../../ui/Popover.tsx";
 import { ToggleRow } from "./ToggleRow.tsx";
 import { ModeSection } from "./ModeSection.tsx";
@@ -140,6 +142,21 @@ export function SessionTogglesMenu({ taskId, task }: { taskId: TaskId; task: Tas
                   differs={view.differs}
                   busy={busy !== null}
                   onChange={(next) => onToggle(name, next)}
+                  action={
+                    // 顾问用 advisor 角色的模型（omp 配置 modelRoles.advisor）：直接打开模型选择器的角色范围、停在 advisor 上（#38）。
+                    name === "advisor" ? (
+                      <IconButton
+                        label={t("toggles.advisor.pick")}
+                        testId="toggle-advisor-model"
+                        onClick={() => {
+                          close();
+                          emitStudioCommand("model", { query: "advisor", scope: "roles" });
+                        }}
+                      >
+                        <RoleIcon role="advisor" />
+                      </IconButton>
+                    ) : undefined
+                  }
                 />
               );
             })}

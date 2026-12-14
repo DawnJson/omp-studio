@@ -1,12 +1,11 @@
 // 会话开关的 omp 状态文字解析（omp 18.12.5 实录，native-ui-plan §2.1/§2.2；fixtures/tsp/status-toggles.jsonl 是切换段的回放）。
 import { describe, expect, it } from "vitest";
 import { applyMessage, createDocument } from "../src/shared/tsp/document.ts";
-import { statusToastTexts } from "../src/shared/tsp/composer-state.ts";
+import { freshReplies, replyMark } from "../src/shared/tsp/command-reply.ts";
 import { parseTaskCommand, taskCommandText } from "../src/shared/omp-output/index.ts";
 import {
   applyToggleObservation,
   emptySessionToggles,
-  freshToasts,
   listModelPresets,
   parseToggleToast,
   presetNameUsable,
@@ -105,32 +104,22 @@ describe("applyToggleObservation / toggleView", () => {
   });
 });
 
-describe("freshToasts", () => {
-  it("新增的尾部和同一位置文字变了的（节点复用）", () => {
-    expect(freshToasts([], ["a"])).toEqual(["a"]);
-    expect(freshToasts(["a"], ["a"])).toEqual([]);
-    expect(freshToasts(["a"], ["b"])).toEqual(["b"]);
-    expect(freshToasts(["a", "b"], ["a", "b", "c"])).toEqual(["c"]);
-  });
-});
-
 describe("回放 fixtures/tsp/status-toggles.jsonl（切换段）", () => {
-  it("逐帧读 toast：开关状态依次变成 omp 报告的值", () => {
+  it("逐帧读回话（18.x 复用同一个 toast 节点换文字）：开关状态依次变成 omp 报告的值", () => {
     const doc = createDocument();
     let state = emptySessionToggles();
-    let seen: string[] = [];
+    let seen: ReadonlySet<string> = new Set();
     const history: string[] = [];
     for (const { message } of tspDocMessages(loadTspFixture("status-toggles"))) {
       applyMessage(doc, message);
-      const texts = statusToastTexts(doc);
-      for (const text of freshToasts(seen, texts)) {
-        const observation = parseToggleToast(text);
+      for (const reply of freshReplies(doc, seen)) {
+        const observation = parseToggleToast(reply.text);
         if (observation !== null) {
           state = applyToggleObservation(state, observation);
           history.push(observation.name);
         }
       }
-      seen = texts;
+      seen = replyMark(doc);
     }
     expect(history).toEqual(["skillful", "extendedContext", "computer", "advisor", "browser", "prewalk"]);
     expect(state).toMatchObject({

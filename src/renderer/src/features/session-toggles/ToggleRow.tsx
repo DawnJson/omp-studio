@@ -1,5 +1,6 @@
 // 会话开关菜单里的一行：名称 + "本会话"标记 + 和配置默认值不同时的小圆点 + 开关；有后果要交代的行把说明放进悬停（tip）。
-import { useId } from "react";
+// 开关要配一样东西才有用的行（顾问模型要选模型）在开关左边放一颗图标按钮（action）。
+import { useId, type ReactNode } from "react";
 import { useT } from "../../i18n/use-t.ts";
 import { Badge, Switch } from "../../ui/controls.tsx";
 
@@ -16,9 +17,11 @@ export interface ToggleRowProps {
   differs: boolean;
   busy: boolean;
   onChange(next: boolean): void;
+  /** 开关左边的图标按钮。 */
+  action?: ReactNode;
 }
 
-export function ToggleRow({ id, label, tip, checked, session, differs, busy, onChange }: ToggleRowProps) {
+export function ToggleRow({ id, label, tip, checked, session, differs, busy, onChange, action }: ToggleRowProps) {
   const t = useT();
   const labelId = useId();
   return (
@@ -47,6 +50,7 @@ export function ToggleRow({ id, label, tip, checked, session, differs, busy, onC
           {t("toggles.session")}
         </Badge>
       )}
+      {action}
       <Switch
         checked={checked}
         disabled={busy}

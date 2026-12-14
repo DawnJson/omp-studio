@@ -17,7 +17,6 @@ import {
   liveSurfaces,
   nodeRole,
   plainText,
-  treeNodes,
   type DocNode,
   type DocSurface,
   type TspDocument,
@@ -237,15 +236,4 @@ export function findPicker(doc: TspDocument): TspPicker | null {
     return { sf, id: node.id, items, current };
   }
   return null;
-}
-
-/** layer / main 里 omp 的状态 toast（role `omp.toast.status`）的文字；切模型成功时是 "Session-only model: <id>. …"。 */
-export function statusToastTexts(doc: TspDocument): string[] {
-  const texts: string[] = [];
-  for (const surface of liveSurfaces(doc)) {
-    for (const node of treeNodes(surface)) {
-      if (node.k === "toast" && (nodeRole(node) ?? "").startsWith("omp.toast")) texts.push(plainText(node));
-    }
-  }
-  return texts;
 }

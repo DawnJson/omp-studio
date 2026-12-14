@@ -10,6 +10,7 @@ export const toggles = {
   "extendedContext.hint": "用更大的 context 窗口，部分模型更贵",
   computer: "电脑操作",
   advisor: "顾问模型",
+  "advisor.pick": "选择顾问模型",
   browser: "浏览器窗口",
   "browser.visible": "可见",
   "browser.headless": "后台",
