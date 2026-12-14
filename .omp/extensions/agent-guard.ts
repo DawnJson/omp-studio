@@ -53,7 +53,12 @@ function guardBash(command: string, ctx: GuardContext): string | null {
     return "常驻 shell 里不 export 隔离变量（PI_CODING_AGENT_DIR / HOME / USERPROFILE），否则后面的 omp 命令读写错的目录。写成命令前缀或放进子 shell。";
   if (ctx.agentKind === "sub" && /\bgit\s+(checkout|restore|stash|reset|clean)\b/.test(command))
     return "子代理和别人共用工作区：不跑 git checkout / restore / stash / reset / clean。要看原样用 git show HEAD:<path> 或 git diff。";
-  if (/\bgit\s+push\b/.test(command) && /\s(--force(?:-with-lease)?|-f)\b|\s\+\S+/.test(command))
+  // 只看 git push 那一段：同一行里别的命令的 -f（rm -f）不算（2026-12-14 误拦）。
+  if (
+    command
+      .split(/;|&&|\|\||\||\n/)
+      .some((part) => /\bgit\s+push\b/.test(part) && /\s(--force(?:-with-lease)?|-f)\b|\s\+\S+/.test(part))
+  )
     return "不强推、不改写已推送的历史；确实需要先问仓库所有者。";
   if (/\bgit\b[^|;&]*--no-verify\b/.test(command)) return "不跳过 git hook（--no-verify）：hook 失败就修好问题再提交。";
   if (

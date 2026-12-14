@@ -34,6 +34,7 @@ describe("bash", () => {
     "PI_CODING_AGENT_DIR=/tmp/agent omp --version",
     "(HOME=/tmp/x omp --version)",
     "git push origin main",
+    "git push origin main; rm -f out.log",
     "git checkout -- src/a.ts",
     "cat ~/.omp/agent/config.yml",
     "ls ~/.omp 2>/dev/null | head; find ~/.omp -maxdepth 3 -iname '*x*' 2>/dev/null",
