@@ -29,17 +29,24 @@ function naturalWidths(el: HTMLElement): { widths: number[]; controls: number[] 
   const kids = [...el.children] as HTMLElement[];
   const template = el.style.gridTemplateColumns;
   const spans = kids.map((kid) => kid.style.gridColumn);
-  el.dataset["measuring"] = "";
-  el.style.gridTemplateColumns = `repeat(${kids.length}, max-content)`;
-  for (const kid of kids) kid.style.gridColumn = "auto";
-  const widths = kids.map((kid) => Math.ceil(kid.getBoundingClientRect().width));
-  const controls = kids.map((kid) =>
-    Math.ceil(kid.querySelector(":scope > .ui-row-control")?.getBoundingClientRect().width ?? 0),
-  );
-  el.style.gridTemplateColumns = template;
-  kids.forEach((kid, index) => (kid.style.gridColumn = spans[index] ?? ""));
-  delete el.dataset["measuring"];
-  return { widths, controls };
+  // 测量时多行临时变为一行。保留高度，避免浏览器把滚动位置夹回页首。
+  const minHeight = el.style.minHeight;
+  el.style.minHeight = `${el.getBoundingClientRect().height}px`;
+  try {
+    el.dataset["measuring"] = "";
+    el.style.gridTemplateColumns = `repeat(${kids.length}, max-content)`;
+    for (const kid of kids) kid.style.gridColumn = "auto";
+    const widths = kids.map((kid) => Math.ceil(kid.getBoundingClientRect().width));
+    const controls = kids.map((kid) =>
+      Math.ceil(kid.querySelector(":scope > .ui-row-control")?.getBoundingClientRect().width ?? 0),
+    );
+    return { widths, controls };
+  } finally {
+    el.style.gridTemplateColumns = template;
+    kids.forEach((kid, index) => (kid.style.gridColumn = spans[index] ?? ""));
+    delete el.dataset["measuring"];
+    el.style.minHeight = minHeight;
+  }
 }
 
 const sameOrder = (a: readonly string[], b: readonly string[]) =>

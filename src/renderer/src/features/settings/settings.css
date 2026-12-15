@@ -816,12 +816,15 @@
 }
 
 .st-toc .ui-count {
+  flex-shrink: 0;
   margin-left: auto;
 }
 
 .st-toc-group {
-  height: var(--control-h-sm);
-  padding: 0 var(--space-2);
+  min-height: var(--control-h-sm);
+  padding: 3px var(--space-2);
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
   font-size: var(--fs-base);
   color: var(--text-2);
   border-radius: var(--radius-md);
@@ -838,9 +841,10 @@
 
 .st-toc .st-toc-item {
   width: calc(100% - var(--space-2));
-  height: 26px;
+  min-height: 26px;
   margin-left: var(--space-2);
-  padding: 0 var(--space-2) 0 var(--space-3);
+  padding: 3px var(--space-2) 3px var(--space-3);
+  overflow-wrap: anywhere;
   font-size: var(--fs-xs);
   color: var(--text-2);
   border-left: 1px solid var(--border);
