@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Changed
+
+- The Russian interface uses the original English names for named themes and reasoning levels.
+
 ## [0.15.2] - 2026-12-14
 
 ### Added
