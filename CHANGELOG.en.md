@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- In the context popover, long tool names and session totals now wrap without covering token counts or percentages.
+
 ## [0.15.2] - 2026-12-14
 
 ### Added
