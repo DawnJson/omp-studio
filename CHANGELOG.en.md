@@ -22,6 +22,7 @@ How to write it:
 - Settings → Advanced: after clicking a group in the outline, dragging the scrollbar to the bottom didn't move the outline highlight to the last group.
 - Settings → Advanced: omp 19.6.1's new Default Model Preset setting is listed under Models → Roles instead of Other, with a proper name and description.
 - In Settings → Advanced, scrolling to the last section no longer jumps back to the top, and long navigation labels wrap without covering adjacent items.
+- In Usage and quota, the scrollbar no longer covers remaining limits or progress bars.
 
 ### Changed
 
