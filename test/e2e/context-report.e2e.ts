@@ -40,6 +40,7 @@ test("上下文构成：数字来自 omp 的 /context，omp 的弹窗不出现�
   const launched = await launchApp({ STUDIO_TEST_OMP: testOmp("context-report", { log }) });
   try {
     const { page } = launched;
+    await setLocaleTheme(page, "zh-CN", "light");
     await launched.app.evaluate(({ dialog }, dir) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
     }, project);
@@ -148,6 +149,7 @@ async function openContextTask(label: string) {
 test("压缩一栏：圆环上有自动压缩刻度，构成里写在 85% 自动压缩；点「立即压缩」omp 收到 /compact", async () => {
   const { page, log, cleanup } = await openContextTask("压缩");
   try {
+    await setLocaleTheme(page, "zh-CN", "light");
     const meter = page.getByTestId("composer-stack").getByTestId("context-meter");
     // 自动压缩点之后到末尾是一段条纹预留：从 85% 起，占条长的 15%。
     const reserve = meter.getByTestId("context-reserve");

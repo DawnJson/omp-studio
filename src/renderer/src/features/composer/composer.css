@@ -426,6 +426,9 @@ button.usage-context:hover,
   display: flex;
   align-items: stretch;
   min-width: 0;
+  /* 状态栏不换行，浮层内的长说明和工具名需要在各自列内换行。 */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ctx-pop-main {
   position: sticky;
@@ -491,9 +494,10 @@ button.usage-context:hover,
 .ctx-head,
 .mb-model-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-0-5) var(--space-3);
 }
 .ctx-num {
   font-size: var(--fs-xs);
@@ -578,7 +582,7 @@ button.usage-context:hover,
 }
 .ctx-rows {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
   column-gap: var(--space-3);
   row-gap: var(--space-1);
   margin: 0;
@@ -594,6 +598,7 @@ button.usage-context:hover,
   color: var(--text-2);
 }
 .ctx-row dd {
+  align-self: center;
   margin: 0;
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
@@ -664,23 +669,28 @@ button.usage-context:hover,
   white-space: nowrap;
 }
 .mb-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
   row-gap: var(--space-0-5);
   margin: 0;
 }
 .mb-grid > div {
   display: flex;
+  flex: 1 1 max-content;
+  align-items: baseline;
+  min-width: calc(50% - var(--space-1));
+  max-width: 100%;
   justify-content: space-between;
-  gap: var(--space-2);
+  column-gap: var(--space-1);
 }
 .mb-grid dt {
   color: var(--text-3);
   font-size: var(--fs-xs);
 }
 .mb-grid dd {
-  margin: 0;
+  flex: none;
+  margin: 0 0 0 auto;
 }
 
 .send {
