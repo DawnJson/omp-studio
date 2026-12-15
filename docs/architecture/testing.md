@@ -30,6 +30,8 @@
 - 回归测试要撤掉修复跑一次，确认会失败。断言"淡入了""没越界""焦点环不画"这类容易空过的，尤其要这样核对。
 - **截断巡检**：`launchApp` 给每个用例装上 `test/e2e/clip-watch.ts`，整个用例期间每 400ms 找 overflow 是 hidden / clip、内容比可见区域多出 2px 以上并且连续 3 次都这样的元素；另查视口里的绘制隔离元素（`content-visibility: auto`、`contain: paint`，如对话分段 `.tsp-chunk`）有没有后代伸出它的框（伸出部分会被裁掉，而 overflow 和 scrollWidth 看不出来）。`close()` 时有就记 soft 失败。规则和放过的情况（省略号、line-clamp、`data-clip`、xterm）在文件头；版面规则见 spec §4「不截断」。巡检报的是真截断就修布局，有意裁剪才加 `data-clip="<原因>"`，不放宽巡检。
 - 修越界前先在已有 e2e 里用 `test/e2e/launch.ts` 的 `expectNoOverflow` 写出会失败的断言（窄窗口 900 宽、中英文、长内容），失败了再改 CSS；复现不出来就不改。
+- 浮层、弹出列表断言"打开了"用 `expectOnTop`（`test/e2e/launch.ts`，框内几个点 `elementFromPoint` 都落在它上面），断言它的内容元素而不是外框：`toBeVisible` / `toContainText` 看不出被祖先的 overflow 裁掉、可用高度被算成 0 或被别的层盖住（#43：待办浮层被输入框上方展开动画的裁剪吃掉，只剩阴影，旧用例照样过）。动画结束事件丢失这类时序问题用注入样式造出来（`#43` 用例让展开阶段不放动画），不靠碰运气复现。
+- `expectNoOverflow` 只查有没有超出容器；一格的内容越过格子、压在旁边那格上时整体仍在容器里，它看不出来（#39）。并排的格子、按钮行同时用 `expectNoOverlap`（文字按行、按钮按边框盒两两不相交）。语言要带上俄语（最长），宽度带上窗口最小宽 800，字号带上最大的 22pt（页面缩放 22/15，内容区最窄）。`test/e2e/settings-layout.e2e.ts` 对设置的每一节跑这一整套；加了新的设置格子、改了设置页排版，跑它。
 - 关于 omp 行为的结论写明实测的 omp 版本，记进对应的 `docs/architecture/<功能>.md`；没实测的标成推测。
 - 单测只 import 列在 `tsconfig.node.json` include 里的纯模块；碰 `window`、`Worker`、`URL.createObjectURL` 的渲染进程模块不写单测，靠 e2e；要测 `.tsx` 里的纯逻辑先拆到 `.ts`（`npm run typecheck` 会报漏加的 include）。
 - 单测也在 GitHub 的 macOS / Linux 机器上跑：路径、环境变量名、大小写跟着 `process.platform` 写，见 [mac.md](mac.md)「CI」。
@@ -66,7 +68,7 @@
 
 ## e2e 写法
 
-- **不拍截图**（仓库所有者 2026-10-23 定：截图不和基准比对，挡不住回归；oxlint 拦 e2e 里的 `screenshot`）。改了界面用断言验证用户看得到的结果，越界用 `expectNoOverflow`，在窄窗口（900 宽）、中英文下各查一次。自己核对界面时可以临时截图，放系统临时目录，用完就删。
+- **不拍截图**（仓库所有者 2026-10-23 定：截图不和基准比对，挡不住回归；oxlint 拦 e2e 里的 `screenshot`）。改了界面用断言验证用户看得到的结果，越界用 `expectNoOverflow`、重叠用 `expectNoOverlap`，在窄窗口、中英俄下各查一次。自己核对界面时可以临时截图，放系统临时目录，用完就删。
 - 断言用户能看到的结果，用 `data-testid` 找元素，不用固定等待（`waitForTimeout`，oxlint 拦）或重试掩盖竞态。唯一的例外是"等一段时间确认某件事没发生"的反向断言：写 `oxlint-disable-next-line` 并注明在等什么。
 - 悬停、量位置之前，先等上面异步加载的区块到最终状态（列表或空状态出来），否则布局还在挪，悬停落空（设置 → 集成的插件提示：先等 MCP、SSH、Skills、插件各节的 `*-empty`）。
 - **窗口默认在后台**（仓库所有者 2026-10-28 要求）：`launchApp` 设 `STUDIO_E2E_BACKGROUND=1`，主窗口不进任务栏、显示时不抢焦点，Windows 上再用 DWM cloak 藏起来（`window/main-window.ts` 的 `e2eBackground`）：用户看不到、点不到，页面照常绘制，焦点由 Playwright 模拟。要看着跑就在命令前设 `STUDIO_E2E_BACKGROUND=0`。新增显示、聚焦窗口的代码也要走这个开关。

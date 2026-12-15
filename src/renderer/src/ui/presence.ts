@@ -4,8 +4,8 @@
 // 万一动画没跑起来（元素被 display:none 等），兜底计时器到点也会卸载，不会卡住。
 import { useCallback, useEffect, useRef, useState, type AnimationEvent } from "react";
 
-/** 比最长的退出动画（右栏 --dur-pane 500ms）宽裕；只在 animationend 没来时才用到。 */
-const exitFallbackMs = 800;
+/** 比最长的进出动画（右栏 --dur-pane 500ms）宽裕；只在 animationend 没来时才用到（Reveal 的展开也用它兜底）。 */
+export const animationFallbackMs = 800;
 
 export interface ExitProps {
   "data-closing"?: ExitKind | undefined;
@@ -39,7 +39,7 @@ export function usePresence(open: boolean, kind: ExitKind = "pop"): Presence {
       return;
     }
     if (!mounted) return;
-    const timer = setTimeout(() => setMounted(false), exitFallbackMs);
+    const timer = setTimeout(() => setMounted(false), animationFallbackMs);
     return () => clearTimeout(timer);
   }, [open, mounted]);
 
@@ -50,8 +50,11 @@ export function usePresence(open: boolean, kind: ExitKind = "pop"): Presence {
       "data-closing": closing ? kind : undefined,
       "aria-hidden": closing || undefined,
       inert: closing || undefined,
+      // 只认退出动画（pop-out、reveal-out…都以 -out 结尾）：关的那一刻刚放完的进入动画（pop-in）的结束事件会晚一步到，
+      // 按"现在在关"认它就把退出动画跳过了（#43 同源）。
       onAnimationEnd: (event) => {
-        if (event.target === event.currentTarget && closingRef.current) setMounted(false);
+        if (event.target === event.currentTarget && closingRef.current && event.animationName.endsWith("-out"))
+          setMounted(false);
       },
     },
   };

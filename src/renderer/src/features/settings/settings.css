@@ -308,17 +308,25 @@
 .st-cells .ui-row-control > .ui-field:not(.ui-number, .ui-select) {
   width: 100%;
 }
-/* 关于页的版本（omp-studio、omp 各一格）：最多两列（每列至少半宽）；内容宽（版本 + 徽标 + 说明 + 按钮），放不下时在控件列里折行。
-   两格左右并排、不上下叠，标签列不用对齐，按标签自己的宽，内容紧跟标签（版本号不推到格子最右）。 */
+/* 关于页的版本（omp-studio、omp 各一格）：最多两列（每列至少半宽）；内容宽（版本 + 徽标 + 说明 + 按钮），放不下时在内容里折行。
+   标签不用对齐，按标签自己的宽，内容紧跟标签（版本号不推到格子最右）。内容的下限是它最宽的一块（最长的按钮；
+   omp-studio 那格是"版本 + 检查更新"）：标签旁边放不下这一块时，整块内容换到标签下面，不越过格子压到旁边那格
+   （#39：俄语"已是最新"让 omp-studio 的检查更新按钮盖住了 omp 那格的标签和按钮）。这两格不归 Cells.tsx 排，没有 data-stack。 */
 .st-cells.st-pair {
   --st-label-min: 0px;
   grid-template-columns: repeat(auto-fill, minmax(max(min(var(--cell-min), 100%), calc(50% - var(--space-6))), 1fr));
 }
 .st-cells.st-pair .ui-row {
-  grid-template-columns: max-content auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+.st-cells.st-pair .ui-row > .ui-row-label {
+  flex: none;
 }
 .st-cells.st-pair .ui-row > .ui-row-control {
-  justify-self: start;
+  flex: 1 1 0;
+  min-width: min-content;
 }
 
 /* 模型页的角色表（ModelsSection）：一行两个角色格，按阅读顺序从左到右填；分隔线和格子一样。默认思考强度不在表里，是表上面的一格普通设置。
@@ -456,14 +464,18 @@
   display: flex;
   gap: var(--space-2);
   align-items: center;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .st-about-line > * {
   flex: none;
 }
+/* 状态不算进这一行的最小宽（width: 0）：省略号截断的文字的最小宽就是全文宽，算进去的话格子按全文排，状态永远不截断、
+   整行撑出格子（#39）。它占余下的宽、最多到全文宽（max-width），按钮紧跟在它后面。 */
 .st-about-line > .st-update-status {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 1 1 auto;
+  width: 0;
+  max-width: max-content;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -15,6 +15,7 @@ import { installFileMenuProbe } from "./file-menu-probe.ts";
 import {
   copyFilesToClipboard,
   expectNoOverflow,
+  expectOnTop,
   launchApp,
   lockClipboard,
   openTaskMenu,
@@ -246,6 +247,7 @@ test("完整一轮:草稿的第一句话用 send 交给 omp;待办、子代理�
     await board.click();
     await expect(page.getByTestId("todo-popover")).toContainText("Inspect");
     await expect(page.getByTestId("todo-popover")).not.toContainText("I. Inspect");
+    await expectOnTop(page.getByTestId("todo-popover"));
     await page.keyboard.press("Escape");
     // 录制最后待办 5/5 全部完成:待办板照 Tern 里的 omp,进度环整圈,当前项那里写"全部完成"。
     // omp 过 todoClearDelay 才删待办节点(录制里约 58 秒后,--speed=20 回放约 3 秒):只在这段时间里有,所以紧接着断言。
@@ -4124,6 +4126,7 @@ test("待办板(omp 18.12.6 录制 todo-commands):⋯ 菜单发 /todo drop,添�
     const board = page.getByTestId("todo-board");
     await expect(board).toHaveText(/3\/3/, { timeout: 60_000 });
     await board.click();
+    await expectOnTop(page.getByTestId("todo-popover"));
     // 全部做完：三个阶段默认收起，只剩阶段头；展开全部之后三条都在。
     await expect(page.getByTestId("todo-phase")).toHaveCount(2);
     await expect(page.getByTestId("todo-item")).toHaveCount(0);
@@ -4165,6 +4168,43 @@ test("待办板(omp 18.12.6 录制 todo-commands):⋯ 菜单发 /todo drop,添�
     await expect
       .poll(async () => (await todo.received()).map((event) => event["text"]))
       .toContain('/todo append "Alpha" "write the docs"');
+  } finally {
+    await todo.cleanup();
+  }
+});
+
+test("待办浮层在输入框上方那块的展开动画里点开也露得出来:展开动画的结束事件丢了也不会一直裁着(#43)", async () => {
+  test.setTimeout(120_000);
+  const todo = await start("todo-commands");
+  try {
+    const { page } = todo.launched;
+    // 录制的头两条：`/todo`（还没有待办）、第一条 `/todo append`（待办出现）。
+    const commands = recordedUserEvents(loadTspFixture("todo-commands"))
+      .map((entry) => String(entry.event["text"]))
+      .slice(0, 2);
+    expect(commands).toEqual(["/todo", expect.stringMatching(/^\/todo append /)]);
+    const taskId = await page.evaluate(async () => {
+      const [p] = await globalThis.studio.listProjects();
+      return (await globalThis.studio.createTask({ projectId: p!.id })).id;
+    });
+    await openTaskRow(page);
+    // 展开动画的结束事件丢了（同一帧里收起又展开时会这样，ui/Reveal.tsx）：这里让展开阶段不放动画，animationend 永远不来。
+    // 修之前展开阶段的 overflow: hidden 一直留着，待办浮层只剩露在输入框上方那块里的一截阴影。
+    await page.addStyleTag({ content: '.reveal[data-phase="enter"] { animation: none !important; }' });
+    // 空闲、没有待办时输入框上方那块不在；第一条 /todo append 让待办板出现，整块正在展开时就点开它。
+    for (const text of commands)
+      await page.evaluate(
+        ([id, body]) => globalThis.studio.sendPrompt(id as never, { text: body!, whenBusy: "steer" }),
+        [taskId, text],
+      );
+    const board = page.getByTestId("todo-board");
+    await expect(board).toBeVisible({ timeout: 60_000 });
+    const reveal = page.getByTestId("composer-stack").locator(".reveal", { has: board });
+    await expect(reveal).toHaveAttribute("data-phase", "enter");
+    await board.click();
+    // 浮层是在裁剪还在时摆的：不能按那块的高度算（可用高度 0），裁剪没了以后要整个露出来。
+    await expectOnTop(page.getByTestId("todo-popover"));
+    await expect(reveal).not.toHaveAttribute("data-phase", /./);
   } finally {
     await todo.cleanup();
   }

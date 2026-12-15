@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoOverflow, launchApp, openTaskRow, setLocaleTheme, testOmp } from "./launch.ts";
+import { expectNoOverflow, expectNoOverlap, launchApp, openTaskRow, setLocaleTheme, testOmp } from "./launch.ts";
 
 async function received(log: string): Promise<Record<string, unknown>[]> {
   const text = await readFile(log, "utf8").catch(() => "");
@@ -169,11 +169,13 @@ test("压缩一栏：圆环上有自动压缩刻度，构成里写在 85% 自动
     expect(compactBtn!.y).toBeLessThan(autoAt!.y + autoAt!.height);
     expect(compactBtn!.y + compactBtn!.height).toBeGreaterThan(autoAt!.y);
     expect(Math.abs(handoffBtn!.x + handoffBtn!.width - (section!.x + section!.width))).toBeLessThanOrEqual(1);
-    // 窄窗口、中英文下这一栏都不越界（英文放不下时按钮换到下一行）。
+    // 窄窗口、中英俄下这一栏都不越界、不互相压住（放不下时按钮换到下一行）。
     await page.setViewportSize({ width: 900, height: 900 });
     for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
       await expectNoOverflow(page.getByTestId("context-compaction"));
+      // 整个上下文弹层（构成表、压缩一栏、有用量时左边的按模型）里的文字和按钮互不压住。
+      await expectNoOverlap(page.locator(".ctx-pop"));
     }
     await setLocaleTheme(page, "zh-CN", "light");
     await page.getByTestId("context-compact").click();

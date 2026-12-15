@@ -400,6 +400,155 @@ export async function expectNoOverflow(container: Locator): Promise<void> {
   expect(offenders, "越界的元素").toEqual([]);
 }
 
+/**
+ * 断言 `container` 里看得见的东西互不重叠：每个可操作的元素（按钮、链接、输入框、开关、分段、下拉…）取它的边框盒，
+ * 每段文字按行取字形实际占的范围（Range.getClientRects，不含为 ⓘ 留的 padding），可操作元素里面的文字算它自己的。
+ * 两两之间相交超过 1px 就报。
+ * `expectNoOverflow` 只看有没有超出容器：一格的内容越过格子边界、压在旁边那格上（#39：关于页 omp-studio 的检查更新按钮
+ * 压住 omp 那格），整体仍在容器里，它看不出来。被裁剪的部分（祖先 overflow 不是 visible、省略号）不算。
+ */
+export async function expectNoOverlap(container: Locator): Promise<void> {
+  const offenders = await container.evaluate((root) => {
+    interface Rect {
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }
+    interface Node {
+      nodeType: number;
+      textContent: string | null;
+      parentElement: El | null;
+      childNodes: ArrayLike<Node>;
+    }
+    interface El extends Node {
+      tagName: string;
+      className: unknown;
+      children: ArrayLike<El>;
+      getAttribute(name: string): string | null;
+      matches(selector: string): boolean;
+      getBoundingClientRect(): Rect;
+    }
+    const g = globalThis as unknown as {
+      getComputedStyle(el: El): { overflowX: string; overflowY: string; position: string; visibility: string };
+      document: { createRange(): { selectNodeContents(node: Node): void; getClientRects(): ArrayLike<Rect> } };
+    };
+    const INTERACTIVE =
+      'button, a[href], input, select, textarea, [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="slider"], [role="tab"], [role="menuitem"]';
+    const top = root as unknown as El;
+    // 被祖先裁掉的部分不算：和每个 overflow 不是 visible 的祖先（含自己）求交，一直到容器。
+    const clip = (el: El | null, rect: Rect): Rect | null => {
+      // DOMRect 的字段是原型上的 getter，展开（{ ...rect }）拿不到，逐个取。
+      const out: Rect = { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      for (let node = el; node !== null; node = node === top ? null : node.parentElement) {
+        const style = g.getComputedStyle(node);
+        if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+        const box = node.getBoundingClientRect();
+        if (style.overflowX !== "visible") {
+          out.left = Math.max(out.left, box.left);
+          out.right = Math.min(out.right, box.right);
+        }
+        if (style.overflowY !== "visible") {
+          out.top = Math.max(out.top, box.top);
+          out.bottom = Math.min(out.bottom, box.bottom);
+        }
+      }
+      return out.right - out.left > 1 && out.bottom - out.top > 1 ? out : null;
+    };
+    const name = (el: El, text?: string) => {
+      const id = el.getAttribute("data-testid");
+      const cls =
+        typeof el.className === "string" && el.className !== "" ? `.${el.className.split(" ").join(".")}` : "";
+      return `${el.tagName.toLowerCase()}${id ? `[data-testid=${id}]` : ""}${cls}${text ? ` "${text.slice(0, 24)}"` : ""}`;
+    };
+    // owner：同一个元素 / 同一段文字的几块（一段文字的 getClientRects 可能给同一行好几个框）互相不比。
+    const atoms: { owner: number; label: string; rect: Rect }[] = [];
+    let owners = 0;
+    const visit = (el: El): void => {
+      if (el !== top) {
+        // 挂在别处的浮层（fixed）和藏起来的跳过；容器自己可以是 fixed（设置页整页就是一层 fixed）。
+        const style = g.getComputedStyle(el);
+        if (style.position === "fixed" || style.visibility === "hidden") return;
+      }
+      if (el !== top && el.matches(INTERACTIVE)) {
+        const rect = clip(el.parentElement, el.getBoundingClientRect());
+        if (rect !== null) atoms.push({ owner: owners++, label: name(el), rect });
+        return;
+      }
+      for (const child of Array.from(el.childNodes)) {
+        if (child.nodeType === 1) visit(child as El);
+        else if (child.nodeType === 3 && (child.textContent ?? "").trim() !== "") {
+          // 每一行文字各算一块：折行的文字整体的外框（getBoundingClientRect）会盖住末行后面紧跟的 ⓘ。
+          const range = g.document.createRange();
+          range.selectNodeContents(child);
+          const owner = owners++;
+          for (const line of Array.from(range.getClientRects())) {
+            const rect = clip(el, line);
+            if (rect !== null) atoms.push({ owner, label: name(el, (child.textContent ?? "").trim()), rect });
+          }
+        }
+      }
+    };
+    visit(top);
+    const found: string[] = [];
+    for (let i = 0; i < atoms.length; i++) {
+      for (let j = i + 1; j < atoms.length; j++) {
+        if (atoms[i]!.owner === atoms[j]!.owner) continue;
+        const a = atoms[i]!.rect;
+        const b = atoms[j]!.rect;
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (x > 1 && y > 1) found.push(`${atoms[i]!.label} × ${atoms[j]!.label}: ${Math.round(x)}×${Math.round(y)}px`);
+      }
+    }
+    return found;
+  });
+  expect(offenders, "互相重叠的元素").toEqual([]);
+}
+/**
+ * 断言 `target` 真的露在最上面：框的中心和四角往里一点的点，`elementFromPoint` 都落在它自己或它的后代上。
+ * `toBeVisible` / `toContainText` 看不出被祖先的 overflow 裁掉或被别的层盖住（#43：待办浮层被输入框上方展开动画的裁剪吃掉，
+ * 只剩阴影，旧用例照样过）。浮层要断言它的内容（如 `todo-popover`），不是外框：浮层可用高度被算成 0 时外框还在，内容全被它自己裁掉。
+ * 会等到成立（浮层有进入动画）。
+ */
+export async function expectOnTop(target: Locator, timeout = 5_000): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        target.evaluate((el) => {
+          interface Box {
+            left: number;
+            right: number;
+            top: number;
+            bottom: number;
+            width: number;
+            height: number;
+          }
+          interface El {
+            contains(other: unknown): boolean;
+            getBoundingClientRect(): Box;
+          }
+          const g = globalThis as unknown as { document: { elementFromPoint(x: number, y: number): unknown } };
+          const self = el as unknown as El;
+          const box = self.getBoundingClientRect();
+          if (box.width < 2 || box.height < 2) return [`框是 ${Math.round(box.width)}×${Math.round(box.height)}`];
+          const inset = Math.min(8, box.width / 4, box.height / 4);
+          const points: [number, number][] = [
+            [(box.left + box.right) / 2, (box.top + box.bottom) / 2],
+            [box.left + inset, box.top + inset],
+            [box.right - inset, box.top + inset],
+            [box.left + inset, box.bottom - inset],
+            [box.right - inset, box.bottom - inset],
+          ];
+          return points
+            .filter(([x, y]) => !self.contains(g.document.elementFromPoint(x, y)))
+            .map(([x, y]) => `(${Math.round(x)}, ${Math.round(y)}) 不是它`);
+        }),
+      { timeout, message: "被裁掉或盖住的点" },
+    )
+    .toEqual([]);
+}
+
 /** 断言：容器里每个 ⓘ（InfoTip）都和它前面那段标签文字的最后一行在同一行，不会单独掉到下一行。 */
 export async function expectInfoTipsOnLabelLine(container: Locator): Promise<void> {
   const offenders = await container.evaluate((root) => {

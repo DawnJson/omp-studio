@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { ProjectId, TaskId, TaskState, UpdateState } from "../../src/shared/ipc.ts";
 import { emptySessionToggles } from "../../src/shared/omp-output/toggles.ts";
-import { expectNoOverflow, launchApp, setLocaleTheme } from "./launch.ts";
+import { expectNoOverflow, expectNoOverlap, launchApp, setLocaleTheme } from "./launch.ts";
 
 test("关于页显示当前版本；开发版不检查更新（原因在灰着的按钮的悬停提示里）；omp-studio 右边的 GitHub 图标用系统浏览器打开项目仓库", async () => {
   const { version } = JSON.parse(await readFile(path.resolve(import.meta.dirname, "..", "..", "package.json"), "utf8"));
@@ -161,6 +161,73 @@ async function stubUpdate(app: App, update: UpdateState, tasks: TaskState[]): Pr
 }
 
 const installCalls = (app: App) => app.evaluate(() => Number(Reflect.get(globalThis, "__installs")));
+
+test('关于 → 版本：两格在各种更新状态、窄窗口、中英俄下互不压住（#39：俄语"已是最新"把 omp-studio 的检查更新按钮挤到 omp 那格上）', async () => {
+  const launched = await launchApp();
+  try {
+    const { app, page } = launched;
+    await page.waitForSelector("[data-testid=app-root]");
+    await stubUpdate(app, { ...updateIdle, phase: "up-to-date" }, []);
+    await page.reload();
+    await page.waitForSelector("[data-testid=app-root]");
+    // 用户自己装的 omp：这一格按钮最多（检查更新、升级、改由 omp-studio 管理）。
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send("studio:event:ompStatus", {
+        state: "ready",
+        source: { kind: "user_installed" },
+        path: "C:\\Users\\demo\\AppData\\Local\\omp\\omp.exe",
+        version: "19.6.1",
+        belowMinimum: false,
+        stagedUpdate: null,
+      });
+    });
+    await page.keyboard.press("Control+Comma");
+    await page.getByTestId("settings-nav-about").click();
+    await expect(page.getByTestId("omp-upgrade")).toBeVisible();
+
+    const states: UpdateState[] = [
+      { ...updateIdle, phase: "up-to-date" },
+      { ...updateIdle, phase: "error", error: "net" },
+      { ...updateIdle, latestVersion: "9.9.9", phase: "downloading", percent: 42 },
+      updateDownloaded,
+    ];
+    const middle = async (testId: string) => {
+      const box = (await page.getByTestId(testId).boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    // 字号 14 / 15 / 22（页面缩放 = 字号 / 15）× 宽 800（窗口最小宽）/ 960（#39 的复现）/ 1280：22pt、800 宽时内容区最窄。
+    const dpr = () => page.evaluate(() => (globalThis as unknown as { devicePixelRatio: number }).devicePixelRatio);
+    const baseDpr = await dpr();
+    for (const fontSize of [14, 15, 22]) {
+      await app.evaluate(({ BrowserWindow }, factor) => {
+        BrowserWindow.getAllWindows()[0]?.webContents.setZoomFactor(factor);
+      }, fontSize / 15);
+      await expect
+        .poll(async () => Math.round(((await dpr()) / baseDpr) * 100))
+        .toBe(Math.round((fontSize / 15) * 100));
+      for (const state of states) {
+        await app.evaluate(({ BrowserWindow }, next) => {
+          BrowserWindow.getAllWindows()[0]?.webContents.send("studio:event:updateState", next);
+        }, state);
+        const button = state.phase === "downloaded" ? "update-install" : "update-check";
+        for (const width of [800, 960, 1280]) {
+          await page.setViewportSize({ width, height: 752 });
+          for (const locale of ["ru", "en", "zh-CN"] as const) {
+            await setLocaleTheme(page, locale, "light");
+            await expect(page.getByTestId(button)).toBeVisible();
+            await expectNoOverlap(page.getByTestId("settings"));
+            await expectNoOverflow(page.getByTestId("about-info"));
+            await expectNoOverflow(page.getByTestId("omp-info"));
+            // spec §4.19：版本号、状态、按钮一行不折，按钮不掉到下一行（放不下时只截断状态）。
+            expect(Math.abs((await middle(button)) - (await middle("app-version")))).toBeLessThan(4);
+          }
+        }
+      }
+    }
+  } finally {
+    await launched.close();
+  }
+});
 
 test("更新下载好后侧栏出现新版本标签；有任务在进行时先确认，取消不安装，没有就直接安装；900 宽中英文不越界", async () => {
   const launched = await launchApp();

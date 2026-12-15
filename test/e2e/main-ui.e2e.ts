@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { t } from "../../src/shared/i18n/index.ts";
-import { expectNoOverflow, launchApp, setLocale, testOmp, type LaunchedApp } from "./launch.ts";
+import { expectNoOverflow, expectNoOverlap, launchApp, setLocale, testOmp, type LaunchedApp } from "./launch.ts";
 
 const fixture = "slash-status";
 
@@ -481,7 +481,7 @@ test("空状态、对话里的用量", async () => {
     // 点费用：居中的对话框（不是贴着按钮的浮层），标题"用量与额度"，没有页签：订阅额度和每日用量热力图在同一页，
     // 对话框大小固定；没有"去设置看全年"；Esc 关闭后焦点回到费用。
     await cost.click();
-    const overview = page.getByRole("dialog", { name: /用量与额度|Usage and quota/ });
+    const overview = page.getByRole("dialog", { name: /用量与额度|Usage and quota|Расход и лимиты/ });
     await expect(overview).toBeVisible();
     await expect(overview.getByRole("tablist")).toHaveCount(0);
     await expect(overview.getByRole("heading", { name: /用量与额度|Usage and quota/ })).toBeVisible();
@@ -667,11 +667,13 @@ test("空状态、对话里的用量", async () => {
     await expect.poll(async () => (await scrollMetrics(quotaScroll)).scrollTop).toBeGreaterThan(0);
     expect(await Promise.all(pinned.map((locator) => locator.boundingBox()))).toEqual(pinnedBefore);
     expect((await scrollMetrics(dialogBody)).scrollTop).toBe(0);
-    // 窄窗口（900 宽）中英文下内容都不越界。
+    // 窄窗口（900 宽）中英俄下内容都不越界、不互相压住。
     await page.setViewportSize({ width: 900, height: 600 });
-    await expectNoOverflow(overview);
-    await setLocale(page, "en");
-    await expectNoOverflow(overview);
+    for (const locale of ["zh-CN", "en", "ru"] as const) {
+      await setLocale(page, locale);
+      await expectNoOverflow(overview);
+      await expectNoOverlap(overview);
+    }
     await setLocale(page, "zh-CN");
     await page.setViewportSize({ width: 1200, height: 600 });
     // 没有额度账号：对话框高度跟内容走，最后一块（按模型）下面不留空。
@@ -765,7 +767,7 @@ test("用量对话框按模型：默认今天、花费多的在前；切时段�
     // 热力图在新任务页挂载时读一次：重载窗口让它读到上面的数据。
     await page.reload();
     await page.getByTestId("draft-composer").getByTestId("usage-cost").click();
-    const dialog = page.getByRole("dialog", { name: /用量与额度|Usage and quota/ });
+    const dialog = page.getByRole("dialog", { name: /用量与额度|Usage and quota|Расход и лимиты/ });
     const section = dialog.getByTestId("models-section");
     const period = section.getByTestId("usage-models-period");
     const rows = section.getByTestId("usage-model");
@@ -805,9 +807,11 @@ test("用量对话框按模型：默认今天、花费多的在前；切时段�
     await expect(section.getByTestId("usage-models-day")).toHaveCount(0);
     await dialog.locator('.usage-cell[data-date="2026-11-01"]').click();
     await expect(section.getByTestId("usage-models-empty")).toBeVisible();
-    await expectNoOverflow(dialog);
-    await setLocale(page, "en");
-    await expectNoOverflow(dialog);
+    for (const locale of ["zh-CN", "en", "ru"] as const) {
+      await setLocale(page, locale);
+      await expectNoOverflow(dialog);
+      await expectNoOverlap(dialog);
+    }
   } finally {
     await cleanup();
   }

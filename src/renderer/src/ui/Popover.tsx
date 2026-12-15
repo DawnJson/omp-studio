@@ -20,9 +20,16 @@ interface PopoverProps {
 /** 浮层离可见区域（最近的裁剪祖先，一般是主区面板）边缘至少留这么多。 */
 const edge = 8;
 
-/** 最近的会裁剪内容的祖先（overflow 不是 visible）；没有就是窗口。 */
+/** 正在展开 / 收起的 Reveal：只在动画那一下裁剪（ui/Reveal.tsx）。 */
+const TRANSIENT_CLIP = ".reveal[data-phase] > .reveal-inner";
+
+/**
+ * 最近的会裁剪内容的祖先（overflow 不是 visible）；没有就是窗口。
+ * 动画中的 Reveal 不算：按它量，向上弹的浮层可用高度是 0，动画放完裁剪没了、尺寸没变，浮层也不再重新摆放，一直只剩阴影（#43）。
+ */
 function clipRect(el: HTMLElement): DOMRect {
   for (let node = el.parentElement; node; node = node.parentElement) {
+    if (node.matches(TRANSIENT_CLIP)) continue;
     const style = getComputedStyle(node);
     if (style.overflowX !== "visible" || style.overflowY !== "visible") return node.getBoundingClientRect();
   }
