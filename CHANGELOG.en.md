@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-15
+
 ### Added
 
 - Subagents and background jobs mentioned in answers show as chips with a live status icon; clicking one opens its thread.
