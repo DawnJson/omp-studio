@@ -56,7 +56,7 @@ npm run release -- <版本>
 (unset GITHUB_TOKEN; node scripts/close-fixed-issues.ts <版本>)
 ```
 
-它找上一个 tag 到这个 tag 之间提交标题里的 `#N`，还开着的 issue 回复一句"v<版本> 已修复。Fixed in v<版本>."再关掉；PR 和已关闭的跳过。回复只这一句（仓库所有者 2026-11-24 定：要精简）。
+它找上一个 tag 到这个 tag 之间 main 自己的提交（`--first-parent`，合进来的 PR 里贡献者的提交不算）标题里的 `(#N)`，还开着的 issue 回复一句"v<版本> 已修复。Fixed in v<版本>."再关掉；PR 和已关闭的跳过。回复只这一句（仓库所有者 2026-11-24 定：要精简）。
 
 ## 5. 确认 mac 和 Linux 构建
 
