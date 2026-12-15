@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-15
+
 ### Added
 
 - Settings → Advanced now has Russian labels, descriptions, categories and sections, with search in Russian.
