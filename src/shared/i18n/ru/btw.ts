@@ -11,7 +11,7 @@ export const btw = {
   close: "Закрыть окно вопроса",
   newTopic: "Новая тема",
   copyAnswer: "Копировать ответ",
-  topics: "Темы отдельных вопросов",
+  topics: "Обсуждения",
   "status.running": "Агент отвечает…",
   "status.cancelled": "Отменено",
   "status.error": "Ошибка",

@@ -3,8 +3,8 @@ import type { omp as en } from "../en/omp.ts";
 
 export const omp = {
   finding: "Поиск omp…",
-  "source.other": "управляет {name}",
-  "source.studio": "управляет omp-studio",
+  "source.other": "под управлением {name}",
+  "source.studio": "под управлением omp-studio",
   "source.user": "установлен вами",
   downloading: "Загрузка omp {version}…",
   "downloading.latest": "Поиск последней версии…",
@@ -31,7 +31,7 @@ export const omp = {
   "takeover.whereVersion": "Путь: {path} · {version}",
   "takeover.yes": "Управлять через Studio",
   "takeover.confirmTitle": "Разрешить Studio управлять omp?",
-  "takeover.switch": "Передать управление в Studio",
+  "takeover.switch": "Передать управление Studio",
   "takeover.no": "Отмена",
   "takeover.keep": "Использовать мою копию omp",
   "takeover.declined": "Этот способ установки пока не поддерживается.",

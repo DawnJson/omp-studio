@@ -21,7 +21,7 @@ export const board = {
   todoActions: "Действия с пунктом «{name}»",
   todoStart: "Начать",
   todoDone: "Отметить выполненным",
-  todoDrop: "Отказаться от выполнения",
+  todoDrop: "Отметить отменённым",
   todoRemove: "Удалить",
   todoAdd: "Добавить пункт",
   todoAddText: "Новый пункт",

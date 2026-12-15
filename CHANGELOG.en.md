@@ -12,7 +12,7 @@ How to write it:
 
 ### Changed
 
-- The Russian interface uses the original English names for named themes and reasoning levels.
+- The Russian interface clarifies permissions, session sharing, Git actions and usage estimates, and uses the original English theme names and reasoning levels.
 
 ## [0.15.2] - 2026-12-14
 
