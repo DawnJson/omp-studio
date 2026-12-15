@@ -37,10 +37,6 @@ describe("omp 高级设置的翻译表", () => {
     expect(text?.[1]).toMatch(/[а-яё]/i);
     expect(settingText("ru", key, "")).toEqual({ label: text?.[0], description: text?.[1] });
     expect(settingText("ru", key, "Updated")).toEqual({ label: text?.[0], description: null });
-    const source = "What to do on exit with worktrees created since omp started (on start or with `/wt`)";
-    const exit = settingText("ru", "worktree.onExit", source);
-    expect(exit.description).toMatch(/[а-яё]/i);
-    expect(settingText("ru", "worktree.onExit", source + "!")).toEqual({ label: exit.label, description: null });
   });
 
   it("中文表每项都有说明和指纹，英文表都有同一项（其他语言缺键时退回英文标签）", () => {

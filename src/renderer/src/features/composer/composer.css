@@ -668,19 +668,24 @@ button.usage-context:hover,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 模型名过长时省略，费用留在同一行（不随 .ctx-head 换行）。 */
+.mb-model-head {
+  flex-wrap: nowrap;
+}
+.mb-model-head > .ctx-num {
+  flex: none;
+}
+/* 两列对齐；标签长（俄语）时在自己的格子里换行，数字不被挤走。 */
 .mb-grid {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--space-4);
   row-gap: var(--space-0-5);
   margin: 0;
 }
 .mb-grid > div {
   display: flex;
-  flex: 1 1 max-content;
   align-items: baseline;
-  min-width: calc(50% - var(--space-1));
-  max-width: 100%;
   justify-content: space-between;
   column-gap: var(--space-1);
 }

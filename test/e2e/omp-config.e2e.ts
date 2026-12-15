@@ -45,10 +45,12 @@ test("纯键盘：Tab 到开关，空格切换，保存后恢复默认图标出�
     const { page } = launched;
     await search(page, "compaction.idleEnabled");
     const toggle = page.getByTestId("cfg-compaction.idleEnabled").getByRole("switch");
+    // 默认值随 omp 版本变（19.6.1 起是 true），按当前值断言翻转。
+    const before = await configValue(page, "compaction.idleEnabled");
     await toggle.focus();
     await page.keyboard.press("Space");
     await expect(page.getByTestId("cfg-compaction.idleEnabled-reset")).toBeVisible({ timeout: 10_000 });
-    expect(await configValue(page, "compaction.idleEnabled")).toBe(true);
+    expect(await configValue(page, "compaction.idleEnabled")).toBe(before !== true);
   } finally {
     await launched.close();
     await rm(agentDir, { recursive: true, force: true });
@@ -138,14 +140,18 @@ test("自定义下拉：键盘 ↑↓ 选择、首字母跳转、Esc 只关弹�
     // retry.fallbackOn 的三个值有了短的中文名后变成分段控件；换一个选项多、值没有翻译的键。
     await search(page, "edit.mode");
     const combo = page.getByTestId("cfg-edit.mode").getByRole("combobox");
+    // 默认值随 omp 版本变（19.6.1 起是 sloppy）：弹层从当前值开始，下移一项就是列表里的下一个。
+    const before = await configValue(page, "edit.mode");
     await combo.focus();
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("listbox")).toBeVisible();
+    const options = (await page.getByRole("listbox").getByRole("option").allTextContents()).map((s) => s.trim());
+    const next = options[options.indexOf(String(before)) + 1];
+    expect(next).toBeDefined();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("listbox")).toHaveCount(0);
-    // omp 默认 hashline，弹层从当前值开始：下移一项是 patch。
-    await expect.poll(() => configValue(page, "edit.mode"), { timeout: 10_000 }).toBe("patch");
+    await expect.poll(() => configValue(page, "edit.mode"), { timeout: 10_000 }).toBe(next);
     // 首字母跳转到 replace；Esc 关掉弹层但没有退出设置页。
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("r");
