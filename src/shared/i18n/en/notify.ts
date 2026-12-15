@@ -3,7 +3,7 @@ import type { notify as zhCN } from "../zh-CN/notify.ts";
 
 export const notify = {
   title: "{project} · {task}",
-  "body.gate": "Needs your confirmation: {title}",
+  "body.gate": "Waiting for you: {title}",
   "body.done": "Finished",
   "body.error": "Failed",
   "tray.name": "omp-studio",

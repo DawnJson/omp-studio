@@ -2,7 +2,7 @@ import type { MessageEntry } from "../index.ts";
 import type { toast as zhCN } from "../zh-CN/toast.ts";
 
 export const toast = {
-  needsYou: "{task} needs your confirmation",
+  needsYou: "{task} is waiting for you",
   view: "View",
   dismiss: "Dismiss",
   exported: "Exported {name}",

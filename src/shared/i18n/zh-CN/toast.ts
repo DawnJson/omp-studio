@@ -1,7 +1,7 @@
 import type { MessageEntry } from "../index.ts";
 
 export const toast = {
-  needsYou: "{task} 需要你确认",
+  needsYou: "{task} 等你处理",
   view: "查看",
   dismiss: "关闭通知",
   exported: "已导出 {name}",

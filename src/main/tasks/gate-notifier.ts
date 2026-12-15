@@ -1,4 +1,4 @@
-// "等你确认"系统通知（决策 8）：任务进入 needs_you、窗口没有焦点、omp 的 `ask.notify` 为 on 时发一条。
+// "等你处理"系统通知（决策 8）：任务进入 needs_you（提问、审批、omp 弹框都算）、窗口没有焦点、omp 的 `ask.notify` 为 on 时发一条。
 // 窗口隐藏在托盘（或最小化）时，任务跑完 / 出错也发一条（分别看 omp 的 `completion.notify` / `error.notify`）：用户看不到窗口，只能靠通知知道；窗口可见时不发，侧栏已经有完成点。
 // 任务正常跑完一轮时，"完成提示音"开着就响一声（窗口可见也响：用户可能在看别的任务或别的程序）。
 // 同一次等待只通知一次：状态没离开 needs_you 时（第二个门到达）不重复；回到别的状态后再次进入才算新的一次。
@@ -24,7 +24,7 @@ export interface GateNotifierDeps {
   onClick(taskId: TaskId): void;
 }
 
-/** 通知正文里的"要确认什么"：门标题（提问的问题、审批的"Allow tool: …"）的第一行。 */
+/** 通知正文里的"要处理什么"：门标题（提问的问题、审批的"Allow tool: …"）的第一行。 */
 export function dialogSummary(dialog: DialogRequest): string {
   return dialog.title.split(/\r?\n/)[0]?.trim() ?? "";
 }

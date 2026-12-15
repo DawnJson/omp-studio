@@ -87,7 +87,7 @@ export const ompcfg = {
 
   "tools.approvalMode.label": "Tool approval mode",
   "tools.approvalMode.desc":
-    "Always ask: only read-only tools run. Ask and remember: file reads ask too. Write: reads and edits run. Yolo: everything runs",
+    "Always ask: only read-only tools run. Ask and remember: file reads ask too. Write: reads, edits and MCP tools run. Yolo: everything runs",
   "tools.approval.label": "Per-tool approval policy",
   "tools.approval.desc": "JSON object: tool name to allow, prompt or deny. Applies in every approval mode",
   "tools.format.label": "Tool call format",

@@ -71,7 +71,7 @@ omp 的计划模式由 ⌥⇧P 切换(§17,studio 转发)。设置 → "Subagent
 
 ## 12. 系统通知
 
-`GateNotifier` 的 `Notification.show` 在主进程里打桩后观察(没有看系统通知中心):窗口聚焦时 ask 到来 = 不发;`BrowserWindow.hide()` 后任务跑完 = `{title:"proj dir · <任务标题>", body:"Finished"}`;隐藏时 ask 到来 = `body:"Needs your confirmation: <问题>"`。系统层面的 toast 是否真的出现没有验证。
+`GateNotifier` 的 `Notification.show` 在主进程里打桩后观察(没有看系统通知中心):窗口聚焦时 ask 到来 = 不发;`BrowserWindow.hide()` 后任务跑完 = `{title:"proj dir · <任务标题>", body:"Finished"}`;隐藏时 ask 到来 = `body:"Waiting for you: <问题>"`。系统层面的 toast 是否真的出现没有验证。
 
 ## 13. Agent Hub 的 Kill
 

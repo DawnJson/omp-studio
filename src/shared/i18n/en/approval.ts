@@ -9,7 +9,7 @@ export const approval = {
   yolo: "Yolo",
   "desc.alwaysAsk": "Reads run automatically; asks before edits and commands",
   "desc.alwaysAskCached": "Asks before reads, edits and commands; can remember approvals",
-  "desc.write": "Reads and edits run automatically; asks before commands",
+  "desc.write": "Reads, edits and MCP tools run automatically; asks before commands",
   "desc.yolo": "Never asks before reads, edits or commands; subagents too",
   sourceProject: "project config",
   sourceGlobal: "global config",

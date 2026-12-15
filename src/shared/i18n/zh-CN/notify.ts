@@ -2,7 +2,7 @@ import type { MessageEntry } from "../index.ts";
 
 export const notify = {
   title: "{project} · {task}",
-  "body.gate": "需要你确认：{title}",
+  "body.gate": "等你处理：{title}",
   "body.done": "已完成",
   "body.error": "出错了",
   "tray.name": "omp-studio",

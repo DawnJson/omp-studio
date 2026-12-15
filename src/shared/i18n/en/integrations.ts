@@ -110,7 +110,7 @@ export const integrations = {
   "memory.clear": "Clear",
   "memory.clear.title": "Clear this project's memory?",
   "memory.clear.body":
-    "Deletes this project's memory data; this cannot be undone. With Hindsight only local state is cleared, not the server bank.",
+    "Deletes this project's Mnemopi memory and the shared global bank every project recalls from (with Global scope, all projects' memory). This cannot be undone. With Hindsight only local state is cleared, not the server bank.",
   "memory.cleared": "Memory cleared",
   "memory.note": "Building memory calls a model and may cost money",
 

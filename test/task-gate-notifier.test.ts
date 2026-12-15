@@ -47,7 +47,7 @@ describe("等你确认的系统通知", () => {
   it("进入 needs_you 且窗口没有焦点时发一条，标题带项目和任务名，正文是审批首行；点击回到该任务", async () => {
     const { notifier, shown, clicked } = setup();
     await notifier.onState(state("needs_you"));
-    expect(shown).toEqual([{ title: "demo · 修 bug", body: "需要你确认：Allow tool: bash" }]);
+    expect(shown).toEqual([{ title: "demo · 修 bug", body: "等你处理：Allow tool: bash" }]);
     expect(clicked).toEqual(["t1"]);
   });
 
@@ -159,7 +159,7 @@ describe("等你确认的系统通知", () => {
     await notifier.onState(state("idle", { lastTurn: done }));
     await notifier.onState(state("running", { lastTurn: done }));
     await notifier.onState(state("idle", { lastTurn: done }));
-    expect(shown.map((item) => item.body)).toEqual(["出错了: boom", "需要你确认：Allow tool: bash", "已完成"]);
+    expect(shown.map((item) => item.body)).toEqual(["出错了: boom", "等你处理：Allow tool: bash", "已完成"]);
     expect(sounds).toHaveLength(0);
   });
 
@@ -204,7 +204,7 @@ describe("等你确认的系统通知", () => {
     await ask.notifier.onState(state("idle", { lastTurn: { status: "completed", endedAt: 1 } }));
     await ask.notifier.onState(state("running"));
     await ask.notifier.onState(state("error"));
-    expect(ask.shown.map((item) => item.body)).toEqual(["需要你确认：Allow tool: bash"]);
+    expect(ask.shown.map((item) => item.body)).toEqual(["等你处理：Allow tool: bash"]);
 
     const completion = setup({ notifyEnabled: only("completion") });
     await completion.notifier.onState(state("needs_you"));

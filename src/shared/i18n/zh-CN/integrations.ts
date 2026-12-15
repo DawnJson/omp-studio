@@ -108,7 +108,8 @@ export const integrations = {
   "memory.emptyOutput": "（omp 没有输出）",
   "memory.clear": "清空",
   "memory.clear.title": "清空这个项目的记忆？",
-  "memory.clear.body": "会删除这个项目的记忆数据，无法撤销。Hindsight 只清本地状态，不删服务器上的库。",
+  "memory.clear.body":
+    "会删除这个项目的 Mnemopi 记忆，以及所有项目共用的全局库（范围为全局时就是所有项目的记忆），无法撤销。Hindsight 只清本地状态，不删服务器上的库。",
   "memory.cleared": "记忆已清空",
   "memory.note": "生成记忆会调用模型，可能产生费用",
 

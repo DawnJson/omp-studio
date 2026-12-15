@@ -2,7 +2,7 @@ import type { MessageEntry } from "../index.ts";
 import type { toast as en } from "../en/toast.ts";
 
 export const toast = {
-  needsYou: "Задача «{task}» ждёт подтверждения",
+  needsYou: "Задача «{task}» ждёт вас",
   view: "Открыть",
   dismiss: "Закрыть уведомление",
   exported: "Экспортировано: {name}",

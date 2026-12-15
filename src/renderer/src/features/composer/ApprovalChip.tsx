@@ -1,5 +1,5 @@
 // 审批模式胶囊（spec 5.8）：显示和修改的都是 omp 自己的 tools.approvalMode（按项目目录解析：项目配置盖过全局，见 use-approval-mode.ts），
-// omp-studio 不另存、启动时不传 --approval-mode。omp 的审批模式在进程启动时读一次：改了之后新启动的任务生效，已在运行的任务要重启。
+// omp-studio 不另存、启动时不传 --approval-mode。omp 的审批模式在进程启动时读一次：omp 交互进程监听 config.yml，改了之后正在运行的任务也生效（omp 19.6.1 源码）。
 // 胶囊 = 图标 + 模式名（ui-chip，全自动用 warning 色；还没读到模式时图标 + 骨架条，不写假的省略文字）；点开是选择菜单（ui/MenuList，
 // 当前项只靠 ✓，每档的说明放悬停提示，不写第二行）；切到全自动先出行内确认（Popover kind="confirm"，危险样式按钮）。
 import { reportError } from "../../ui/errors.ts";

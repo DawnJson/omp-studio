@@ -88,7 +88,8 @@ export const ompcfg = {
   "defaultThinkingLevel.desc": "",
 
   "tools.approvalMode.label": "工具审批模式",
-  "tools.approvalMode.desc": "总是询问：只放行只读工具；询问并记住：读文件也问；自动写入：读写自动；全自动：全部放行",
+  "tools.approvalMode.desc":
+    "总是询问：只放行只读工具；询问并记住：读文件也问；自动写入：读写和 MCP 工具自动；全自动：全部放行",
   "tools.approval.label": "按工具的审批策略",
   "tools.approval.desc": "JSON 对象：工具名对应 allow、prompt 或 deny，任何审批模式下都生效",
   "tools.format.label": "工具调用格式",

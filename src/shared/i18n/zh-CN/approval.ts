@@ -8,7 +8,7 @@ export const approval = {
   yolo: "全自动",
   "desc.alwaysAsk": "读取自动；写入和执行前询问",
   "desc.alwaysAskCached": "读取、写入和执行前都询问；可记住批准",
-  "desc.write": "读取和写入自动；执行命令前询问",
+  "desc.write": "读取、写入和 MCP 工具自动；执行命令前询问",
   "desc.yolo": "读取、写入和执行命令都不询问；Subagent 也一样",
   sourceProject: "项目配置",
   sourceGlobal: "全局配置",
