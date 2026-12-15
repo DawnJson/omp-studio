@@ -3,16 +3,17 @@
 // 依据是 omp 18.12.6 的实测录制（fixtures/tsp/login-*.jsonl，test/tsp-login-flow.test.ts 逐帧验证）：
 // - 登录窗是 layer 里的 modal `overlay`，role `omp.overlay.login`；输入步骤（企业域名、区域、粘贴授权码）里有 `input` 节点，
 //   设备码步骤里有 `omp.login.code`（带 `href` = 设备码）、`omp.login.url`、`omp.btn` 的 open / copy 动作。
-// - 取消（Cancel 按钮、Esc）：登录窗和输入框一起被删，status toast 变成 "Login cancelled"（`set` 已有的 toast 节点，不是新增）。
+// - 取消（Cancel 按钮、Esc）：登录窗和输入框一起被删，omp 回一句 "Login cancelled"（18.12.6 是 `set` 已有的 toast 节点；
+//   19.x 的状态句是 notice 行，统一经 command-reply.ts 读）。
 // - 失败：同一帧里 main 末尾多一个 text，文字 "Error: Login failed: <原因>"（omp 的 `showError`），登录窗被删。
 // - 成功：omp 在 main 里 `present` 一行 "<图标> Successfully logged in to <provider>[ as <账号>]" 再关登录窗；凭据在那之前已经写进 agent.db。
 //   **成功的帧没有实测**（没有真实账号），文字出自 omp 18.12.6 源码 `selector-controller.ts`。
 // role 和文字都是 omp 自己的，不在 TSP 规范里：omp 改了这条规则就失效，所以判断集中在这里。
+import { commandReplies } from "./command-reply.ts";
 import { liveSurfaces, nodeRole, plainText, treeNodes, type TspDocument } from "./document.ts";
 
 /** 登录窗（overlay）的 role；omp 用 `omp.overlay.<名字>` 命名所有模态窗。 */
 const LOGIN_OVERLAY_ROLE = "omp.overlay.login";
-const STATUS_TOAST_ROLE = "omp.toast.status";
 const SUCCESS_PATTERN = /Successfully logged in to\b/;
 const FAILED_PATTERN = /Login failed:\s*([\s\S]*)$/;
 const CANCELLED_TEXT = "Login cancelled";
@@ -29,14 +30,11 @@ export type LoginFlowState =
 /** 一个 `/login` 会话的文档里现在是什么状态。结果优先于"登录窗开着"：结果文字和登录窗被删在同一帧，成功时文字还可能早一帧。 */
 export function deriveLoginFlow(doc: TspDocument): LoginFlowState {
   let running = false;
-  let cancelled = false;
   let failed: string | null = null;
   for (const surface of liveSurfaces(doc)) {
     for (const node of treeNodes(surface)) {
       const role = nodeRole(node);
       if (node.k === "overlay" && role !== null && role.startsWith(LOGIN_OVERLAY_ROLE)) running = true;
-      else if (node.k === "toast" && role === STATUS_TOAST_ROLE)
-        cancelled ||= plainText(node).trim() === CANCELLED_TEXT;
       else if (node.k === "text") {
         const text = plainText(node);
         if (SUCCESS_PATTERN.test(text)) return { kind: "success" };
@@ -46,6 +44,7 @@ export function deriveLoginFlow(doc: TspDocument): LoginFlowState {
     }
   }
   if (failed !== null) return { kind: "failed", message: failed };
-  if (cancelled) return { kind: "cancelled" };
+  // 登录用的是只跑这一条 `/login` 的进程，文档里不会有更早的同一句。
+  if (commandReplies(doc).some((reply) => reply.text.trim() === CANCELLED_TEXT)) return { kind: "cancelled" };
   return running ? { kind: "running" } : { kind: "idle" };
 }

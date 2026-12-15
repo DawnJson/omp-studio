@@ -14,6 +14,16 @@ How to write it:
 
 - Settings → Advanced now has Russian labels, descriptions, categories and sections, with search in Russian.
 
+## [0.15.2] - 2026-12-14
+
+### Added
+
+- The Advisor row in the session toggles menu has a button that opens the model picker straight at the advisor's model.
+
+### Fixed
+
+- With omp 19, session toggles (Advisor, Extended context, Skill listing, Computer use, Browser window) failed with "omp did not confirm" and stayed as they were, so the advisor could not be turned on or off; starting or completing a todo and pausing or resuming a goal timed out the same way, and `/jobs kill` with a wrong job id looked like it succeeded. They all work again, and when omp refuses, its own message is shown.
+
 ## [0.15.1] - 2026-12-13
 
 ### Fixed

@@ -17,7 +17,7 @@ import {
   findComposerEditor,
   findTreePicker,
   findTreeLabelInput,
-  hasNavigatedToast,
+  hasNavigated,
   userCardFromEnd,
 } from "../src/shared/tsp/session-tree.ts";
 import { focusIndexFromEnd } from "../src/renderer/src/features/conversation/tree-focus.ts";
@@ -212,7 +212,7 @@ describe("omp 18.12.5 的 /tree 录制（fixtures/tsp/session-tree.jsonl）", ()
         expect(picker.current).toEqual(["d28e91a6"]);
         expect(picker.id).toBe("s.^picker");
       }
-      if (pickerSeen && picker === null && hasNavigatedToast(doc)) navigated = true;
+      if (pickerSeen && picker === null && hasNavigated(doc, new Set())) navigated = true;
       const editor = findComposerEditor(doc);
       if (pickerSeen && picker === null && editor?.text === "Reply with exactly: BETA. No tools.") {
         prefilled = true;

@@ -11,6 +11,7 @@ export const toggles = {
   "extendedContext.hint": "Larger context window; pricier on some models",
   computer: "Computer use",
   advisor: "Advisor",
+  "advisor.pick": "Choose the advisor model",
   browser: "Browser window",
   "browser.visible": "Visible",
   "browser.headless": "Background",

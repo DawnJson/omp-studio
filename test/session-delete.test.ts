@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { parseSessionLease } from "../src/main/history/session-lease.ts";
 import { isMissingFileError } from "../src/main/tasks/session-file-missing.ts";
 import { applyMessage, createDocument } from "../src/shared/tsp/document.ts";
-import { errorLines, warningLines } from "../src/shared/tsp/error-lines.ts";
+import { commandReplies } from "../src/shared/tsp/command-reply.ts";
+import { errorLines } from "../src/shared/tsp/error-lines.ts";
 
 describe("omp session lease --json", () => {
   it("id 在 held 里 = 被占着；在 unknown 里或都不在 = 没被占着（omp 18.18.6 实测形状）", () => {
@@ -52,7 +53,7 @@ describe("omp 的警告行", () => {
         ],
       },
     } as never);
-    expect([...warningLines(doc).values()]).toEqual(["Exit vibe mode first."]);
+    expect(commandReplies(doc)).toEqual([{ key: "s:1/z", tone: "warning", text: "Exit vibe mode first." }]);
     expect(errorLines(doc).size).toBe(0);
   });
 });

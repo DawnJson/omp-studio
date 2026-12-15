@@ -15,6 +15,7 @@
 | `/todo bogus` | — | `Error: Unknown /todo verb "bogus".` + 用法清单 |
 
 - 成功是 `omp.toast.status`，失败是 main 里新增的 `Error: ` 文字行（无 toast）：`shared/tsp/error-lines.ts`，`TspRunner.runTodoCommand` 二者择一。
+- omp 19.6.1 实测：`append` / `start` / `done` / `rm` 成功时**不说话**，只改 HUD 待办（`omp.hud.todo`）；失败是 `omp.notice.error` 行。所以 `runTodoCommand` 以"新回话或 HUD 待办变了"为结局（`shared/tsp/command-reply.ts`，`fixtures/tsp/status-replies-19.jsonl`）。
 - `append` 按空白切词（`"…"` 内不切，`\` 转义）：只有一个词时是任务，多词时第一个词是阶段。所以 TaskCommand 把阶段和任务都加引号。
 - 全部做完 / 放弃后 HUD 阶段带 `collapsed:true`，条目状态 `done` / `dropped`；阶段标题在出现第二个阶段后才带罗马数字。
 - 备注：HUD 条目 `note` = `notes.at(-1)`（omp 19.2.1 `ui/dock/todo.tsx`，读源码）；18.12.6 的 todo 工具和 `/todo` 都不写 notes，没录到带备注的真实帧，单测用真实帧形状 + 补 `note`。

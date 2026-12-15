@@ -1,3 +1,4 @@
+import type { Locale } from "../src/shared/ipc.ts";
 import { describe, expect, it } from "vitest";
 import { descriptionFingerprint, settingTables, settingText } from "../src/shared/i18n/omp-settings/index.ts";
 
@@ -23,13 +24,9 @@ describe("omp 高级设置的翻译表", () => {
 
   it("没有表的语言用英文标签和 omp 原文；表里没有的键没有标签", () => {
     const key = Object.keys(en)[0] ?? "";
-    const saved = settingTables.ru;
-    try {
-      Reflect.deleteProperty(settingTables, "ru");
-      expect(settingText("ru", key, "anything")).toEqual({ label: en[key]?.[0], description: null });
-    } finally {
-      if (saved) Object.assign(settingTables, { ru: saved });
-    }
+    // 模拟尚无翻译表的语言，保留共享表不变。
+    const missingLocale = "test-missing" as Locale;
+    expect(settingText(missingLocale, key, "anything")).toEqual({ label: en[key]?.[0], description: null });
     expect(settingText("zh-CN", "brandNewSetting", "")).toEqual({ label: null, description: null });
   });
 

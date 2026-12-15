@@ -207,6 +207,16 @@ test("会话开关：默认值补位；切换发 /命令，omp 的 toast 回来�
       "/browser headless",
       "/prewalk",
     ]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("model-picker")).toHaveCount(0);
+
+    // 顾问一行的图标按钮：关掉菜单，打开模型选择器的角色范围、只列 advisor 角色（#38：开了顾问找不到在哪选模型）。
+    await page.getByTestId("toggles-button").click();
+    await page.getByTestId("toggle-advisor-model").click();
+    await expect(page.getByTestId("toggle-skillful")).toHaveCount(0);
+    await expect(page.getByTestId("model-picker")).toBeVisible();
+    await expect(page.getByTestId("model-role-option")).toHaveCount(1);
+    await expect(page.getByTestId("model-role-option")).toContainText(/顾问|Advisor|advisor/);
   } finally {
     await cleanup();
   }

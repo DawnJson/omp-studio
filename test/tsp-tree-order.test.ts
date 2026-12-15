@@ -21,13 +21,13 @@ import {
   findComposerCard,
   findComposerTargets,
   findPicker,
-  statusToastTexts,
 } from "../src/shared/tsp/composer-state.ts";
+import { commandReplies } from "../src/shared/tsp/command-reply.ts";
 import { deriveContextCompaction } from "../src/shared/tsp/context-compaction.ts";
 import { findContextReport } from "../src/shared/tsp/context-report.ts";
 import { applyMessage, createDocument, type DocSurface, type TspDocument } from "../src/shared/tsp/document.ts";
 import { foreignEditorText } from "../src/shared/tsp/editor-prefill.ts";
-import { errorLines, newErrorLine, warningLines } from "../src/shared/tsp/error-lines.ts";
+import { errorLines, newErrorLine } from "../src/shared/tsp/error-lines.ts";
 import { kbdChordsIn } from "../src/shared/tsp/forward-keys.ts";
 import { findMessageTarget, hasBlockingPanel } from "../src/shared/tsp/gate.ts";
 import { findGoalDropPrompt } from "../src/shared/tsp/goal.ts";
@@ -41,7 +41,7 @@ import {
   findSummaryPicker,
   findTreeLabelInput,
   findTreePicker,
-  hasNavigatedToast,
+  hasNavigated,
 } from "../src/shared/tsp/session-tree.ts";
 import { deriveTaskStatus, hasRunningWork } from "../src/shared/tsp/task-status.ts";
 import { deriveTodoPhases } from "../src/shared/tsp/todos.ts";
@@ -74,12 +74,11 @@ const PROBES: Record<string, (doc: TspDocument) => unknown> = {
   deriveComposerInfo,
   findComposerTargets,
   findPicker,
-  statusToastTexts,
+  commandReplies,
   deriveContextCompaction,
   findContextReport,
   foreignEditorText,
   errorLines: (doc) => [...errorLines(doc)],
-  warningLines: (doc) => [...warningLines(doc)],
   newErrorLine: (doc) => newErrorLine(doc, new Map()),
   kbdChordsIn: (doc) => sorted(kbdChordsIn(doc)),
   hasBlockingPanel,
@@ -97,7 +96,7 @@ const PROBES: Record<string, (doc: TspDocument) => unknown> = {
   findTreePicker,
   findSummaryPicker,
   findComposerEditor,
-  hasNavigatedToast,
+  hasNavigated: (doc) => hasNavigated(doc, new Set()),
   findTreeLabelInput,
   deriveTaskStatus,
   hasRunningWork,

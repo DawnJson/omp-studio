@@ -1,4 +1,4 @@
-// TspRunner 每应用一条 TSP 消息都要推导的几项里，有五项要把活 surface 的全部节点扫一遍（待办 HUD、状态 toast 文字、
+// TspRunner 每应用一条 TSP 消息都要推导的几项里，有五项要把活 surface 的全部节点扫一遍（待办 HUD、omp 的回话、
 // 旁路提问弹窗、还在跑的工具 / 子代理、已完成的子代理）。对话越长扫得越多，而流式输出的绝大多数消息只改正文节点、和这几项无关。
 // 这里按消息的 ApplyResult.changed 判断相关节点有没有变（NodeWatch），没变就直接给上一次的结果，变了才重扫。
 // 各项只读：活 surface（o / x 才变）里某些 kind 的节点自己的记录；旁路提问的弹窗和便签另读整棵子树（答案流式追加在很深的 md 里），
@@ -13,7 +13,7 @@ import {
   type BtwNote,
   type BtwView,
 } from "../../shared/tsp/btw.ts";
-import { statusToastTexts } from "../../shared/tsp/composer-state.ts";
+import { REPLY_NODE_DEPS, commandReplies, type CommandReply } from "../../shared/tsp/command-reply.ts";
 import type { ApplyResult, TspDocMessage, TspDocument } from "../../shared/tsp/document.ts";
 import { NodeWatch } from "../../shared/tsp/node-watch.ts";
 import { hasRunningWork } from "../../shared/tsp/task-status.ts";
@@ -23,12 +23,12 @@ import type { TodoPhase } from "../../shared/omp-wire/rpc-wire.generated.ts";
 export class TspDocScans {
   readonly document: TspDocument;
   readonly #todoWatch: NodeWatch;
-  readonly #toastWatch: NodeWatch;
+  readonly #replyWatch: NodeWatch;
   readonly #workWatch: NodeWatch;
   readonly #btwWatch: NodeWatch;
   // undefined = 相关节点变过，下次读时重扫。
   #todoPhases: TodoPhase[] | undefined;
-  #toastTexts: string[] | undefined;
+  #replies: CommandReply[] | undefined;
   #btwView: BtwView | null | undefined;
   #btwNotes: BtwNote[] | undefined;
   #runningWork: boolean | undefined;
@@ -39,7 +39,7 @@ export class TspDocScans {
   constructor(document: TspDocument) {
     this.document = document;
     this.#todoWatch = new NodeWatch(document, { kinds: ["checklist"] });
-    this.#toastWatch = new NodeWatch(document, { kinds: ["toast"] });
+    this.#replyWatch = new NodeWatch(document, REPLY_NODE_DEPS);
     this.#workWatch = new NodeWatch(document, { kinds: ["tool", "agent"] });
     this.#btwWatch = new NodeWatch(document, { kinds: ["overlay"], roles: BTW_NOTE_ROLES });
   }
@@ -55,7 +55,7 @@ export class TspDocScans {
       (message.verb === "f" && message.body.ops.some((op) => Array.isArray(op) && op[0] === "move"));
     const doc = this.document;
     if (this.#todoWatch.update(doc, changed, reset).size > 0) this.#todoPhases = undefined;
-    if (this.#toastWatch.update(doc, changed, reset).size > 0) this.#toastTexts = undefined;
+    if (this.#replyWatch.update(doc, changed, reset).size > 0) this.#replies = undefined;
     if (this.#workWatch.update(doc, changed, reset).size > 0) {
       this.#runningWork = undefined;
       this.#doneAgents = undefined;
@@ -90,9 +90,9 @@ export class TspDocScans {
     return (this.#todoPhases ??= deriveTodoPhases(this.document));
   }
 
-  /** statusToastTexts；没变时是同一个数组。 */
-  get toastTexts(): string[] {
-    return (this.#toastTexts ??= statusToastTexts(this.document));
+  /** commandReplies；没变时是同一个数组。 */
+  get replies(): CommandReply[] {
+    return (this.#replies ??= commandReplies(this.document));
   }
 
   /** findBtwView；没变时是同一个对象。 */

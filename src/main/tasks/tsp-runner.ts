@@ -35,7 +35,8 @@ import {
   type DocumentSnapshot,
   type TspDocument,
 } from "../../shared/tsp/document.ts";
-import { TSP_COMPOSER_UNAVAILABLE, statusToastTexts } from "../../shared/tsp/composer-state.ts";
+import { TSP_COMPOSER_UNAVAILABLE } from "../../shared/tsp/composer-state.ts";
+import { freshReplies, replyMark } from "../../shared/tsp/command-reply.ts";
 import { deriveTaskStatus, resolveTaskStatus } from "../../shared/tsp/task-status.ts";
 import { deriveWorkingLabel } from "../../shared/tsp/working.ts";
 import { trackAgentStarts } from "../../shared/tsp/agent-hub.ts";
@@ -1157,15 +1158,14 @@ export class TspRunner {
         continue;
       }
       const imagesBefore = pendingImageCount(session.document);
-      const toastsBefore = statusToastTexts(session.document);
+      const repliesBefore = replyMark(session.document);
       let failure: string | undefined;
       session.sendKeys(imagePasteKeys(files[part.index]!));
       await this.#awaitDocument(
         (document) => {
-          // omp 读不了文件时只弹一条状态 toast（"Image not found at …" 等），不会挂上图片。但新 toast 不一定是这次粘贴的：
-          // 刚起的 omp 一秒后才弹 MCP 挂载通知（"xdev: xd://: mounted …"），后台作业结束也弹。所以只以挂上图片为准，
-          // 等不到时再以最后一条新 toast 的原文报错。
-          failure = statusToastTexts(document).findLast((candidate) => !toastsBefore.includes(candidate)) ?? failure;
+          // omp 读不了文件时只回一句话（"Image not found at …" 等），不会挂上图片。新回话不一定是这次粘贴的
+          // （后台作业结束之类），所以只以挂上图片为准，等不到时再以最后一句新回话的原文报错。
+          failure = freshReplies(document, repliesBefore).at(-1)?.text ?? failure;
           return pendingImageCount(document) > imagesBefore ? true : null;
         },
         CONFIRM_TIMEOUT_MS,

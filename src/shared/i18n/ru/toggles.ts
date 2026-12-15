@@ -11,6 +11,7 @@ export const toggles = {
   "extendedContext.hint": "Расширяет контекстное окно. У некоторых моделей это повышает стоимость запросов.",
   computer: "Управление компьютером",
   advisor: "Модель-советник",
+  "advisor.pick": "Выбрать модель-советника",
   browser: "Окно браузера",
   "browser.visible": "Показывать",
   "browser.headless": "В фоне",

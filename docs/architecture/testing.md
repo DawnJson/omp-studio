@@ -11,6 +11,7 @@
 - **e2e**：`npm run build` 后 `npx playwright test test/e2e/<功能>.e2e.ts`。e2e 跑的是 `out/`，没重新构建就是在测旧代码（Playwright 的 globalSetup 会检查 `out/` 是否比 `src/` 旧）。改了 `test/e2e/launch.ts` 里的某个辅助函数，就跑用到它的 spec；只有改了 `launchApp` 本身、preload、窗口或退出流程时才跑全量 `npm run test:e2e`。全量有失败时，修好后用 `npx playwright test --last-failed` 只重跑失败的，修复碰到的代码别的 spec 也用的话再加跑那几个。合并子代理的改动之后先 build 再跑一遍相关 e2e，子代理自己报的"通过"不算数。并行和 worker 数见下面「e2e 并行」。
 - **发版脚本**只跑上一个 tag 以来改过的文件影响到的单测（`vitest --changed`）；录制、假 omp、依赖或 vitest 配置有改动时它自动跑全量（`vitest.config.ts` 的 `forceRerunTriggers`）。
 - **真实 omp 冒烟**（默认跳过）：`STUDIO_REAL_OMP=1 npx vitest run test/task-real-omp.test.ts`，需要仓库根 `.env` 里的 `STUDIO_TEST_MODEL` 和 key；同类的还有 `test/*-real-omp.test.ts`。
+- **升级托管 omp、调高 `MIN_OMP_VERSION` 之前**跑 `STUDIO_REAL_OMP=1 npx vitest run test/command-replies-real-omp.test.ts`（不要 key）：omp 换了命令回话的形式（19 把 toast 换成 notice 行，#38）时它先红，fake-omp 的回放看不出来。
 - 改了主进程或协议处理，启动应用真的发一次 prompt，看到事件流跑完。只读代码不算验证。
 - 能用回放（`fixtures/tsp/` + `test/fake-omp/`）复现的，不调真实模型。
 

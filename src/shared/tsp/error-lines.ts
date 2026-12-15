@@ -6,8 +6,8 @@
 //   `/todo bogus`：`Error: Unknown /todo verb "bogus".` 后面接用法清单（多行，同一个 span）。
 // - omp 18.14.0：main 里新增一个 `row role=omp.notice.error`（一个 error 图标 + 一个 `text`），文字不带 `Error: `，
 //   如 `Compaction failed: Turn prefix summarization failed: 400 …`（fixtures/tsp/switch-compact-error.jsonl）。
-// 警告行同样是一个 row，role 是 `omp.notice.warning`：vibe 模式下发 `/delete` 是 `Exit vibe mode first.`（omp 18.18.6 实测）。
 // 命令发出前后比较节点 id（omp 的节点 id 只增不复用）就能认出"这条命令新写出来的错误"。
+// 只认错误行（压缩、切模型的失败）；等命令的回话（toast、info / warning / error 行）一律用 command-reply.ts。
 import {
   liveSurfaces,
   nodeRole,
@@ -19,9 +19,8 @@ import {
 } from "./document.ts";
 
 const NOTICE_ERROR_ROLE = "omp.notice.error";
-const NOTICE_WARNING_ROLE = "omp.notice.warning";
 
-/** `row role=omp.notice.*` 的文字：它下面各个 `text` 子节点连起来。 */
+/** `row role=omp.notice.error` 的文字：它下面各个 `text` 子节点连起来。 */
 function noticeText(surface: DocSurface, node: DocNode): string {
   return node.c
     .map((id) => surface.nodes.get(id))
@@ -48,19 +47,6 @@ export function errorLines(doc: TspDocument): Map<string, string> {
         (span: { s?: unknown }) => typeof span.s === "string" && span.s.split(" ").includes("error"),
       );
       if (isError && text.startsWith("Error: ")) lines.set(`${sf}/${node.id}`, text);
-    }
-  }
-  return lines;
-}
-
-/** 文档里所有 omp 警告行（`row role=omp.notice.warning`，文档顺序）：`<surface>/<节点 id>` → 文字。 */
-export function warningLines(doc: TspDocument): Map<string, string> {
-  const lines = new Map<string, string>();
-  for (const surface of liveSurfaces(doc)) {
-    for (const node of treeNodes(surface)) {
-      if (node.k !== "row" || nodeRole(node) !== NOTICE_WARNING_ROLE) continue;
-      const text = noticeText(surface, node);
-      if (text !== "") lines.set(`${surface.id}/${node.id}`, text);
     }
   }
   return lines;

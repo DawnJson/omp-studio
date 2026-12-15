@@ -11,9 +11,10 @@ import {
   findSummaryPicker,
   findTreeLabelInput,
   findTreePicker,
-  hasNavigatedToast,
+  hasNavigated,
   type TspTreePicker,
 } from "../../shared/tsp/session-tree.ts";
+import { replyMark } from "../../shared/tsp/command-reply.ts";
 import type { TspSession } from "../tsp/tsp-session.ts";
 import {
   buildTreeFromEntries,
@@ -199,6 +200,7 @@ export class TspSessionTree {
       session.sendKeys(ESC_KEY);
       throw new Error("omp's session tree does not offer that");
     }
+    const repliesBefore = replyMark(session.document);
     if (summarize) {
       session.sendEvent({ ev: "select", sf: picker.sf, id: picker.id, item: entryId });
       session.sendEvent({ ev: "action", sf: picker.sf, id: picker.id, act: "summarize" });
@@ -237,7 +239,8 @@ export class TspSessionTree {
     // 选择器关了；输入框的预填（或 toast）可能晚一帧到。等不到不算失败：文字取自会话文件。
     await this.#host
       .awaitDocument(
-        (document) => (hasNavigatedToast(document) || (findComposerEditor(document)?.text ?? "") !== "" ? true : null),
+        (document) =>
+          hasNavigated(document, repliesBefore) || (findComposerEditor(document)?.text ?? "") !== "" ? true : null,
         NAVIGATION_SETTLE_MS,
         "omp did not report the navigation",
       )

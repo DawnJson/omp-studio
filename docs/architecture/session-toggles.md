@@ -19,15 +19,31 @@
 
 **`/modelpreset switch` 不是只对本会话生效**（omp models.md "Model presets"）：它像模型选择器一样把预设各角色的模型写进配置（`modelRoleStorage` 决定全局还是项目），`defaultThinkingLevel` 写全局配置，再把当前会话切到预设的 `default` 模型；`default` 模型不可用时什么都不改。`save` 只写全局配置里那一项。所以预设应用后重读配置快照并关闭选择器，提示文字写明会写配置。
 
+## 回话的形式（omp 19.6.1 实测，2026-12-14，临时 `PI_CODING_AGENT_DIR`、`--no-session`）
+
+omp 19 的 `showStatus` 按调用方给的 kind 选形式：默认（大部分命令）是 main 里一行 `row role=omp.notice.info`（info 图标 + text），**一直留在对话里**、每次一个新 id；`kind: receipt` 或带按钮的才还是 toast（`omp.toast.status`，tone success）；`kind: hint` 是 info toast；`kind: state` 在 TSP 里什么都不发。拒绝和出错是 `omp.notice.warning|error` 行（18.14 起）。上表的文字 19.6.1 没变。studio 只在 `shared/tsp/command-reply.ts` 一处认这些节点（`commandReplies` / `replyMark` / `freshReplies`，按节点 key 判新旧），`scripts/check.ts` 的 `omp-reply-role` 拦别处直接认 toast / notice（#38：只认 toast 的代码在 19 上全部超时，顾问开关打不开也关不掉）。
+
+| 命令 | omp 19.6.1 的回应 | studio 的成功判据 |
+|---|---|---|
+| 会话开关、`/slow` | info 行（"Advisor enabled." …） | 认得出的回话 |
+| `/todo append\|start\|done\|rm` | 成功不说话，只改 HUD 待办；匹配不到是 error 行 | HUD 待办变了（`runTodoCommand`） |
+| `/goal pause\|resume` | 成功不说话，事实行图标换成 pause / goal | 目标状态变成预期（`goal`） |
+| `/goal <文字>` 已有目标、`/plan` 时 `/goal` | info / warning 行（"Goal mode is already active…"、"Exit plan mode first."） | 原文报错 |
+| `/jobs kill <id>` | info 行（未知 id 是 "No running background job with id …"） | info 行原文返回给界面弹出，不当成功吞掉 |
+| `/fast on` | 无回话时看输入框模型名后的闪电 | 回话或闪电（`setFastMode`） |
+
+录制 `fixtures/tsp/status-replies-19.jsonl`（扮演终端的一次性脚本，不调模型）；`test/task-tsp.test.ts` 回放它走一遍上表，`test/command-replies-real-omp.test.ts`（`STUDIO_REAL_OMP=1`）对 PATH 上的真实 omp 跑同一组命令，升级托管 omp 前跑。
+
 ## 数据流
 
 ```
-omp（任务进程）──状态 toast──▶ TspRunner.#syncToggles ──parseToggleToast──▶ TaskState.sessionToggles ──▶ SessionTogglesMenu
-                                       ▲（每次文档变化，读 statusNotes + toast 节点）
+omp（任务进程）──回话（toast / notice 行）──▶ TspRunner.#syncToggles ──parseToggleToast──▶ TaskState.sessionToggles ──▶ SessionTogglesMenu
+                                       ▲（每次文档变化，读 statusNotes + commandReplies）
 菜单 / 斜杠命令 ──runTaskCommand(TaskCommand)──▶ 主进程拼 `/命令` 文本 ──▶ TspRunner.runSessionCommand（send 事件）
 ```
 
-- 状态来源只有 omp 的 toast：用户自己敲 `/skillful` 也会同步。两条读取路径都要读：`DocSurface.statusNotes`（只记 toast `add` 的那一帧，见 `tsp-migration.md` 状态行一节）和仍在文档里的 `omp.toast.status` 节点（`freshToasts`；实测 omp 会复用同一个节点 `set` 换文字，`statusNotes` 看不到）。重复读到同一句没有副作用（合并幂等）。
+- 状态来源只有 omp 的回话：用户自己敲 `/skillful` 也会同步。两条读取路径都要读：`DocSurface.statusNotes`（只记 18.x toast `add` 的那一帧，见 `tsp-migration.md` 状态行一节）和仍在文档里的回话（`commandReplies`：18.x 会复用同一个 toast 节点 `set` 换文字，key 带文字；19.x 的 notice 行 key 是节点 id）。重复读到同一句没有副作用（合并幂等）。
+- 顾问模型一行的图标按钮打开模型选择器的角色范围、只列 advisor：顾问用 `modelRoles.advisor` 的模型，开关只管开不开（#38，所有者让自定，2026-12-14）。
 - `TaskState.sessionToggles`：`{skillful, extendedContext, computer, advisor, browser, prewalk}`，`null` = 本会话没动过。新进程（任务重启、重开会话）清零。
 - **哪些开关写 omp 配置**（omp 18.12.6 实测）：`/extended-context on` 往 agent 目录 `config.yml` 写 `extendedContext: true`，`/browser headless` 写 `browser.headless: true`；`/skillful`、`/computer`、`/advisor` 不写配置，重开会话后回到配置默认值（对话上下文还在）。所以界面上这两项不标"本会话"、改完重读配置快照（`SAVED_TO_CONFIG`，`shared/omp-output/toggles.ts`），说明写"写进 omp 配置"。`/slow` 的状态顺便在同一处记进 `#slowEnabled`（用户自己敲也同步）；`/fast` 的状态从输入框卡片读（`composer-state`）。
 - 初始值 = 配置默认值：渲染进程用设置页同一份快照（`omp config list --json`）的 `skillful`、`extendedContext`、`computer.enabled`、`advisor.enabled`、`browser.headless`、`prewalk.enabled` 补"没动过"的开关（`toggleDefaults` / `toggleView`），和默认不同时画圆点；读不到快照时按关显示、不画圆点。不在主进程再起一个 `omp config list`：快照现成、设置页刷新时跟着更新。
@@ -37,7 +53,8 @@ omp（任务进程）──状态 toast──▶ TspRunner.#syncToggles ──pa
 
 ## 代码
 
-- `src/shared/omp-output/toggles.ts`：`parseToggleToast`、`applyToggleObservation`、`freshToasts`、`toggleDefaults`、`toggleView`、`listModelPresets`、`presetNameUsable`（新名字，save）、`presetRefUsable`（已有名字，switch / delete）。纯函数，`test/session-toggles.test.ts`（全部实录原文 + 状态 toast 回放）。
+- `src/shared/tsp/command-reply.ts`：omp 回话的唯一读取口；`test/command-reply.test.ts`（19.6.1 录制逐条命令）。
+- `src/shared/omp-output/toggles.ts`：`parseToggleToast`、`applyToggleObservation`、`toggleDefaults`、`toggleView`、`listModelPresets`、`presetNameUsable`（新名字，save）、`presetRefUsable`（已有名字，switch / delete）。纯函数，`test/session-toggles.test.ts`（全部实录原文 + 状态 toast 回放）。
 - **`/modelpreset` 名字（omp 18.12.5 实测）**：命令把参数按空白切开、再用单个空格拼回名字，所以 `switch my preset` 成功，名字里的连续空格找不到；`save` 另外校验 `^[a-zA-Z][\w-]*$`，`delete` 同 `switch` 不校验。所以 switch / delete 接受"单个空格隔开的词"，save 只收规范名字。
 - `src/shared/omp-output/index.ts`：`TaskCommand` 的 `toggle` / `browserMode` / `prewalk` / `modelPreset` 成员和文本映射。
 - `src/main/tasks/tsp-composer-observer.ts`：`#syncToggles`、`#toggles`；`test/task-tsp.test.ts` "会话开关"用 fake-tsp-omp 回放 `fixtures/tsp/status-toggles.jsonl`。
