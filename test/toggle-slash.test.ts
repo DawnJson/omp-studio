@@ -47,6 +47,8 @@ describe("resolveToggleSlash", () => {
     expect(text("modelpreset", "save cheap")).toBe("/modelpreset save cheap");
     expect(text("modelpreset", "switch deep-1")).toBe("/modelpreset switch deep-1");
     expect(text("modelpreset", "delete old")).toBe("/modelpreset delete old");
+    expect(text("modelpreset", "clear")).toBe("/modelpreset clear");
+    expect(resolveToggleSlash("modelpreset", "clear x")).toMatchObject({ kind: "usage" });
     expect(text("modelpreset", "switch my preset")).toBe("/modelpreset switch my preset");
     expect(text("modelpreset", "delete my   preset")).toBe("/modelpreset delete my preset");
     expect(resolveToggleSlash("modelpreset", "save")).toMatchObject({ kind: "usage" });

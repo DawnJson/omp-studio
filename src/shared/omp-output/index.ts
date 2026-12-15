@@ -104,7 +104,7 @@ const TOGGLE_SLASH: Record<(typeof TOGGLE_NAMES)[number], string> = {
 };
 /** `arm` = 不带参数的 `/prewalk`（单发动作）。 */
 const PREWALK_OPS = ["arm", "restart", "off"] as const;
-const MODEL_PRESET_OPS = ["list", "save", "switch", "delete"] as const;
+const MODEL_PRESET_OPS = ["list", "clear", "save", "switch", "delete"] as const;
 const BROWSER_MODES = ["headless", "visible"] as const;
 
 export type TaskCommand =
@@ -120,7 +120,8 @@ export type TaskCommand =
   | { kind: "dirs" }
   | { kind: "addDir"; path: string }
   | { kind: "removeDir"; path: string }
-  | { kind: "modelPreset"; op: "list" }
+  /** `clear`：去掉配置 modelPreset，新会话回到 modelRoles（omp 19.6.1）。 */
+  | { kind: "modelPreset"; op: "list" | "clear" }
   | { kind: "modelPreset"; op: "save" | "switch" | "delete"; name: string }
   | { kind: "browserMode"; mode: (typeof BROWSER_MODES)[number] }
   | { kind: "prewalk"; op: (typeof PREWALK_OPS)[number] }
@@ -169,7 +170,7 @@ export function parseTaskCommand(value: unknown): TaskCommand {
       return { kind: input["kind"], path: line(input["path"], "path") };
     case "modelPreset": {
       const op = oneOf(input["op"], MODEL_PRESET_OPS, "op");
-      return op === "list"
+      return op === "list" || op === "clear"
         ? { kind: "modelPreset", op }
         : { kind: "modelPreset", op, name: presetName(op, input["name"]) };
     }
@@ -217,7 +218,7 @@ export function taskCommandText(cmd: TaskCommand): string {
     case "removeDir":
       return `/remove-dir ${line(cmd.path, "path")}`;
     case "modelPreset":
-      return cmd.op === "list" ? "/modelpreset list" : `/modelpreset ${cmd.op} ${presetName(cmd.op, cmd.name)}`;
+      return "name" in cmd ? `/modelpreset ${cmd.op} ${presetName(cmd.op, cmd.name)}` : `/modelpreset ${cmd.op}`;
     case "browserMode":
       return `/browser ${cmd.mode}`;
     case "prewalk":

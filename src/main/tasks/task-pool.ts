@@ -47,6 +47,9 @@ const SNAPSHOT_LRU_SIZE = 10;
 const SHUTDOWN_CLOSE_TIMEOUT_MS = 5_000;
 /** 对账时会话文件不在，隔这么久再看一次：omp 在 Windows 上原子重写会话文件时，文件可能短暂不在原处。 */
 const MISSING_RECHECK_MS = 1_500;
+/** `/modelpreset` 成功时的回话（omp 19.6.1 源码 `doe` / `iMn`；save 被项目配置盖住时句子更长，不算成功）。 */
+const MODEL_PRESET_DONE =
+  /^(?:Switched to preset |Left model preset|Saved model preset "[^"]*"$|Deleted model preset )/;
 
 /** 历史会话建任务记录时的标题：终端里 omp 起的会话标题带图标字形（私用区字符），存进任务前去掉。 */
 function historyTitle(title: string | null): string {
@@ -353,7 +356,7 @@ export class TaskPool {
     const project = await this.#shown(found);
     // worktree 先建好再落记录：建失败（不是仓库、setup 脚本失败）时没有半成品任务。
     const worktree = input.worktree === true ? await this.#worktrees().create(project) : undefined;
-    // 草稿里没选（"用于此任务"）的项不传：omp 按自己的配置（modelRoles.default、defaultThinkingLevel）选（设计原则 7）；
+    // 草稿里没选（"用于此任务"）的项不传：omp 按自己的配置（生效预设 modelPreset 覆盖后的 modelRoles.default、defaultThinkingLevel）选（设计原则 7）；
     // 选了的进任务记录，起进程时成为 `--model` / `--thinking`，只对这个会话生效。
     const record = await this.#deps.registry.addTask({
       projectId: project.id,
@@ -656,6 +659,10 @@ export class TaskPool {
     )
       return { text: await runner.runModeCommand(cmd.kind, taskCommandText(cmd)) };
     const text = taskCommandText(cmd);
+    // 预设命令里改配置的几种（switch / clear / save / delete），19.6.1 成功时用 state 类状态句，TSP 里什么都不发；
+    // 失败是 warning 行。18.x 成功是 toast（"Switched to preset …" / "Saved model preset …"）。
+    if (cmd.kind === "modelPreset" && cmd.op !== "list")
+      return { text: await runner.runQuietCommand(text, (reply) => MODEL_PRESET_DONE.test(reply)) };
     const quiet = cmd.kind === "jobsKill" || cmd.kind === "retry";
     return { text: await (quiet ? runner.runQuietCommand(text) : runner.runSessionCommand(text)) };
   }

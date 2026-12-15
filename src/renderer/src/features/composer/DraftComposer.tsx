@@ -1,6 +1,6 @@
 // 草稿输入框（空状态里的输入框）：还没有任务，发送第一条时才创建任务。
 // projectId 为 null（一个项目都没有）时，发送前先让主进程建好 AppInfo.chatsDir 并加入项目，任务在那里开始。
-// 模型胶囊显示 omp 的默认值（modelRoles.default / defaultThinkingLevel，设计原则 7）。在胶囊里改（"用于此任务"、Alt T）只管
+// 模型胶囊显示 omp 的默认值（modelRoles.default / defaultThinkingLevel，生效预设 modelPreset 优先，设计原则 7）。在胶囊里改（"用于此任务"、Alt T）只管
 // 即将建的这个任务（draft-model-choice.ts）：建任务时带上，任务以 --model / --thinking 起进程，不写配置；没改的项不传。
 import { reportError } from "../../ui/errors.ts";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";

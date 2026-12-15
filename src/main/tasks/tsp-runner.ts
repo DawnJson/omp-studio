@@ -164,9 +164,9 @@ export interface TspRunnerHost {
   sessionInUse?(sessionFile: string): Promise<boolean>;
 }
 
-/** omp 对一个项目的新任务默认值：和草稿页同源（`omp config list` 的 modelRoles.default / defaultThinkingLevel，没设置时用服务进程 get_state 的模型）。 */
+/** omp 对一个项目的新任务默认值：和草稿页同源（`omp config list` 的 modelRoles.default / defaultThinkingLevel 套上生效预设 modelPreset，没设置时用服务进程 get_state 的模型）。 */
 export interface NewTaskDefaults {
-  /** modelRoles.default 原文（可能带 `:high` 后缀）；null = 没设置。 */
+  /** 套上预设后的 modelRoles.default 原文（可能带 `:high` 后缀）；null = 没设置。 */
   model: string | null;
   thinkingLevel: string | null;
   ompDefault: DefaultModelInfo | null;
@@ -1545,8 +1545,8 @@ export class TspRunner {
     return this.#commands.runSessionCommand(text, success);
   }
 
-  runQuietCommand(text: string): Promise<string> {
-    return this.#commands.runQuietCommand(text);
+  runQuietCommand(text: string, success?: (reply: string) => boolean): Promise<string> {
+    return this.#commands.runQuietCommand(text, success);
   }
 
   /** 经 omp 的 `/delete` 删掉这个任务现在的会话（TspCommands.deleteSession）；还没有会话文件时什么也不做。没有进程时先起进程。 */

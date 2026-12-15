@@ -1,5 +1,5 @@
 // 新任务实际会用的默认模型：服务进程 `get_state` 读出的当前 model 和 thinkingLevel（omp 按它自己的配置解析：
-// modelRoles.default、defaultThinkingLevel、登录状态等）。RPC 进程会监听 config.yml 自动重载（决策 10），
+// modelRoles.default、defaultThinkingLevel、生效的 modelPreset、登录状态等）。RPC 进程会监听 config.yml 自动重载（决策 10），
 // 所以在 omp 设置里改了相关项之后，稍等一下再读一次并推 `defaultModel` 事件给渲染进程。
 // 读到的默认模型和模型目录都记进启动缓存（startup-cache.ts），连同当时 omp 输入的指纹（catalogStamp）。
 // 缓存优先：指纹没变、也没被作废（登录、退出、改 key、改 provider）就直接用缓存，不起服务进程（每个约 600 MB，omp 18.13.3）；
@@ -30,6 +30,7 @@ const watchedKeys = new Set([
   "disabledProviders",
   "modelProviderOrder",
   "modelPresets",
+  "modelPreset",
 ]);
 /** config.yml 写完到 RPC 进程重载完的缓冲。 */
 const reloadDelayMs = 700;

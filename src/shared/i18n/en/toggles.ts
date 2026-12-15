@@ -29,7 +29,7 @@ export const toggles = {
   computerConfirmYes: "Turn on",
   slashUsage: "Usage: {usage}",
   presets: "Model presets",
-  "presets.choose": "Choose a preset…",
+  "presets.none": "No preset",
   "presets.save": "Save current setup as a preset…",
   "presets.name": "Preset name",
   "presets.nameInvalid":

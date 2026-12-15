@@ -13,11 +13,11 @@
 | `/browser` | "Browser mode: visible"；`/browser status` → usage 文字（不是状态查询） | `/browser visible\|headless` |
 | `/prewalk` | "prewalk: Prewalk: target … already matches …; nothing to switch."；`/prewalk status` → usage 文字 | 模型选择器的 Prewalk 一行：`/prewalk`（arm）、`/prewalk restart`、`/prewalk off`；斜杠 `/prewalk` 不带参数直接 arm，`/prewalk status` 打开模型选择器 |
 | `/fast` `/slow` | 不支持的模型：`/fast` → "…no service-tier control…"、`/slow` → "The current model has no slow mode: …" | 只在模型选择器里（`SpeedToggle`，`setTaskFastMode` / `setTaskSlowMode`），不在会话开关菜单 |
-| `/modelpreset` | 无预设时 "No model presets saved. …" | `/modelpreset save\|switch\|delete <名字>` |
+| `/modelpreset` | 无预设时 "No model presets saved. …" | `/modelpreset save\|switch\|delete <名字>`、`/modelpreset clear` |
 
 **没有实测、按 omp 文档 / 对称措辞推断的**：各开关"关"那一半的措辞、`/browser headless` 的 toast、`/prewalk restart|off` 的 toast、`/modelpreset save|switch|delete` 的结果文字。所以 `parseToggleToast` 的动词表同时接受 `enabled|disabled|on|off`，措辞小改也能认；认不出返回 null，界面把 omp 原文弹成 toast，不吞。`fixtures/tsp/status-toggles.jsonl` 里只有 `Browser mode: headless` 是推断的，其余 toast 原文来自 `tsp-slash-overlays` / `tsp-status-subcommands` 实录；`send` 的文字改成了显式 `on/off`（录制里是不带参数的切换），帧结构照录制。
 
-**`/modelpreset switch` 不是只对本会话生效**（omp models.md "Model presets"）：它像模型选择器一样把预设各角色的模型写进配置（`modelRoleStorage` 决定全局还是项目），`defaultThinkingLevel` 写全局配置，再把当前会话切到预设的 `default` 模型；`default` 模型不可用时什么都不改。`save` 只写全局配置里那一项。所以预设应用后重读配置快照并关闭选择器，提示文字写明会写配置。
+**`/modelpreset switch` 不是只对本会话生效**（omp 19.6.1 源码）：它只写配置 `modelPreset: <名字>`（新会话的默认预设），同时切换当前会话，不再改写 `modelRoles`；`/modelpreset clear` 去掉 `modelPreset`。新会话的默认模型 = `modelPresets[modelPreset].modelRoles.default`（预设里列出的角色盖过 `modelRoles`，值为 `null` 去掉该角色），否则 `modelRoles.default`；思考强度 = 预设的 `defaultThinkingLevel`，否则全局的；`modelPreset` 指着不存在的预设时忽略。`omp config list --json` 不套预设，所以 studio 读默认模型和角色表时自己套（`model-defaults.ts` 的 `effectiveModelConfig`），`modelPreset` 也在服务进程重读默认模型的监听项里。`save` 只写全局配置里那一项。预设应用后重读配置快照并关闭选择器。
 
 ## 回话的形式（omp 19.6.1 实测，2026-12-14，临时 `PI_CODING_AGENT_DIR`、`--no-session`）
 
@@ -26,6 +26,8 @@ omp 19 的 `showStatus` 按调用方给的 kind 选形式：默认（大部分�
 | 命令 | omp 19.6.1 的回应 | studio 的成功判据 |
 |---|---|---|
 | 会话开关、`/slow` | info 行（"Advisor enabled." …） | 认得出的回话 |
+| `/advisor on`，advisor 角色没有能用的模型 | info 行 "Advisor setting enabled, but no model is assigned to the 'advisor' role."，设置已经开了 | 算"开"，原文另弹 toast（`toggleReplyHasCaveat`） |
+| `/modelpreset save\|switch\|clear\|delete` | 成功不说话（改了配置，`kind: state`）；失败 warning 行（"Preset "x" not applied: …"、没 key 时 switch / clear 都是这种） | `runQuietCommand` 静默算成功，warning 原文报错；18.x 成功的 toast 按 `MODEL_PRESET_DONE` 认 |
 | `/todo append\|start\|done\|rm` | 成功不说话，只改 HUD 待办；匹配不到是 error 行 | HUD 待办变了（`runTodoCommand`） |
 | `/goal pause\|resume` | 成功不说话，事实行图标换成 pause / goal | 目标状态变成预期（`goal`） |
 | `/goal <文字>` 已有目标、`/plan` 时 `/goal` | info / warning 行（"Goal mode is already active…"、"Exit plan mode first."） | 原文报错 |

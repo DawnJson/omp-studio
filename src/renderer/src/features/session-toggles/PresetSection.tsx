@@ -1,4 +1,6 @@
-// 模型选择器里的"预设"一行（/modelpreset）：下拉列出配置项 modelPresets 里的预设，选一个就应用（`/modelpreset switch`：omp 像模型选择器一样把各角色的模型写进配置，并切换当前会话；见 omp models.md）；
+// 模型选择器里的"预设"一行（/modelpreset）：下拉列出配置项 modelPresets 里的预设，当前选中的是配置 modelPreset 指的那个（指着不存在的预设时 omp 忽略，这里也当没有）。
+// 选一个 = `/modelpreset switch`：omp 19.6.1 只写配置 modelPreset（新会话的默认预设，不再改 modelRoles），并切换当前会话；
+// 选"不用预设" = `/modelpreset clear`，新会话回到 modelRoles。
 // "把当前设置存为预设…"输入名字后保存（`/modelpreset save`，omp 自己写全局配置）。switch 的名字可以含单个空格（omp 18.12.5 实测：参数按空白切开再用单个空格拼回）；
 // 只有连续空格、首尾空白、控制字符的名字 omp 找不到，这种预设仍在下拉里，选了不执行，第二行写原因。
 import { useEffect, useState } from "react";
@@ -14,7 +16,9 @@ import "./toggles.css";
 
 export function PresetSection({ taskId, onApplied }: { taskId: TaskId; onApplied?: () => void }) {
   const t = useT();
-  const presets = listModelPresets(useOmpConfigValue("modelPresets"));
+  const presets = listModelPresets(useOmpConfigValue("modelPresets")).filter((preset) => preset.name !== "");
+  const configured = useOmpConfigValue("modelPreset");
+  const active = presets.some((preset) => preset.name === configured) ? (configured as string) : "";
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
@@ -31,8 +35,11 @@ export function PresetSection({ taskId, onApplied }: { taskId: TaskId; onApplied
 
   const apply = (preset: string) =>
     run(async () => {
-      await runToggleCommand(taskId, { kind: "modelPreset", op: "switch", name: preset });
-      // omp 把预设里各角色的模型写进了配置：重读快照（设置页、角色表跟着更新）。
+      await runToggleCommand(
+        taskId,
+        preset === "" ? { kind: "modelPreset", op: "clear" } : { kind: "modelPreset", op: "switch", name: preset },
+      );
+      // omp 改了配置 modelPreset：重读快照（这里的选中项、设置页跟着更新）。
       await loadOmpConfig();
       onApplied?.();
     });
@@ -99,21 +106,23 @@ export function PresetSection({ taskId, onApplied }: { taskId: TaskId; onApplied
               {presets.length > 0 && (
                 <Select<string>
                   size="sm"
-                  value=""
+                  value={active}
                   label={t("toggles.presets")}
-                  placeholder={t("toggles.presets.choose")}
                   testId="model-preset-select"
                   disabled={busy}
-                  options={presets.map((preset) => {
-                    const summary = [preset.model, preset.thinkingLevel].filter((part) => part !== null).join(" · ");
-                    return {
-                      value: preset.name,
-                      label: preset.name,
-                      note: presetRefUsable(preset.name) ? summary || undefined : t("toggles.presets.nameUnusable"),
-                    };
-                  })}
+                  options={[
+                    { value: "", label: t("toggles.presets.none") },
+                    ...presets.map((preset) => {
+                      const summary = [preset.model, preset.thinkingLevel].filter((part) => part !== null).join(" · ");
+                      return {
+                        value: preset.name,
+                        label: preset.name,
+                        note: presetRefUsable(preset.name) ? summary || undefined : t("toggles.presets.nameUnusable"),
+                      };
+                    }),
+                  ]}
                   onChange={(preset) => {
-                    if (presetRefUsable(preset)) apply(preset);
+                    if (preset === "" || presetRefUsable(preset)) apply(preset);
                   }}
                 />
               )}

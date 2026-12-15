@@ -56,6 +56,8 @@ export function resolveToggleSlash(name: ToggleSlashName, args: string): ToggleS
     }
     case "modelpreset": {
       if (words.length === 0 || (words.length === 1 && first === "list")) return { kind: "models" };
+      if (words.length === 1 && first === "clear")
+        return { kind: "run", command: { kind: "modelPreset", op: "clear" } };
       const op = first === "save" || first === "switch" || first === "delete" ? first : null;
       // switch / delete 的名字可以含空格（omp 把后面的词用单个空格拼回去）；save 只收一个规范名字。
       const presetName = op === "save" ? words[1] : words.slice(1).join(" ");
@@ -67,7 +69,7 @@ export function resolveToggleSlash(name: ToggleSlashName, args: string): ToggleS
           : words.length >= 2 && presetRefUsable(presetName))
       )
         return { kind: "run", command: { kind: "modelPreset", op, name: presetName } };
-      return { kind: "usage", usage: "/modelpreset [list|save <name>|switch <name>|delete <name>]" };
+      return { kind: "usage", usage: "/modelpreset [list|save <name>|switch <name>|clear|delete <name>]" };
     }
   }
 }

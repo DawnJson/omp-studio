@@ -32,6 +32,8 @@ describe("parseToggleToast（omp 18.12.5 实录原文）", () => {
     ],
     ["Advisor enabled.", { name: "advisor", on: true }],
     ["Advisor is disabled.", { name: "advisor", on: false }],
+    // omp 19.6.1：没给 advisor 角色配模型时开关照样开了，只是多一句提醒。
+    ["Advisor setting enabled, but no model is assigned to the 'advisor' role.", { name: "advisor", on: true }],
     ["Browser mode: visible", { name: "browser", mode: "visible" }],
     ["Browser mode: headless", { name: "browser", mode: "headless" }],
     [

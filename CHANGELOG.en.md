@@ -24,10 +24,16 @@ How to write it:
 - In Settings → Advanced, scrolling to the last section no longer jumps back to the top, and long navigation labels wrap without covering adjacent items.
 - In Usage and quota, the scrollbar no longer covers remaining limits or progress bars.
 - In the context popover, long tool names and session totals now wrap without covering token counts or percentages.
+- With omp 19.6.1, switching, saving or deleting a model preset failed with "omp did not confirm", and after a switch new tasks still showed the old default model and thinking level. These work now, the default model follows the active preset, and the model picker's preset row marks the active preset and offers "No preset".
+- With omp 19.6.1, turning on Advisor without an advisor model left the toggle off. It now turns on and tells you no advisor model is set.
+- Share dialog: when omp is configured to store shares as gists, leaving "Save as gist" unchecked still uploaded a gist; it now goes to the share server. It also warns that redaction is off when `secrets.enabled` is off.
+- The Clear memory confirmation now says it also deletes the global memory bank shared by all projects.
+- The Write approval mode description now says MCP tools also run automatically.
+- The system notification for a waiting task now says "Waiting for you", since it fires for questions and omp dialogs too, not just confirmations.
 
 ### Changed
 
-- The Russian interface clarifies permissions, session sharing, Git actions and usage estimates, and uses the original English theme names and reasoning levels.
+- The Russian interface clarifies permissions, session sharing, Git actions and usage estimates, and uses the original English reasoning levels.
 
 ## [0.15.2] - 2026-12-14
 

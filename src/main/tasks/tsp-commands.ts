@@ -287,10 +287,10 @@ export class TspCommands {
   /**
    * 成功时 omp 可能什么都不说的会话命令（`/jobs kill <id>|all`、`/retry`）。实测 18.12.5：成功只是作业卡片变 cancelled，
    * 未知 id 是 toast `No running background job with id "x".`；19.6.1：同一句变成 info 行，成功是 info 行 "Cancelled …"。
-   * 发出后观察 `QUIET_SETTLE_MS`：新的 toast 或 warning / error 行以原文 reject；info 行是 omp 的普通回话，原文返回（界面弹出来）；
-   * 什么都没有算成功，返回 ""。
+   * 发出后观察 `QUIET_SETTLE_MS`：满足 `success` 的回话原文返回（18.x 成功时的 toast）；其余新的 toast 或 warning / error 行以原文 reject；
+   * info 行是 omp 的普通回话，原文返回（界面弹出来）；什么都没有算成功，返回 ""。
    */
-  runQuietCommand(text: string): Promise<string> {
+  runQuietCommand(text: string, success?: (reply: string) => boolean): Promise<string> {
     return this.#host.exclusive(async () => {
       await this.#host.start();
       const target = await this.#host.awaitComposer();
@@ -302,7 +302,7 @@ export class TspCommands {
           (document) => {
             const fresh = freshReplies(document, before)[0];
             if (fresh === undefined) return null;
-            if (fresh.tone === "info") return fresh.text;
+            if (fresh.tone === "info" || success?.(fresh.text) === true) return fresh.text;
             throw new Error(fresh.text);
           },
           QUIET_SETTLE_MS,

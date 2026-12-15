@@ -2,7 +2,7 @@
 // omp 改了回话的形式（19.x 把 toast 换成 notice 行，#38）时这里先红。升级托管 omp、或调高 MIN_OMP_VERSION 之前跑一遍：
 //   STUDIO_REAL_OMP=1 npx vitest run test/command-replies-real-omp.test.ts
 // 不调模型（临时 agent 目录、没有 key；`/goal` 触发的那一轮报鉴权失败，不影响断言）。用 PATH 上的 omp。
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -53,7 +53,11 @@ describe.skipIf(!enabled)("真实 omp：命令的回话", () => {
     if (!omp) throw new Error("omp is not on PATH");
     const agentDir = path.join(scratch, "agent");
     await mkdir(agentDir);
-    await writeFile(path.join(agentDir, "config.yml"), "startup:\n  setupWizard: false\n", "utf8");
+    await writeFile(
+      path.join(agentDir, "config.yml"),
+      "startup:\n  setupWizard: false\nmodelPresets:\n  fast:\n    modelRoles:\n      default: anthropic/claude-sonnet-4-5\n",
+      "utf8",
+    );
     const projectDir = path.join(scratch, "项目 目录");
     await mkdir(projectDir);
 
@@ -116,6 +120,18 @@ describe.skipIf(!enabled)("真实 omp：命令的回话", () => {
     await expect(run({ kind: "jobsKill", id: "bg_9" })).resolves.toMatchObject({
       text: expect.stringContaining("bg_9"),
     });
+
+    // /modelpreset：19.6.1 改配置成功时什么都不发（state 类状态句），失败是 warning 行。save / delete 不要模型，能走成功；
+    // 没有 key 时 switch / clear 找不到能用的模型，omp 拒绝，原文抛出。
+    const config = () => readFile(path.join(agentDir, "config.yml"), "utf8");
+    await run({ kind: "modelPreset", op: "save", name: "keep" });
+    expect(await config()).toMatch(/^ {2}keep:/m);
+    await run({ kind: "modelPreset", op: "delete", name: "keep" });
+    expect(await config()).not.toMatch(/^ {2}keep:/m);
+    await expect(run({ kind: "modelPreset", op: "switch", name: "fast" })).rejects.toThrow(
+      /^Preset "fast" not applied/,
+    );
+    await expect(run({ kind: "modelPreset", op: "clear" })).rejects.toThrow(/^Model preset not cleared/);
 
     await pool.taskGoal(id, "create", "ship it");
     await expect(pool.taskGoal(id, "pause")).resolves.toMatchObject({ status: "paused" });

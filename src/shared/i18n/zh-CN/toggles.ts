@@ -27,7 +27,7 @@ export const toggles = {
   computerConfirmYes: "开启",
   slashUsage: "用法：{usage}",
   presets: "模型预设",
-  "presets.choose": "选择预设…",
+  "presets.none": "不用预设",
   "presets.save": "把当前设置存为预设…",
   "presets.name": "预设名",
   "presets.nameInvalid": "预设名以字母开头，之后只能用字母、数字和 _ -，最长 100 个字符",

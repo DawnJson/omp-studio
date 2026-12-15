@@ -2,6 +2,10 @@
 //   读：在项目目录里跑 `omp config list --json`，项目 .omp/config.yml 的 modelRoles 会盖过全局（实测 18.12.1）。
 //   写：一律经 `omp config set modelRoles` 写全局（仓库所有者 2026-10-22 定：给角色指定模型就是全局的事；
 //       只换一个任务的模型走"用于此任务"，不写配置）。项目文件里自带的 modelRoles 不碰，那个项目照旧用项目的值。
+// 预设（omp 19.6.1）：配置 modelPreset 指着 modelPresets 里的一项时，新会话按预设覆盖：预设 modelRoles 里列出的角色盖过
+//   modelRoles（值为 null = 去掉这个角色），预设的 defaultThinkingLevel 盖过全局的；modelPreset 指着不存在的预设时忽略。
+//   `omp config list --json` 不套预设（给的是原始 modelRoles + modelPreset），所以读的时候在这里套（effectiveModelConfig）。
+//   写角色仍写原始 modelRoles，不把预设的值烤进去。
 // modelRoles 只能整体写（`omp config set modelRoles.default` 报 Unknown setting），所以总是读出角色表只换目标角色。
 import { joinRoleValue } from "../../shared/ui/role-value.ts";
 import type { ModelDefaults, ModelKey } from "../../shared/ipc.ts";
@@ -26,24 +30,35 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-export async function readModelDefaults(deps: ModelDefaultsDeps, cwd: string | null): Promise<ModelDefaults> {
-  const listed = await deps.list(cwd);
-  const role = asRecord(valueOf(listed, "modelRoles"))["default"];
-  const thinking = valueOf(listed, "defaultThinkingLevel");
-  return {
-    model: typeof role === "string" ? role : null,
-    thinkingLevel: typeof thinking === "string" ? thinking : null,
-  };
+/** 套上生效预设（见文件头）之后的角色表（只留字符串值）和默认思考强度。 */
+function effectiveModelConfig(listed: unknown): { roles: Record<string, string>; thinkingLevel: string | null } {
+  const roles: Record<string, unknown> = asRecord(valueOf(listed, "modelRoles"));
+  let thinking = valueOf(listed, "defaultThinkingLevel");
+  const presetName = valueOf(listed, "modelPreset");
+  const presets = asRecord(valueOf(listed, "modelPresets"));
+  if (typeof presetName === "string" && Object.hasOwn(presets, presetName)) {
+    const preset = asRecord(presets[presetName]);
+    for (const [role, value] of Object.entries(asRecord(preset["modelRoles"]))) {
+      if (value === null) delete roles[role];
+      else roles[role] = value;
+    }
+    if (typeof preset["defaultThinkingLevel"] === "string") thinking = preset["defaultThinkingLevel"];
+  }
+  const entries = Object.entries(roles).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+  return { roles: Object.fromEntries(entries), thinkingLevel: typeof thinking === "string" ? thinking : null };
 }
 
-/** 项目目录里生效的 modelRoles 里值是字符串的项（角色 → `provider/model[:thinking]`）。 */
+export async function readModelDefaults(deps: ModelDefaultsDeps, cwd: string | null): Promise<ModelDefaults> {
+  const { roles, thinkingLevel } = effectiveModelConfig(await deps.list(cwd));
+  return { model: roles["default"] ?? null, thinkingLevel };
+}
+
+/** 项目目录里生效的角色表（套上预设，值是字符串的项：角色 → `provider/model[:thinking]`）。 */
 export async function readModelRoles(
   deps: Pick<ModelDefaultsDeps, "list">,
   cwd: string | null,
 ): Promise<Record<string, string>> {
-  const roles = asRecord(valueOf(await deps.list(cwd), "modelRoles"));
-  const entries = Object.entries(roles).filter((entry): entry is [string, string] => typeof entry[1] === "string");
-  return Object.fromEntries(entries);
+  return effectiveModelConfig(await deps.list(cwd)).roles;
 }
 
 /**

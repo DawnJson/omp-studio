@@ -79,3 +79,50 @@ describe("读默认值和角色表", () => {
     expect(await readModelDefaults(omp.deps, null)).toEqual({ model: "g/m", thinkingLevel: "high" });
   });
 });
+
+// omp 19.6.1 起 `/modelpreset switch` 只写 modelPreset，config list 不套预设：不自己套，胶囊和新任务就显示旧模型。
+describe("生效的模型预设", () => {
+  const presets = {
+    deep: { modelRoles: { default: "d/deep", smol: null }, defaultThinkingLevel: "xhigh" },
+    rolesOnly: { modelRoles: { plan: "p/plan" } },
+  };
+
+  it("预设的 default 模型和思考强度盖过 modelRoles / defaultThinkingLevel", async () => {
+    const omp = fakeOmp(
+      { modelRoles: { default: "g/m" }, defaultThinkingLevel: "low", modelPresets: presets, modelPreset: "deep" },
+      {},
+    );
+    expect(await readModelDefaults(omp.deps, null)).toEqual({ model: "d/deep", thinkingLevel: "xhigh" });
+  });
+
+  it("预设里值为 null 的角色被去掉，没列出的角色保留", async () => {
+    const omp = fakeOmp(
+      { modelRoles: { default: "g/m", smol: "s/m", task: "t/m" }, modelPresets: presets, modelPreset: "deep" },
+      {},
+    );
+    expect(await readModelRoles(omp.deps, null)).toEqual({ default: "d/deep", task: "t/m" });
+  });
+
+  it("预设没写 default 和思考强度时沿用全局的", async () => {
+    const omp = fakeOmp(
+      { modelRoles: { default: "g/m" }, defaultThinkingLevel: "low", modelPresets: presets, modelPreset: "rolesOnly" },
+      {},
+    );
+    expect(await readModelDefaults(omp.deps, null)).toEqual({ model: "g/m", thinkingLevel: "low" });
+    expect(await readModelRoles(omp.deps, null)).toEqual({ default: "g/m", plan: "p/plan" });
+  });
+
+  it("modelPreset 指着不存在的预设时忽略", async () => {
+    const omp = fakeOmp(
+      { modelRoles: { default: "g/m" }, defaultThinkingLevel: "low", modelPresets: presets, modelPreset: "gone" },
+      {},
+    );
+    expect(await readModelDefaults(omp.deps, null)).toEqual({ model: "g/m", thinkingLevel: "low" });
+  });
+
+  it("给角色指定模型仍写原始 modelRoles，不把预设的值烤进去", async () => {
+    const omp = fakeOmp({ modelRoles: { smol: "s/m" }, modelPresets: presets, modelPreset: "deep" }, {});
+    await writeModelRole(omp.deps, "task", model, null);
+    expect(omp.writes).toEqual([{ smol: "s/m", task: "deepseek/deepseek-v4-flash" }]);
+  });
+});

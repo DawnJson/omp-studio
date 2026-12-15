@@ -59,8 +59,8 @@ const patterns: readonly { name: ToggleName; pattern: RegExp }[] = [
   { name: "extendedContext", pattern: new RegExp(`^Extended context (?:is )?(${ENABLE_WORDS})\\b`, "i") },
   // "Computer use enabled for this session. …" / "Computer use: disabled · prelude: …"
   { name: "computer", pattern: new RegExp(`^Computer use:? (${ENABLE_WORDS})\\b`, "i") },
-  // "Advisor enabled." / "Advisor is disabled."
-  { name: "advisor", pattern: new RegExp(`^Advisor (?:is )?(${ENABLE_WORDS})\\b`, "i") },
+  // "Advisor enabled." / "Advisor is disabled." / 没给 advisor 角色配模型时 "Advisor setting enabled, but no model is assigned …"（omp 19.6.1）
+  { name: "advisor", pattern: new RegExp(`^Advisor (?:is |setting )?(${ENABLE_WORDS})\\b`, "i") },
   // "Fast mode enabled" / "Fast mode is off."
   { name: "fast", pattern: new RegExp(`^Fast mode (?:is )?(${ENABLE_WORDS})\\b`, "i") },
   // "Slow mode on: …" / "Slow mode is off."
@@ -68,6 +68,11 @@ const patterns: readonly { name: ToggleName; pattern: RegExp }[] = [
 ];
 
 const browserPattern = /^Browser mode: (visible|headless)\b/i;
+
+/** 开关开了、但 omp 提醒还缺东西的回话（顾问没配模型）：状态照样同步，原文也要弹给用户。 */
+export function toggleReplyHasCaveat(text: string): boolean {
+  return /, but /i.test(text);
+}
 const prewalkPattern = /^prewalk:\s*(.+)$/is;
 
 const isOn = (word: string): boolean => {

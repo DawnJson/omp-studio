@@ -26,6 +26,7 @@ describe("taskCommandText", () => {
     [{ kind: "addDir", path: "C:\\work\\my dir" }, "/add-dir C:\\work\\my dir"],
     [{ kind: "removeDir", path: "/tmp/x" }, "/remove-dir /tmp/x"],
     [{ kind: "modelPreset", op: "list" }, "/modelpreset list"],
+    [{ kind: "modelPreset", op: "clear" }, "/modelpreset clear"],
     [{ kind: "modelPreset", op: "save", name: "fast-1" }, "/modelpreset save fast-1"],
     [{ kind: "modelPreset", op: "switch", name: "my preset" }, "/modelpreset switch my preset"],
     [{ kind: "browserMode", mode: "headless" }, "/browser headless"],

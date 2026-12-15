@@ -29,7 +29,7 @@ export const toggles = {
   computerConfirmYes: "Разрешить",
   slashUsage: "Использование: {usage}",
   presets: "Пресеты моделей",
-  "presets.choose": "Выбрать пресет…",
+  "presets.none": "Без пресета",
   "presets.save": "Сохранить текущие настройки как пресет…",
   "presets.name": "Название пресета",
   "presets.nameInvalid":

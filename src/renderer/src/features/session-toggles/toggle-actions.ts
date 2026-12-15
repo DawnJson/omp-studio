@@ -3,7 +3,7 @@
 import type { TFunction } from "../../../../shared/i18n/index.ts";
 import type { TaskId } from "../../../../shared/ipc.ts";
 import type { TaskCommand } from "../../../../shared/omp-output/index.ts";
-import { parseToggleToast, SAVED_TO_CONFIG } from "../../../../shared/omp-output/toggles.ts";
+import { parseToggleToast, SAVED_TO_CONFIG, toggleReplyHasCaveat } from "../../../../shared/omp-output/toggles.ts";
 import { loadOmpConfig } from "../settings/config-store.ts";
 import { pushToast } from "../dialogs/index.ts";
 import { requestTogglesMenu } from "./toggle-bus.ts";
@@ -24,7 +24,7 @@ export async function runToggleCommand(
   const { text } = await window.studio.runTaskCommand(taskId, command);
   const name = command.kind === "browserMode" ? "browser" : command.kind === "toggle" ? command.name : null;
   if (name !== null && SAVED_TO_CONFIG.has(name)) await loadOmpConfig();
-  if (text.trim() !== "" && (toastReply || parseToggleToast(text) === null))
+  if (text.trim() !== "" && (toastReply || parseToggleToast(text) === null || toggleReplyHasCaveat(text)))
     pushToast({ level: "info", message: text });
 }
 
