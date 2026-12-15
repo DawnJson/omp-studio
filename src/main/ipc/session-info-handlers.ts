@@ -66,6 +66,8 @@ export const sessionInfoHandlers: HandlerGroup<
     const sessionFile = (await getTaskPool()).sessionFileOf(id);
     if (sessionFile === null) throw new Error("这个任务还没有会话文件，没有可分享的内容");
     const { cwd } = (await getTaskPool()).taskGitContext(id);
-    return shareSession(runOmpCommand(readyOmp().path, cwd, SHARE_TIMEOUT_MS), sessionFile, useGist);
+    // 没勾 gist 时要知道配置的存储是不是 gist（是的话得强制 blob），所以在同一目录下再读一次设置。
+    const { store } = useGist ? { store: "gist" } : readShareSettings(await listOmpConfig(cwd));
+    return shareSession(runOmpCommand(readyOmp().path, cwd, SHARE_TIMEOUT_MS), sessionFile, useGist, store);
   },
 };

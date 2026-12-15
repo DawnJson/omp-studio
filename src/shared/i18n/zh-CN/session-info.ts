@@ -92,7 +92,7 @@ export const sessionInfo = {
   "share.warn": "会把本会话的加密快照上传到 {server}，拿到完整链接的人都能看到内容。",
   "share.warnGist":
     "会把本会话的加密快照上传到 GitHub secret gist（没有 gh 时改传 {server}），拿到完整链接的人都能看到内容。",
-  "share.redactOff": "脱敏已关闭（share.redactSecrets），密钥和 token 会原样上传。",
+  "share.redactOff": "脱敏已关闭（share.redactSecrets 或 secrets.enabled 为关），密钥和 token 会原样上传。",
   "share.gist": "改为上传到 secret gist",
   "share.settingsFailed": "读取分享设置失败：{message}",
   "share.confirm": "上传并生成链接",

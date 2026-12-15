@@ -87,7 +87,8 @@ export const sessionInfo = {
   "share.warn": "Uploads an encrypted snapshot of this session to {server}; anyone with the full link can read it.",
   "share.warnGist":
     "Uploads an encrypted snapshot of this session to a GitHub secret gist (falls back to {server} without gh); anyone with the full link can read it.",
-  "share.redactOff": "Redaction is off (share.redactSecrets): secrets and tokens are uploaded as is.",
+  "share.redactOff":
+    "Redaction is off (share.redactSecrets or secrets.enabled is off): secrets and tokens are uploaded as is.",
   "share.gist": "Upload to a secret gist instead",
   "share.settingsFailed": "Could not read the share settings: {message}",
   "share.confirm": "Upload and create link",

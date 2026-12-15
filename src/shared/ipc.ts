@@ -825,6 +825,7 @@ export interface ShareSettings {
   serverUrl: string;
   /** `blob`（share 服务器）或 `gist`；omp 以后可能加别的，原样给。 */
   store: string;
+  /** omp 实际是否脱敏：share.redactSecrets 开着且 secrets.enabled 不是 off。 */
   redactSecrets: boolean;
 }
 

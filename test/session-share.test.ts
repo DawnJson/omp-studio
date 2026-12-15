@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseShareOutput, shareErrorMessage } from "../src/shared/omp-output/share.ts";
 import { readShareSettings, shareSession, ShareError } from "../src/main/session-info/share.ts";
@@ -64,23 +67,43 @@ describe("shareSession（假 omp：只回放上面的实测输出，不上传）
       return { code: 0, stdout: SUCCESS, stderr: "" };
     };
     const file = "C:\\work 项目\\s.jsonl";
-    const plain = await shareSession(run, file, false);
+    const plain = await shareSession(run, file, false, "blob");
     expect(plain.url).toBe("http://127.0.0.1:7799/s/a1b2c3d4e5f60718#rwAG6C8OAWZ5Rs5ZixNdpeYesldVYT3QKtJ_XEE4l5Q");
-    await shareSession(run, file, true);
+    await shareSession(run, file, true, "gist");
     expect(calls).toEqual([
       ["share", file],
       ["share", file, "--gist"],
     ]);
   });
 
+  it("配置是 gist 但没勾：全局 --config 覆盖成 blob，放在子命令前，不带 --gist；覆盖文件跑完即删", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "分享 test-"));
+    try {
+      let seen: string[] = [];
+      let overlay = "";
+      const run = async (args: string[]) => {
+        seen = args;
+        overlay = await readFile(args[1] ?? "", "utf8");
+        return { code: 0, stdout: SUCCESS, stderr: "" };
+      };
+      const file = "C:\\work 项目\\s.jsonl";
+      await shareSession(run, file, false, "gist", root);
+      expect(seen).toEqual(["--config", expect.stringContaining(root), "share", file]);
+      expect(overlay).toBe("share:\n  store: blob\n");
+      expect(await readdir(root)).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("非 0 退出：抛 ShareError，消息是 omp 的错误行；stderr 为空时说明退出码", async () => {
     await expect(
-      shareSession(async () => ({ code: 1, stdout: "", stderr: FAILURE_STDERR }), "f", false),
+      shareSession(async () => ({ code: 1, stdout: "", stderr: FAILURE_STDERR }), "f", false, "blob"),
     ).rejects.toThrow("Share upload to http://127.0.0.1:7799/s failed: server returned no usable id");
-    await expect(shareSession(async () => ({ code: 2, stdout: "", stderr: "" }), "f", false)).rejects.toBeInstanceOf(
-      ShareError,
-    );
-    await expect(shareSession(async () => ({ code: 2, stdout: "", stderr: "" }), "f", false)).rejects.toThrow(
+    await expect(
+      shareSession(async () => ({ code: 2, stdout: "", stderr: "" }), "f", false, "blob"),
+    ).rejects.toBeInstanceOf(ShareError);
+    await expect(shareSession(async () => ({ code: 2, stdout: "", stderr: "" }), "f", false, "blob")).rejects.toThrow(
       "exited with code 2",
     );
   });
@@ -105,6 +128,13 @@ describe("readShareSettings（omp config list --json 的 share.* 三项）", () 
         "share.redactSecrets": { value: false },
       }),
     ).toEqual({ serverUrl: "https://share.example.test/s", store: "gist", redactSecrets: false });
+  });
+
+  it("secrets.enabled=off 时 omp 不脱敏：即使 share.redactSecrets 开着也算关", () => {
+    expect(
+      readShareSettings({ "share.redactSecrets": { value: true }, "secrets.enabled": { value: "off" } }).redactSecrets,
+    ).toBe(false);
+    expect(readShareSettings({ "secrets.enabled": { value: "auto" } }).redactSecrets).toBe(true);
   });
 
   it("缺键或形状不对时用 omp 文档里的默认值（脱敏默认开）", () => {

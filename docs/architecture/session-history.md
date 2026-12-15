@@ -112,7 +112,7 @@ TSP 实测：`/pin` 的 toast 是 `Session pinned to the top of the resume list.
 
 ### 分享（`omp share <文件> [--gist]`）
 
-**会上传**，所有者 2026-10-21 定：先弹确认框（服务器、是否脱敏、gist 选项）。输出格式用**本机 127.0.0.1 的假 share 服务器**实测，没有连任何真实服务器：成功退出码 0、stdout `Share URL: <server>/<id>#<key>`；失败退出码 1、stdout 空、stderr 是 Bun 堆栈加一行 `error: Share upload to … failed: …`。`parseShareOutput` 认 `Share URL:` / `Gist URL:` 标签，只接受 http(s)，认不出时界面显示 omp 原文。**没实测**：`--gist` 的输出、截断说明行、`share.redactSecrets` 的效果。
+**会上传**，所有者 2026-10-21 定：先弹确认框（服务器、是否脱敏、gist 选项）。输出格式用**本机 127.0.0.1 的假 share 服务器**实测，没有连任何真实服务器：成功退出码 0、stdout `Share URL: <server>/<id>#<key>`；失败退出码 1、stdout 空、stderr 是 Bun 堆栈加一行 `error: Share upload to … failed: …`。`parseShareOutput` 认 `Share URL:` / `Gist URL:` 标签，只接受 http(s)，认不出时界面显示 omp 原文。omp 19.6.1 选存储是 `--gist ? "gist" : share.store`，没有 `--blob`：`share.store` 是 gist 而用户没勾 gist 时，studio 在临时目录写一个只有 `share.store: blob` 的覆盖文件，跑 `omp --config <覆盖文件> share <文件>`（全局参数，必须在子命令前），跑完删掉，确认框的"传到服务器"才属实。脱敏状态按 omp 实际行为算：`share.redactSecrets` 开且 `secrets.enabled` 不是 off。**没实测**：`--gist` 的输出、截断说明行、`share.redactSecrets` 的效果。
 
 ### 请求记录页"在浏览器中打开"（omp 18.12.6）
 
