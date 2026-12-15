@@ -19,7 +19,7 @@ export const toggles = {
   "prewalk.plan": "Планирование — {from}. При первой правке файла omp переключится на {to}.",
   "prewalk.current": "текущая модель",
   "prewalk.noSmol": "Для роли smol не выбрана модель. Назначьте её в разделе «Роли моделей».",
-  "prewalk.sameModel": "Для роли smol выбрана текущая модель. Prewalk не изменит поведение.",
+  "prewalk.sameModel": "Для роли smol выбрана текущая модель. Включить Prewalk нельзя.",
   "prewalk.arm": "Включить",
   "prewalk.restart": "Начать заново",
   "prewalk.off": "Отключить",

@@ -3,7 +3,7 @@ import type { notify as en } from "../en/notify.ts";
 
 export const notify = {
   title: "{project} · {task}",
-  "body.gate": "Требуется подтверждение: {title}",
+  "body.gate": "Требуется ваше внимание: {title}",
   "body.done": "Завершено",
   "body.error": "Ошибка",
   "tray.name": "omp-studio",

@@ -22,6 +22,10 @@ How to write it:
 - Settings → Advanced: after clicking a group in the outline, dragging the scrollbar to the bottom didn't move the outline highlight to the last group.
 - Settings → Advanced: omp 19.6.1's new Default Model Preset setting is listed under Models → Roles instead of Other, with a proper name and description.
 
+### Changed
+
+- The Russian interface clarifies permissions, session sharing, Git actions and usage estimates, and uses the original English theme names and reasoning levels.
+
 ## [0.15.2] - 2026-12-14
 
 ### Added
