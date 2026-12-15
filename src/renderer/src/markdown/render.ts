@@ -3,6 +3,7 @@
 import type Katex from "katex";
 import { createElement as h, Fragment, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { inlineCodeFileRef } from "../../../shared/ui/file-ref.ts";
+import { renderDirective } from "./directive-render.ts";
 import { blockTokens, type MarkdownBlock, type Token } from "./parse.ts";
 
 export interface RenderContext {
@@ -162,6 +163,21 @@ function renderInline(node: TreeNode, key: number, ctx: RenderContext, inCell: b
     }
     case "math_inline":
       return renderMath(token, key, false, ctx);
+    case "location": {
+      // 正文里裸写的 `src/a.ts:12`（location.ts）：和行内代码里的路径一样画成可点的代码样式；链接里、没有 openFile 时只是文字。
+      const open = ctx.openFile;
+      const href = String(token.meta?.["href"] ?? token.content);
+      if (open === undefined) return text(token.content);
+      const onClick = (event: MouseEvent) => {
+        event.preventDefault();
+        open(href);
+      };
+      return h(
+        "a",
+        { key, href, title: href, className: "md-link md-code-link", onClick },
+        h("code", { className: "md-code-inline" }, text(token.content)),
+      );
+    }
     case "em_open":
       return h("em", { key }, children);
     case "strong_open":
@@ -250,22 +266,14 @@ function renderBlockNode(
   node: TreeNode,
   key: number,
   ctx: RenderContext,
-  closedFence: boolean,
   lastItem = false,
   ordinal: number | null = null,
 ): ReactNode {
   const { token } = node;
-  const kids = (): ReactNode[] => node.children.map((child, index) => renderBlockNode(child, index, ctx, closedFence));
+  const kids = (): ReactNode[] => node.children.map((child, index) => renderBlockNode(child, index, ctx));
   const listItems = (list: TreeNode, start: number | null = null): ReactNode[] =>
     list.children.map((child, index) =>
-      renderBlockNode(
-        child,
-        index,
-        ctx,
-        closedFence,
-        index === list.children.length - 1,
-        start === null ? null : start + index,
-      ),
+      renderBlockNode(child, index, ctx, index === list.children.length - 1, start === null ? null : start + index),
     );
   switch (token.type) {
     case "inline":
@@ -308,11 +316,17 @@ function renderBlockNode(
       return h("hr", { key });
     case "math_block":
       return renderMath(token, key, true, ctx);
+    case "directive_open":
+      return renderDirective(node, key, {
+        block: (child, index) => renderBlockNode(child, index, ctx),
+        inline: (inline) => renderInlineToken(inline, ctx),
+      });
     case "fence":
     case "code_block": {
       const lang = token.type === "fence" ? (token.info.trim().split(/\s+/)[0] ?? "") : "";
       const code = token.content.replace(/\n$/, "");
-      const closed = token.type === "fence" ? closedFence : true;
+      // 每个围栏自己闭合没有（parse.ts 的 markFences）：omp 的块里、列表里的围栏也按自己的算。
+      const closed = token.type === "fence" ? token.meta?.["closed"] === true : true;
       if (ctx.renderCode) return h("div", { key }, ctx.renderCode({ code, lang, closed }));
       return h("pre", { key }, h("code", null, code));
     }
@@ -327,9 +341,7 @@ function renderBlockNode(
     case "th_open":
     case "td_open": {
       const cell = node.children.map((child) =>
-        child.token.type === "inline"
-          ? renderInlineToken(child.token, ctx, true)
-          : renderBlockNode(child, 0, ctx, closedFence),
+        child.token.type === "inline" ? renderInlineToken(child.token, ctx, true) : renderBlockNode(child, 0, ctx),
       );
       return h(token.type === "th_open" ? "th" : "td", { key, style: alignStyle(token) }, cell);
     }
@@ -342,5 +354,5 @@ function renderBlockNode(
 
 /** 渲染一个顶层块。已闭合块的 src 不变，调用方用 React.memo 按 src 跳过重渲染。 */
 export function renderBlock(block: MarkdownBlock, ctx: RenderContext): ReactNode {
-  return buildTree(blockTokens(block)).map((node, index) => renderBlockNode(node, index, ctx, block.closed));
+  return buildTree(blockTokens(block)).map((node, index) => renderBlockNode(node, index, ctx));
 }

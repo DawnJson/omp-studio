@@ -10,6 +10,15 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- Subagents and background jobs mentioned in answers show as chips with a live status icon; clicking one opens its thread.
+
+### Fixed
+
+- omp's `:::cards`, `:::note`, `:::tabs` and other blocks, `> [!NOTE]` callouts and `<details>` folds in answers used to show as raw text with colons; they now render as cards, callouts, tabs, columns, steps, stats, file trees and folds.
+- Bare file locations in answer text (like `src/foo.ts:42`) can now be clicked to preview, like the ones in inline code; an `<iframe>` on its own line shows as a link instead of raw tag text.
+
 ## [0.15.3] - 2026-12-15
 
 ### Added

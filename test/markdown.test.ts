@@ -3,7 +3,15 @@ import katex from "katex";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { renderMarkdown } from "./markdown-static.ts";
-import { renderBlock } from "../src/renderer/src/markdown/render.ts";
+import { renderBlock, type RenderContext } from "../src/renderer/src/markdown/render.ts";
+import {
+  OMP_DIRECTIVE_ALIASES,
+  OMP_DIRECTIVES,
+  OMP_INLINE_TAGS,
+  OMP_PROMPT_RENDER_FLAGS,
+  type OmpInlineTag,
+  type OmpPromptRenderFlag,
+} from "../src/shared/tsp/md-dialect.generated.ts";
 import {
   blockTokens,
   parseBlocks,
@@ -305,6 +313,45 @@ describe("增量解析（parseStreaming）与整篇解析一致", () => {
     制表符与空白行: "a\n \t\n\tcode\n\nb\n  \n\t- 列表\n\n c",
     任务列表与HTML: "- [ ] x\n- [x] y\n\n<div>\n\n</div>\n\n文字 <b>粗</b>\n",
     链接与数字列表: "见 https://a.test。\n\n2. 从二开始\n\n10. 十\n\n# 标题\n\n段落 1. 不是列表",
+    omp的块: [
+      "前文",
+      ":::note 标题",
+      "正文",
+      "",
+      "```",
+      ":::",
+      "```",
+      ":::",
+      "",
+      "::::cards",
+      ":::card A",
+      "甲",
+      ":::",
+      "",
+      ":::card B",
+      "乙",
+      "",
+      "::::",
+      ":::tab 一",
+      "x",
+      ":::",
+      "",
+      ":::tab 二",
+      "",
+      "> [!TIP] 提示",
+      "> 内容",
+      "",
+      "<details><summary>日志</summary>",
+      "",
+      "- a",
+      "</details>",
+      "",
+      ":::steps",
+      "- ✓ 做了",
+      "- ✗ 失败",
+      ":::",
+      "尾",
+    ].join("\n"),
   };
 
   for (const [name, doc] of Object.entries(tricky)) {
@@ -347,6 +394,14 @@ describe("增量解析（parseStreaming）与整篇解析一致", () => {
       "  - 嵌套",
       "* 星号",
       "行内 $y$ 和 `c`",
+      ":::note 标题",
+      ":::",
+      "::::cards",
+      ":::card A",
+      "::::",
+      "> [!WARNING]",
+      "<details>",
+      "</details>",
     ];
     let seed = 7;
     const next = (n: number): number => {
@@ -479,6 +534,20 @@ describe("放掉 token 后重画的块和原来一样", () => {
     "",
     "    缩进代码",
     "",
+    ":::warning 别忘了 [链接][r]",
+    "正文",
+    ":::",
+    "",
+    ":::card A",
+    "甲",
+    ":::",
+    ":::card B",
+    "乙",
+    ":::",
+    "",
+    "> [!NOTE]",
+    "> 提示",
+    "",
     "[r]: https://example.com/ref",
   ].join("\n");
   const ctx = { openLink: () => {}, katex };
@@ -489,5 +558,212 @@ describe("放掉 token 后重画的块和原来一样", () => {
     for (const block of blocks) block.tokens = null;
     expect(blocks.map((block) => renderToStaticMarkup(renderBlock(block, ctx)))).toEqual(first);
     expect(first.join("")).toContain('href="https://example.com/ref"');
+  });
+});
+
+// omp 系统提示词教模型写的块（`:::name`、`> [!KIND]`、`<details>`）studio 曾经原样显示（2026-12-15 所有者截图里的 `::::cards :::card`）。
+describe("omp 的块", () => {
+  const text = (source: string) => html(source).replace(/<[^>]+>/g, "");
+
+  it("截图里的写法：::::cards 套 :::card 画成卡片，冒号不留在文字里", () => {
+    const out = html(
+      "::::cards\n:::card A. 保留圆形放大，减轻线条\n只改线宽。\n:::\n:::card B. 换成方形\n改形状。\n:::\n::::",
+    );
+    expect(out.match(/class="md-card"/g)).toHaveLength(2);
+    expect(out).toContain('<div class="md-card-title">A. 保留圆形放大，减轻线条</div>');
+    expect(out).toContain("<p>只改线宽。</p>");
+    expect(out).not.toContain(":::");
+  });
+
+  // 词表来自 omp 源码（md-dialect.generated.ts）：omp 加的每个名字和别名都要能画，不出现原文。
+  for (const name of [...Object.keys(OMP_DIRECTIVES), ...Object.keys(OMP_DIRECTIVE_ALIASES)]) {
+    it(`:::${name} 不显示原文`, () => {
+      const out = text(`:::${name} 标题\n- 一项 · 说明\n:::`);
+      expect(out).not.toContain(":::");
+      expect(out).toContain("一项");
+    });
+  }
+
+  it("组外连续的成员组成一个组；只隔空行才算连着", () => {
+    const out = html(":::card A\n甲\n:::\n\n:::card B\n乙\n:::\n\n段落\n\n:::card C\n丙\n:::");
+    expect(out.match(/class="md-cards"/g)).toHaveLength(2);
+    expect(out.match(/class="md-card"/g)).toHaveLength(3);
+  });
+
+  it("外层冒号多的才包得住内层；围栏里的 ::: 是代码", () => {
+    const out = html(":::note 外\n```\n:::\n```\n:::tip 内\n里\n:::\n外层还在\n:::\n之后");
+    expect(out.match(/class="md-callout"/g)).toHaveLength(2);
+    expect(out).toContain("<code>:::</code>");
+    expect(text(":::note 外\n```\n:::\n```\n:::tip 内\n里\n:::\n外层还在\n:::\n之后")).toMatch(/外层还在之后$/);
+  });
+
+  it("提示框：没有标题用 omp 的默认标签，色调跟块名（别名也一样）", () => {
+    expect(html(":::warn\n小心\n:::")).toContain(
+      '<div class="md-callout" data-tone="warning"><div class="md-callout-title">Warning</div>',
+    );
+    expect(html(":::tip **自定义**\nx\n:::")).toContain('<div class="md-callout-title"><strong>自定义</strong></div>');
+  });
+
+  it("没闭合的块（流式写到一半）照样是块，延伸到末尾", () => {
+    const blocks = parseBlocks(":::note 标题\n正文\n\n第二段");
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.tokens![0]!.meta).toEqual({ titled: true, closed: false });
+    expect(text(":::note 标题\n正文\n\n第二段")).toBe("标题正文第二段");
+  });
+
+  it("流式：`:` 开头的行写完之前先不显示", () => {
+    expect(stabilizeStreaming("前文\n:::car")).toBe("前文\n");
+    expect(stabilizeStreaming("前文\n:::card A\n")).toBe("前文\n:::card A\n");
+  });
+
+  it("块里的围栏按自己算闭合：没闭合的不当成写完的代码", () => {
+    const seen: boolean[] = [];
+    const ctx: RenderContext = {
+      openLink: () => {},
+      renderCode: ({ closed }) => {
+        seen.push(closed);
+        return null;
+      },
+    };
+    renderToStaticMarkup(renderMarkdown(":::details 日志\n```ts\na\n```\n```mermaid\ngraph", ctx));
+    expect(seen).toEqual([true, false]);
+    expect(parseBlocks(":::details\n```ts\na\n")[0]?.closed).toBe(false);
+  });
+
+  it("> [!KIND] 提示框：第一行的标记换成标题，正文照常", () => {
+    const out = html("> [!WARNING] 数据会丢\n> 先备份");
+    expect(out).toContain('data-tone="warning"');
+    expect(out).toContain('<div class="md-callout-title">数据会丢</div>');
+    expect(out).toContain("<p>先备份</p>");
+    expect(out).not.toContain("[!WARNING]");
+    // 不是提示框名字的照旧是引用。
+    expect(html("> [!FOO] x")).toContain("<blockquote>");
+  });
+
+  it("<details><summary> 画成折叠块，标签本身不进 DOM 也不显示", () => {
+    const out = html("<details>\n<summary>完整日志</summary>\n\n- 一行\n</details>\n\n之后");
+    expect(out).toContain('<details class="md-fold"><summary>完整日志</summary>');
+    expect(out).toContain('<div class="md-fold-body"><ul><li data-caret="">一行</li></ul></div>');
+    expect(out).not.toContain("&lt;");
+    expect(out).toContain("<p>之后</p>");
+  });
+
+  it("步骤：状态符号换成状态、整块连续编号；指标拆出前后值、变化和标签；树里 / 结尾的是目录", () => {
+    const steps = html(":::steps\n- ✓ 读代码\n- ✗ 跑测试\n- 没写状态\n:::");
+    expect(steps).toContain('data-status="done"><span class="md-step-mark">✓ 1.</span>');
+    expect(steps).toContain('data-status="failed"><span class="md-step-mark">✗ 2.</span>');
+    expect(steps).toContain('data-status="pending"><span class="md-step-mark">○ 3.</span>');
+    expect(steps).not.toContain("✓ 读代码");
+    const stats = html(":::stats\n- 120ms → 90ms · 首屏\n- **3** · 失败\n:::");
+    expect(stats).toContain('<span class="md-stat-before">120ms → </span><strong class="md-stat-value">90ms</strong>');
+    expect(stats).toContain('<span class="md-stat-delta"> (−25%)</span>');
+    expect(stats).toContain('<span class="md-stat-label"> 首屏</span>');
+    expect(stats).toContain('<strong class="md-stat-value"><strong>3</strong></strong>');
+    const tree = html(":::tree\n- src/\n  - a.ts\n- README.md\n:::");
+    expect(tree).toContain('<span class="md-tree-label" data-dir="true">src/</span>');
+    expect(tree).toContain('<span class="md-tree-label">README.md</span>');
+  });
+
+  it("标签页：一排可切换的标签，只显示选中的一页", () => {
+    const out = html("::::tabs\n:::tab npm\nnpm i\n:::\n:::tab pnpm\npnpm add\n:::\n::::");
+    expect(out.match(/role="tab"/g)).toHaveLength(2);
+    expect(out).toContain('aria-selected="true"');
+    expect(out).toContain("npm i");
+    expect(out).not.toContain("pnpm add");
+  });
+});
+
+// omp 系统提示词里每个"读者界面会画 X"的开关一个样例：开关开着时提示词教模型这样写，studio 必须画出来。
+// Record 是穷举的：omp 加了新开关（npm run omp:update-markdown 重新生成后），这里 typecheck 先红，逼着补上画法和样例。
+describe("omp 提示词承诺的写法都画得出来", () => {
+  const PROMPT_SAMPLES: Record<OmpPromptRenderFlag, { source: string; check: (out: string, langs: string[]) => void }> =
+    {
+      interactiveChrome: {
+        source: "颜色 $\\textcolor{red}{x}$ 和 $\\colorbox{yellow}{y}$",
+        check: (out) => {
+          expect(out).toContain("katex");
+          expect(out).not.toContain("md-math-error");
+        },
+      },
+      renderMermaid: {
+        source: "```mermaid\ngraph LR\n  a --> b\n```",
+        check: (_, langs) => expect(langs).toEqual(["mermaid"]),
+      },
+      renderSvg: {
+        source: '```svg\n<svg viewBox="0 0 10 10"></svg>\n```',
+        check: (_, langs) => expect(langs).toEqual(["svg"]),
+      },
+      renderEmbeds: {
+        source:
+          '<img src="data:image/png;base64,iVBORw0KGgo=" alt="图">\n\n<iframe src="https://example.com/" title="页"></iframe>',
+        check: (out) => {
+          expect(out).toContain('<img src="data:image/png;base64,iVBORw0KGgo="');
+          expect(out).toContain('href="https://example.com/"');
+          expect(out).not.toContain("&lt;");
+        },
+      },
+      // 表格下面的图是 omp 另发的 chart 节点（TSP），回答里的表格照常画。
+      autoGraph: { source: "| a | b |\n| - | - |\n| 1 | 2 |", check: (out) => expect(out).toContain("<table>") },
+      renderBlocks: {
+        source: "::::cards\n:::card A\n甲\n:::\n::::\n\n> [!NOTE]\n> 乙\n\n改了 src/a.ts:3",
+        check: (out) => {
+          expect(out).toContain('class="md-card"');
+          expect(out).toContain('class="md-callout"');
+          expect(out).toContain('href="src/a.ts:3"');
+          expect(out).not.toMatch(/:::|\[!NOTE\]/);
+        },
+      },
+    };
+
+  // omp 的行内标签怎么显示：`[INFERENCE]` 按原文（所有者定，2026-12-15）。omp 加了新标签，这里 typecheck 先红，要先定画法。
+  const INLINE_TAG_SHOWN: Record<OmpInlineTag, string> = { inference: "[INFERENCE]" };
+  for (const tag of Object.keys(OMP_INLINE_TAGS) as OmpInlineTag[]) {
+    it(`行内标签 ${tag}`, () => {
+      expect(html(`结论 [${tag.toUpperCase()}]`)).toContain(INLINE_TAG_SHOWN[tag]);
+    });
+  }
+
+  for (const flag of OMP_PROMPT_RENDER_FLAGS) {
+    it(flag, () => {
+      const langs: string[] = [];
+      const ctx: RenderContext = {
+        openLink: () => {},
+        openFile: () => {},
+        katex,
+        renderCode: ({ lang }) => {
+          langs.push(lang);
+          return null;
+        },
+      };
+      const sample = PROMPT_SAMPLES[flag];
+      sample.check(renderToStaticMarkup(renderMarkdown(sample.source, ctx)), langs);
+    });
+  }
+});
+
+describe("omp 提示词里的其它写法", () => {
+  const opened: string[] = [];
+  const ctx: RenderContext = { openLink: () => {}, openFile: (href) => opened.push(href) };
+  const out = (source: string) => renderToStaticMarkup(renderMarkdown(source, ctx));
+
+  it("正文里裸写的 path:line 和行内代码里的一样可点；网址端口、链接里的、没有目录的不算", () => {
+    const html1 = out("改了 src/foo.ts:42，另见 ./a/b.rs:3:7 和 lib/x.ts:4-9。");
+    expect(html1).toContain('href="src/foo.ts:42"');
+    expect(html1).toContain('href="./a/b.rs:3"');
+    expect(html1).toContain('href="lib/x.ts:4-9"');
+    expect(html1).toContain("改了 ");
+    const html2 = out("访问 example.com:8080 或 foo.ts:12，[看 src/a.ts:1](https://x.test)");
+    expect(html2).not.toContain('href="example.com');
+    expect(html2).not.toContain('href="foo.ts');
+    expect(html2).not.toContain('href="src/a.ts:1"');
+  });
+
+  it("单独一行的 <iframe> 画成链接，不在回答里加载网页", () => {
+    const remote = out('<iframe src="https://example.com/page" title="示例页"></iframe>');
+    expect(remote).not.toMatch(/<iframe/i);
+    expect(remote).toContain('href="https://example.com/page"');
+    expect(remote).toContain("示例页");
+    expect(out('<iframe src="report.html"></iframe>')).toContain('href="report.html"');
+    expect(out('<iframe src="javascript:alert(1)"></iframe>')).not.toContain("href=");
   });
 });

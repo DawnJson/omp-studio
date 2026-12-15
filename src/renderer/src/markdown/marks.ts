@@ -6,12 +6,22 @@ export interface TextMark {
   readonly t: string;
   /** 命中时包的 span 的类名。 */
   readonly className: string;
+  /** 舰队标记（omp 的 `agent://` / `job://` 提及）：命中时由 Markdown 的 renderMark 画成状态胶囊。 */
+  readonly fleet?: FleetMark;
+}
+
+export interface FleetMark {
+  /** 子代理 / 后台任务的 id（也是标记文字）。 */
+  readonly id: string;
+  readonly href: string;
+  /** TspTrayStatus；omp 没给时为 undefined。 */
+  readonly status?: string;
 }
 
 export interface MarkPiece {
   readonly text: string;
-  /** 命中标记时的类名；普通文字为 undefined。 */
-  readonly className?: string;
+  /** 命中的标记；普通文字为 undefined。 */
+  readonly mark?: TextMark;
 }
 
 export function splitMarks(text: string, marks: readonly TextMark[]): MarkPiece[] {
@@ -27,7 +37,7 @@ export function splitMarks(text: string, marks: readonly TextMark[]): MarkPiece[
       continue;
     }
     if (at > plainFrom) pieces.push({ text: text.slice(plainFrom, at) });
-    pieces.push({ text: hit.t, className: hit.className });
+    pieces.push({ text: hit.t, mark: hit });
     at += hit.t.length;
     plainFrom = at;
   }

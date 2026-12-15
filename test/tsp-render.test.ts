@@ -17,6 +17,7 @@ import {
   spanTokens,
   cleanGlyphs,
   mdMarks,
+  fleetActionEvent,
 } from "../src/renderer/src/features/tsp/span-tokens.ts";
 import { splitMarks } from "../src/renderer/src/markdown/marks.ts";
 import { planTspBatch } from "../src/renderer/src/features/tsp/tsp-sync.ts";
@@ -128,8 +129,27 @@ describe("span 样式 token", () => {
     ])!;
     // Markdown 段落吃掉了开头去图标后剩下的空格。
     const text = cleanGlyphs("\uF03E #1 还有bug， \uF03E #2 以及").trimStart();
-    const marked = splitMarks(text, marks).filter((piece) => piece.className !== undefined);
+    const marked = splitMarks(text, marks).filter((piece) => piece.mark !== undefined);
     expect(marked.map((piece) => piece.text)).toEqual(["#1", "#2"]);
+  });
+
+  it("fleet 标记（agent:// / job://，没有 s）保留 id 和状态，点了发 fleet.thread=<id>", () => {
+    const marks = mdMarks([
+      { t: "Scout", from: 4, to: 9, href: "agent://Scout", status: "running" },
+      { t: "7", from: 14, to: 15, href: "job://7", status: "failed" },
+    ])!;
+    const pieces = splitMarks("see Scout and 7 now", marks).filter((piece) => piece.mark !== undefined);
+    expect(pieces.map((piece) => [piece.text, piece.mark?.fleet?.status])).toEqual([
+      ["Scout", "running"],
+      ["7", "failed"],
+    ]);
+    expect(pieces[1]!.mark!.className).toContain("tsp-t-error");
+    expect(fleetActionEvent("main", "md:3", pieces[0]!.mark!.fleet!)).toEqual({
+      ev: "action",
+      sf: "main",
+      id: "md:3",
+      act: "fleet.thread=Scout",
+    });
   });
 });
 

@@ -15,17 +15,17 @@ describe("splitMarks（md.marks：用户消息里的 @文件 / 技能）", () =>
   it("按出现顺序切成普通 / 标记片段", () => {
     expect(splitMarks("看 @src/a.ts 和 /skill:x。", marks)).toEqual([
       { text: "看 " },
-      { text: "@src/a.ts", className: "ref" },
+      { text: "@src/a.ts", mark: marks[0] },
       { text: " 和 " },
-      { text: "/skill:x", className: "skill" },
+      { text: "/skill:x", mark: marks[1] },
       { text: "。" },
     ]);
   });
 
   it("同一个标记出现多次都命中；没有命中就是原文一段", () => {
     expect(splitMarks("@src/a.ts@src/a.ts", marks)).toEqual([
-      { text: "@src/a.ts", className: "ref" },
-      { text: "@src/a.ts", className: "ref" },
+      { text: "@src/a.ts", mark: marks[0] },
+      { text: "@src/a.ts", mark: marks[0] },
     ]);
     expect(splitMarks("没有标记", marks)).toEqual([{ text: "没有标记" }]);
     expect(splitMarks("", marks)).toEqual([{ text: "" }]);
@@ -37,7 +37,7 @@ describe("splitMarks（md.marks：用户消息里的 @文件 / 技能）", () =>
       { t: "@a/b", className: "long" },
       { t: "", className: "empty" },
     ];
-    expect(splitMarks("x@a/b", nested)).toEqual([{ text: "x" }, { text: "@a/b", className: "long" }]);
+    expect(splitMarks("x@a/b", nested)).toEqual([{ text: "x" }, { text: "@a/b", mark: nested[1] }]);
   });
 });
 

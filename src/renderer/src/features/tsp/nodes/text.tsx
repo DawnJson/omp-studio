@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { TspDiffHunk, TspSpan } from "../../../../../shared/tsp/tsp.generated.ts";
 import { labels } from "../labels.ts";
-import { Markdown } from "../../../markdown/index.ts";
+import { Markdown, type RenderMark } from "../../../markdown/index.ts";
 import { useHighlighted } from "../../../markdown/highlight.ts";
 import { tokenProps, type HighlightToken } from "../../../markdown/highlight-tokens.ts";
 import { codeLanguage, Tokens } from "../use-highlighted.tsx";
@@ -35,7 +35,7 @@ import { TspIcon } from "../icons.tsx";
 import { nodeDomProps } from "../node-dom.ts";
 import type { NodeProps } from "../node-props.ts";
 import { plainText, cleanGlyphs, spansHaveLink, TspSpans } from "../spans.tsx";
-import { mdMarks } from "../span-tokens.ts";
+import { fleetActionEvent, fleetStatusIcon, mdMarks } from "../span-tokens.ts";
 import { asArray, previewToLines } from "../props-util.ts";
 import { codeLineNumbers, codeRows } from "../../../../../shared/tsp/code-rows.ts";
 import { isRecord } from "../../../../../shared/type-guards.ts";
@@ -127,9 +127,42 @@ export function Md(props: NodeProps) {
   // 本地图片（`![alt](路径)`）任务目录里的经主进程读出来直接显示（终端版 omp 只印说明文字），读不到的显示成文件链接。
   const openFile = useCallback((href: string) => openHref(href, { taskId }), [taskId]);
   const loadImage = useCallback((href: string) => loadImageHref(href, { taskId }), [taskId]);
+  // 子代理 / 后台任务提及（omp 的 fleet 标记）：状态图标 + id 的胶囊，点了在 md 节点上发 `fleet.thread=<id>`。
+  const { sf, send } = props.ctx;
+  const nodeId = props.node.id;
+  const renderMark = useCallback<RenderMark>(
+    (mark, key) => {
+      const fleet = mark.fleet;
+      if (fleet === undefined) return mark.t;
+      return (
+        <button
+          key={key}
+          type="button"
+          className={mark.className}
+          data-status={fleet.status}
+          title={fleet.status === undefined ? fleet.href : `${fleet.href} · ${fleet.status}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            send(fleetActionEvent(sf, nodeId, fleet));
+          }}
+        >
+          <TspIcon name={fleetStatusIcon(fleet.status)} size={12} />
+          {mark.t}
+        </button>
+      );
+    },
+    [sf, send, nodeId],
+  );
   return (
     <div {...nodeDomProps(props, "tsp-md")}>
-      <Markdown source={text} streaming={p.stream === true} marks={marks} openFile={openFile} loadImage={loadImage} />
+      <Markdown
+        source={text}
+        streaming={p.stream === true}
+        marks={marks}
+        renderMark={renderMark}
+        openFile={openFile}
+        loadImage={loadImage}
+      />
     </div>
   );
 }

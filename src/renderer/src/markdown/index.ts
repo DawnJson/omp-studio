@@ -1,1 +1,1 @@
-export { Markdown } from "./Markdown.tsx";
+export { Markdown, type RenderMark } from "./Markdown.tsx";

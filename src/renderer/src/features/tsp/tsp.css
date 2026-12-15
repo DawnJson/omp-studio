@@ -844,6 +844,22 @@
 .tsp-t-info {
   color: var(--tsp-c-info);
 }
+/* 子代理 / 后台任务提及（md 的 fleet 标记）：状态图标 + id 的胶囊，词色来自 tsp-t-*。 */
+.tsp-fleet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  font: inherit;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+.tsp-fleet:hover {
+  text-decoration: underline;
+}
 .tsp-t-code {
   padding: 0 var(--space-1);
   border-radius: var(--radius-xs);

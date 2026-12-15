@@ -1,6 +1,8 @@
 // Markdown 解析：markdown-it（html:false，原始 HTML 当文本）→ 顶层块列表。
 // 纯 TS，不碰 DOM：渲染进程和 vitest（test/markdown.test.ts）共用。
+import { directivePlugin } from "./directives.ts";
 import { htmlImagePlugin } from "./html-image.ts";
+import { locationPlugin } from "./location.ts";
 import { mathPlugin } from "./math.ts";
 import MarkdownIt, { type Env } from "markdown-it";
 
@@ -19,6 +21,8 @@ md.linkify
   .add("mailto:", null);
 md.use(mathPlugin);
 md.use(htmlImagePlugin);
+md.use(directivePlugin);
+md.use(locationPlugin);
 // file: 链接也放行（模型常给 `[报告](file:///C:/…)`，默认规则把它当原文）；只有调用方给了 openFile 时 render.ts 才画成链接。
 // javascript: / vbscript: / 非图片的 data: 仍由默认规则挡掉。
 const defaultValidateLink = md.validateLink;
@@ -32,7 +36,7 @@ export interface MarkdownBlock {
    * 少数要重画的时候（切语言、KaTeX 加载完）由 blockTokens 按原文重解析。
    */
   tokens: Token[] | null;
-  /** fence 块的围栏是否已闭合（流式中未闭合不高亮）；其它块恒为 true。 */
+  /** 块里的围栏都已闭合（流式中未闭合的不高亮、不画图）；没有围栏的块恒为 true。每个围栏自己的在 fence token 的 meta.closed。 */
   closed: boolean;
   /** 块里有公式 token（KaTeX 按需加载，加载完只重画这些块）。 */
   math: boolean;
@@ -40,13 +44,20 @@ export interface MarkdownBlock {
   references: Env["references"];
 }
 
-const fenceClose = /^ {0,3}(`{3,}|~{3,})\s*$/;
+// 嵌在列表、引用、omp 的块里的围栏，闭合行前面还有缩进或 `>`。
+const fenceClose = /^[\s>]*(`{3,}|~{3,})\s*$/;
 
-function fenceClosed(src: string, markup: string): boolean {
-  const lines = src.replace(/\n$/, "").split("\n");
-  if (lines.length < 2) return false;
-  const last = fenceClose.exec(lines[lines.length - 1] ?? "");
-  return last !== null && (last[1]?.length ?? 0) >= markup.length && last[1]?.[0] === markup[0];
+/**
+ * 给每个 fence token 记上 meta.closed（它的最后一行是不是够长的同种闭合行）。lines 是 token.map 所指的原文行。
+ */
+function markFences(tokens: readonly Token[], lines: readonly string[]): void {
+  for (const token of tokens) {
+    if (token.type !== "fence" || !token.map) continue;
+    const [start, end] = token.map;
+    const last = end - start >= 2 ? fenceClose.exec(lines[end - 1] ?? "") : null;
+    const closed = last !== null && (last[1]?.length ?? 0) >= token.markup.length && last[1]?.[0] === token.markup[0];
+    token.meta = { closed };
+  }
 }
 
 const taskMarker = /^\[([ xX])\]\s+/;
@@ -98,6 +109,7 @@ function parseFrom(source: string, line: number, offset: number): { blocks: Mark
   const tokens = md.parse(text, env);
   extractTaskMarkers(tokens);
   const lines = text.split("\n");
+  markFences(tokens, lines);
   const blocks: MarkdownBlock[] = [];
   const starts: BlockStart[] = [];
   // 按行前进的游标：块首行号递增，顺带算出块首的字符偏移。
@@ -121,7 +133,7 @@ function parseFrom(source: string, line: number, offset: number): { blocks: Mark
     blocks.push({
       src,
       tokens: own,
-      closed: first.type === "fence" ? fenceClosed(src, first.markup) : true,
+      closed: own.every((token) => token.type !== "fence" || token.meta?.["closed"] === true),
       math: hasMath(own),
       references: env.references,
     });
@@ -155,6 +167,7 @@ export function blockTokens(block: MarkdownBlock): Token[] {
   if (block.tokens !== null) return block.tokens;
   const tokens = md.parse(block.src, block.references === undefined ? {} : { references: block.references });
   extractTaskMarkers(tokens);
+  markFences(tokens, block.src.split("\n"));
   return tokens;
 }
 
@@ -196,7 +209,8 @@ export function parseStreaming(prev: BlockParse | null, source: string): BlockPa
 
 const tableDelimiter = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
 // `<` 开头：可能是单独一行的 `<img …>`（html-image.ts），写完之前先不显示，免得先出一行标签原文再变成图。
-const ambiguousStart = /^\s{0,3}([|#>*+<-]|\d+[.)]|`{1,3}|~{1,3})/;
+// `:` 开头：可能是 omp 的 `:::name` 块（directives.ts），名字写完之前不知道是不是块。
+const ambiguousStart = /^\s{0,3}([|#>*+<:-]|\d+[.)]|`{1,3}|~{1,3})/;
 const fenceLine = /^ {0,3}(`{3,}|~{3,})/;
 
 /**

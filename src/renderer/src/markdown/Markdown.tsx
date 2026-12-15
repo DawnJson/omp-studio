@@ -13,6 +13,9 @@ import { parseBlocks, parseStreaming, stabilizeStreaming, type BlockParse, type 
 import { renderBlock, type RenderContext } from "./render.ts";
 import "./markdown.css";
 
+/** 画带 fleet 的标记（状态胶囊）；返回的节点要带 key。 */
+export type RenderMark = (mark: TextMark, key: number) => ReactNode;
+
 // ───────── KaTeX 按需加载 ─────────
 // KaTeX 的 JS 和 CSS 不进首屏包：第一次遇到公式 token 才 import()（同源分包，CSP 允许）；加载完前公式按原文显示（render.ts）。
 
@@ -58,6 +61,7 @@ function useKatex(needed: boolean, t: TFunction): KatexApi | null {
 function createContext(
   t: TFunction,
   marks: readonly TextMark[] | undefined,
+  renderMark: RenderMark | undefined,
   katex: KatexApi | null,
   openFile: ((href: string) => void) | undefined,
   loadImage: ((href: string) => Promise<string | null>) | undefined,
@@ -72,10 +76,12 @@ function createContext(
         ? undefined
         : (text) =>
             splitMarks(text, marks).map((piece, index) =>
-              piece.className === undefined ? (
+              piece.mark === undefined ? (
                 piece.text
+              ) : piece.mark.fleet !== undefined && renderMark !== undefined ? (
+                renderMark(piece.mark, index)
               ) : (
-                <span key={index} className={piece.className}>
+                <span key={index} className={piece.mark.className}>
                   {piece.text}
                 </span>
               ),
@@ -94,6 +100,7 @@ const Block = memo(
     block,
     t,
     marks,
+    renderMark,
     katex,
     openFile,
     loadImage,
@@ -101,13 +108,14 @@ const Block = memo(
     block: MarkdownBlock;
     t: TFunction;
     marks: readonly TextMark[] | undefined;
+    renderMark: RenderMark | undefined;
     katex: KatexApi | null;
     openFile: ((href: string) => void) | undefined;
     loadImage: ((href: string) => Promise<string | null>) | undefined;
   }) {
     const context = useMemo(
-      () => createContext(t, marks, katex, openFile, loadImage),
-      [t, marks, katex, openFile, loadImage],
+      () => createContext(t, marks, renderMark, katex, openFile, loadImage),
+      [t, marks, renderMark, katex, openFile, loadImage],
     );
     return (
       <div className="md-block" data-anchor>
@@ -119,6 +127,7 @@ const Block = memo(
   (prev, next) =>
     prev.t === next.t &&
     prev.marks === next.marks &&
+    prev.renderMark === next.renderMark &&
     prev.openFile === next.openFile &&
     prev.loadImage === next.loadImage &&
     prev.block.src === next.block.src &&
@@ -128,6 +137,7 @@ const Block = memo(
 
 /**
  * `marks`：文字里的字面标记（要传稳定引用，变了所有块重画）。
+ * `renderMark`：带 fleet 的标记怎么画（TSP 的子代理 / 后台任务状态胶囊；稳定引用）；不给时按普通标记包 span。
  * `openFile`：本地文件链接（`file:` 或相对路径）点了交给它（同样要稳定引用）；不给时这类链接按纯文字显示。
  * `loadImage`：本地图片（`![alt](路径)`）读成图片地址（读不到给 null 或失败）；和 openFile 都给了才显示本地图片（LocalImage），否则按文件链接显示。
  */
@@ -135,12 +145,14 @@ export function Markdown({
   source,
   streaming = false,
   marks,
+  renderMark,
   openFile,
   loadImage,
 }: {
   source: string;
   streaming?: boolean;
   marks?: readonly TextMark[] | undefined;
+  renderMark?: RenderMark | undefined;
   openFile?: ((href: string) => void) | undefined;
   loadImage?: ((href: string) => Promise<string | null>) | undefined;
 }) {
@@ -167,7 +179,16 @@ export function Markdown({
   return (
     <div className="md" data-streaming={streaming || undefined}>
       {blocks.map((block, index) => (
-        <Block key={index} block={block} t={t} marks={marks} katex={katex} openFile={openFile} loadImage={loadImage} />
+        <Block
+          key={index}
+          block={block}
+          t={t}
+          marks={marks}
+          renderMark={renderMark}
+          katex={katex}
+          openFile={openFile}
+          loadImage={loadImage}
+        />
       ))}
     </div>
   );

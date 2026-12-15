@@ -12,6 +12,7 @@
 - **发版脚本**只跑上一个 tag 以来改过的文件影响到的单测（`vitest --changed`）；录制、假 omp、依赖或 vitest 配置有改动时它自动跑全量（`vitest.config.ts` 的 `forceRerunTriggers`）。
 - **真实 omp 冒烟**（默认跳过）：`STUDIO_REAL_OMP=1 npx vitest run test/task-real-omp.test.ts`，需要仓库根 `.env` 里的 `STUDIO_TEST_MODEL` 和 key；同类的还有 `test/*-real-omp.test.ts`。
 - **升级托管 omp、调高 `MIN_OMP_VERSION` 之前**跑 `STUDIO_REAL_OMP=1 npx vitest run test/command-replies-real-omp.test.ts`（不要 key）：omp 换了命令回话的形式（19 把 toast 换成 notice 行，#38）时它先红，fake-omp 的回放看不出来。
+- **同样在升级托管 omp 之前**跑 `STUDIO_REAL_OMP=1 npx vitest run test/md-dialect-real-omp.test.ts`（要联网，不要 key）：PATH 上那份 omp 的回答方言（`:::` 块、别名、行内标签、提示词里"读者界面会画"的开关）和 `src/shared/tsp/md-dialect.generated.ts` 不一致时它先红。红了跑 `npm run omp:update-markdown -- <版本>`，typecheck 会指出要补画法的地方（spec 4.9「omp 的块」）。来由：omp 19.7 的提示词教模型写 `::::cards`，studio 原样显示（2026-12-15）。
 - 改了主进程或协议处理，启动应用真的发一次 prompt，看到事件流跑完。只读代码不算验证。
 - 能用回放（`fixtures/tsp/` + `test/fake-omp/`）复现的，不调真实模型。
 

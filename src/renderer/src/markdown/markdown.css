@@ -99,6 +99,203 @@
   color: var(--text-2);
 }
 
+/* omp 的块（directive-render.ts，spec 4.9「omp 的块」）。色调 → 主题变量，和过程区 tsp.css 的语义色一致。 */
+.md [data-tone] {
+  --md-tone: var(--border-strong);
+}
+.md [data-tone="accent"] {
+  --md-tone: var(--accent);
+}
+.md [data-tone="success"] {
+  --md-tone: var(--diff-add-fg);
+}
+.md [data-tone="violet"] {
+  --md-tone: var(--chart-1);
+}
+.md [data-tone="warning"] {
+  --md-tone: var(--st-waiting-text);
+}
+.md [data-tone="error"] {
+  --md-tone: var(--st-error);
+}
+.md [data-tone="teal"] {
+  --md-tone: var(--chart-6);
+}
+.md-callout,
+.md-fold,
+.md-tabs,
+.md-columns,
+.md-cards,
+.md-steps,
+.md-stats-block,
+.md-tree-block {
+  margin: var(--space-3) 0;
+}
+.md-callout,
+.md-fold-body,
+.md-tabs-panel,
+.md-column,
+.md-card,
+.md-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.md-callout {
+  padding-left: var(--space-3-5);
+  border-left: 2px solid var(--md-tone);
+}
+.md-callout-title {
+  color: var(--md-tone);
+  font-weight: var(--fw-strong);
+}
+.md-fold > summary {
+  cursor: pointer;
+  font-weight: var(--fw-strong);
+}
+.md-fold-body {
+  margin-top: var(--space-2);
+  padding-left: var(--space-5);
+}
+.md-tabs-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.md-tab {
+  margin-bottom: -1px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.md-tab:hover {
+  color: var(--text);
+}
+.md-tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+/* 分栏放得下就并排，窄了自动叠起来；卡片同理，按列宽自动换行。 */
+.md-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-5);
+}
+.md-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+}
+.md-card {
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.md-column-title,
+.md-card-title {
+  font-weight: var(--fw-strong);
+}
+.md-card-title {
+  color: var(--accent);
+}
+.md .md-steps-list,
+.md .md-stats,
+.md .md-tree {
+  list-style: none;
+  padding-left: 0;
+}
+.md .md-steps-list > li {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding-bottom: var(--space-2);
+}
+.md .md-steps-list > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 0.45em;
+  top: var(--lh-prose);
+  bottom: 0;
+  border-left: 1px solid var(--border-subtle);
+}
+.md-step-mark {
+  flex: none;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.md-step[data-status="done"] > .md-step-mark {
+  color: var(--diff-add-fg);
+}
+.md-step[data-status="failed"] > .md-step-mark {
+  color: var(--st-error);
+}
+.md-step-body {
+  min-width: 0;
+}
+.md .md-stats {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+.md .md-stats > li {
+  margin: 0;
+  padding: 0 var(--space-3);
+  border-left: 1px solid var(--border-subtle);
+}
+.md .md-stats > li:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.md-stat-before,
+.md-stat-delta {
+  color: var(--text-3);
+}
+.md-stat-label {
+  color: var(--text-2);
+}
+/* 树：每层左边一条竖线，每项一段横线接到名字前；最后一项的竖线只画到横线为止。 */
+.md .md-tree .md-tree {
+  margin-top: 0;
+  padding-left: var(--space-5);
+}
+.md .md-tree > li {
+  position: relative;
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.md .md-tree > li::before {
+  content: "";
+  position: absolute;
+  left: var(--space-1-5);
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--border-strong);
+}
+.md .md-tree > li:last-child::before {
+  bottom: auto;
+  height: calc(var(--lh-prose) / 2);
+}
+.md .md-tree > li::after {
+  content: "";
+  position: absolute;
+  left: var(--space-1-5);
+  top: calc(var(--lh-prose) / 2);
+  width: var(--space-2);
+  border-top: 1px solid var(--border-strong);
+}
+.md-tree-label[data-dir] {
+  color: var(--accent);
+  font-weight: var(--fw-strong);
+}
+
 .md hr {
   border: 0;
   border-top: 1px solid var(--border-subtle);
