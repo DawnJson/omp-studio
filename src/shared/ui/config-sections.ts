@@ -31,6 +31,7 @@ const rules: readonly (readonly [ConfigCategory, string, readonly Matcher[]])[] 
     [
       "modelRoles",
       "modelRoleStorage",
+      "modelPreset",
       "modelPresets",
       "modelTags",
       "modelProviderOrder",
@@ -146,7 +147,6 @@ const rules: readonly (readonly [ConfigCategory, string, readonly Matcher[]])[] 
       "gitlab.enabled",
       "security.enabled",
       "ask.enabled",
-      "out.enabled",
     ],
   ],
   [

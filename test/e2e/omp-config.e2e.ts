@@ -319,6 +319,55 @@ test("设置页格子：高级页里文本框、标签输入在 1280 / 1600 / 19
   }
 });
 
+// 点过目录后又拖覆盖式滚动条到底：目录要换成最后一个小组。滚动条是滚动区的兄弟，按下滑块到不了滚动区，
+// "点过目录"的标记清不掉，到底时还按点的那个算，停在第一个小组（PR #40 的评论里报的）。
+test("高级页目录：点过一个小组后拖滚动条到底，目录跟到最后一个小组", async () => {
+  const { launched, agentDir } = await launchSettings({}, { section: "advanced" });
+  try {
+    const { page } = launched;
+    await setLocaleTheme(page, "zh-CN", "light");
+    // 宽到语音这一类的格子都排成一行、矮到要滚动：多行的格子在目录一换时重排，会把到底的滚动位置夹回去（PR #40 修的），
+    // 和这里要测的混在一起。
+    await page.setViewportSize({ width: 1920, height: 480 });
+    await page.getByTestId("advanced-toc-voice").click();
+    await expect(page.getByTestId("cfg-advanced-voice")).toBeVisible({ timeout: 30_000 });
+    await sectionSettled(page);
+    const items = page.locator('[data-testid^="advanced-toc-voice-"]');
+    expect(await items.count()).toBeGreaterThanOrEqual(2);
+    await items.first().click();
+    await expect(items.first()).toHaveAttribute("aria-current", "true");
+
+    const host = page.locator(".settings-scroll-host");
+    const scroller = host.locator(".settings-scroll");
+    await host.hover();
+    const thumb = await host.locator(".osb-thumb").boundingBox();
+    const box = await host.boundingBox();
+    if (thumb === null || box === null) throw new Error("设置页没有覆盖式滚动条");
+    await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(thumb.x + thumb.width / 2, box.y + box.height + 40, { steps: 8 });
+    await page.mouse.up();
+    // 到底后目录一换，右栏格子重排时滚动位置可能被夹回几十像素（PR #40 修的另一个 bug）：补滚到底。
+    // 补的是程序滚动，不清"点过目录"的标记，清它的只能是上面那次拖滑块。
+    type Scroll = { scrollTop: number; clientHeight: number; scrollHeight: number };
+    await expect
+      .poll(() =>
+        scroller.evaluate((el: Scroll) => {
+          el.scrollTop = el.scrollHeight;
+          return el.scrollHeight - el.clientHeight - el.scrollTop;
+        }),
+      )
+      .toBeLessThan(1);
+    // 前提：最后一个小组的顶到底也碰不到目录那条线，只能靠"到底就选最后一个"那条规则（不然修没修都会选中它）。
+    const last = await page.locator(".st-adv-sub").last().boundingBox();
+    expect(last?.y).toBeGreaterThan(box.y + 40);
+    await expect(items.last()).toHaveAttribute("aria-current", "true");
+  } finally {
+    await launched.close();
+    await rm(agentDir, { recursive: true, force: true });
+  }
+});
+
 test("设置分组、搜索：中英文；窄窗口不溢出", async () => {
   const { launched, agentDir } = await launchSettings();
   try {

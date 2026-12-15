@@ -50,6 +50,7 @@ const rules: readonly (readonly [ConfigGroup, readonly Matcher[]])[] = [
     [
       "modelRoleStorage",
       "modelRoles",
+      "modelPreset",
       "modelPresets",
       "modelTags",
       "modelProviderOrder",

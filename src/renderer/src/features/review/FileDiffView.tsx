@@ -1,6 +1,7 @@
 // 一个文件（某一侧）的 diff：文件头（暂存/取消暂存/丢弃）、每个 hunk、评论状态、n/p 切换改动块、丢弃前的确认。
 import { useEffect, useRef, useState } from "react";
 import {
+  discardRemovesFile,
   REVIEW_COMMENTS_MAX,
   type GitDiffArea,
   type GitDiffContext,
@@ -38,6 +39,7 @@ const EMPTY_SET: ReadonlySet<number> = new Set();
 export function FileDiffView({
   taskId,
   entry,
+  hasCommits,
   state,
   mode,
   scope,
@@ -50,6 +52,8 @@ export function FileDiffView({
 }: {
   taskId: TaskId;
   entry: ReviewEntry;
+  /** 仓库有没有提交：没有时丢弃文件就是删掉它（discardRemovesFile）。 */
+  hasCommits: boolean;
   state: FileDiffState;
   mode: "unified" | "split";
   scope: GitDiffContext;
@@ -360,9 +364,11 @@ export function FileDiffView({
               : t(
                   confirm.kind === "hunk"
                     ? "review.discardHunkBody"
-                    : area === "untracked" || (area === "staged" && (entry.kind === "added" || entry.kind === "copied"))
+                    : area === "untracked"
                       ? "review.discardUntrackedBody"
-                      : "review.discardFileBody",
+                      : discardRemovesFile(entry.staged, hasCommits)
+                        ? "review.discardNewFileBody"
+                        : "review.discardFileBody",
                   { path: entry.path },
                 )
           }

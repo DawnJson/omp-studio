@@ -1,6 +1,6 @@
 import type { SettingTexts } from "./index.ts";
 
-// omp 19.6.0 的高级项：[标签, 说明, 说明译自的 omp 原文的指纹]。
+// omp 19.6.1 的高级项：[标签, 说明, 说明译自的 omp 原文的指纹]。
 export const zhCN: SettingTexts = {
   "auth.broker.url": [
     "认证代理地址",
@@ -44,9 +44,10 @@ export const zhCN: SettingTexts = {
     "44f1eb75",
   ],
   "judgment.attemptTimeoutMs": ["judge 单次超时", "judge 模型每次判断最多等多少毫秒。", "811c9dc5"],
+  modelPreset: ["默认模型预设", "新会话默认用的模型预设；/modelpreset switch 会改它。", "811c9dc5"],
   modelPresets: [
     "模型预设",
-    "命名的模型组合：每个预设记一组角色模型和默认思考强度，可用 --preset 或 /preset 一次切换。",
+    "命名的模型组合：每个预设记一组角色模型和默认思考强度，可用 --preset 或 /modelpreset switch 一次切换。",
     "811c9dc5",
   ],
   modelTags: [
@@ -1107,11 +1108,6 @@ export const zhCN: SettingTexts = {
   "web_search.enabled": ["网页搜索", "启用 web_search 工具，获取实时网页结果。", "fcb6cf65"],
   "security.enabled": ["安全扫描", "启用 omp 自带的安全扫描规划和执行，以及只读的 security:// 资源。", "f33c03a0"],
   "ask.enabled": ["提问", "启用 ask 工具，让 agent 向你提问。", "dd4f48d1"],
-  "out.enabled": [
-    "中途回复",
-    "让 agent 写到 out://，像一条回复那样显示出来但不结束这一轮。未设置时：交互界面里开，print、RPC、ACP 里关。",
-    "a9383845",
-  ],
   "tools.intentTracing": [
     "说明工具调用意图",
     "让 agent 在执行每个工具调用前说明它要做什么。未设置时：交互界面里开，print、RPC、ACP、SDK 会话里关。",

@@ -84,7 +84,9 @@ export function AdvancedConfig({ items }: { items: readonly OmpConfigItem[] }) {
   useEffect(() => {
     const rows = rowsRef.current;
     const root = rows?.closest<HTMLElement>(".settings-scroll");
-    if (rows === null || rows === undefined || root === null || root === undefined) return;
+    // 用户自己滚动的信号在宿主上听：覆盖式滚动条（OverlayScrollbar）是滚动区的兄弟，拖滑块、点轨道的按下到不了滚动区（PR #40 评论）。
+    const host = root?.parentElement;
+    if (rows === null || rows === undefined || root === null || root === undefined || !host) return;
     const sections = [...rows.querySelectorAll<HTMLElement>(".st-adv-sub")];
     const first = sections[0];
     if (first === undefined) return;
@@ -111,15 +113,15 @@ export function AdvancedConfig({ items }: { items: readonly OmpConfigItem[] }) {
     };
     update();
     root.addEventListener("scroll", onScroll, { passive: true });
-    root.addEventListener("wheel", release, { passive: true });
-    root.addEventListener("pointerdown", release);
-    root.addEventListener("keydown", release);
+    host.addEventListener("wheel", release, { passive: true, capture: true });
+    host.addEventListener("pointerdown", release, true);
+    host.addEventListener("keydown", release, true);
     return () => {
       cancelAnimationFrame(frame);
       root.removeEventListener("scroll", onScroll);
-      root.removeEventListener("wheel", release);
-      root.removeEventListener("pointerdown", release);
-      root.removeEventListener("keydown", release);
+      host.removeEventListener("wheel", release, true);
+      host.removeEventListener("pointerdown", release, true);
+      host.removeEventListener("keydown", release, true);
     };
   }, [sectionKey]);
   if (current === undefined) return null;

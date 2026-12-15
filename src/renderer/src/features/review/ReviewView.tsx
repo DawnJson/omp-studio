@@ -191,6 +191,7 @@ export function ReviewView({ taskId, open, exit }: { taskId: TaskId; open: boole
               key={entry.key}
               taskId={taskId}
               entry={entry}
+              hasCommits={status?.kind === "ok" && status.branch.oid !== null}
               state={diffState}
               mode={mode}
               scope={scope}

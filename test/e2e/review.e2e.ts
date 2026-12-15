@@ -690,6 +690,39 @@ test("评审：忽略空白：空白改动从 diff 里消失，按块 / 按行�
   }
 });
 
+// 从"未暂存"那组丢弃一个已暂存过的新文件：执行的是 git rm -f（文件从磁盘删掉），确认框要照实说会删，
+// 不能按点的那一组写"退回上一次提交"（PR #42 评审发现）。
+test("评审：丢弃已暂存过的新文件，确认框说会从磁盘删除，确认后文件没了", async () => {
+  const { launched, repo, cleanup } = await start({ git: true });
+  try {
+    const { page } = launched;
+    await setLocaleTheme(page, "zh-CN", "light");
+    const fresh = "src/fresh.ts";
+    await writeFile(path.join(repo, fresh), "export const fresh = 1;\n");
+    git(repo, "add", "--", fresh);
+    await writeFile(path.join(repo, fresh), "export const fresh = 2;\n");
+    await openTask(page);
+    await openReviewFromMenu(page);
+    await expect(openFile(page, fresh, "staged")).toBeVisible();
+    await openFile(page, fresh, "unstaged").click();
+    await page.getByTestId("file-discard").click();
+    const dialog = page.getByTestId("review-discard-dialog");
+    await expect(dialog).toContainText("从磁盘上删除");
+    await expect(dialog).not.toContainText("上一次提交");
+    await dialog.getByRole("button").last().click();
+    await expect
+      .poll(() =>
+        stat(path.join(repo, fresh)).then(
+          () => true,
+          () => false,
+        ),
+      )
+      .toBe(false);
+  } finally {
+    await cleanup();
+  }
+});
+
 test("评审：按行暂存 / 取消暂存 / 丢弃：点击、Shift 点击、Shift+↑↓ 选行，只处理选中的行", async () => {
   const { launched, repo, cleanup } = await start({ git: true });
   try {

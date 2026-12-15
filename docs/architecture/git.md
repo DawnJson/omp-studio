@@ -22,7 +22,7 @@
 - 二进制（git 输出 "Binary files … differ"，或未跟踪文件开头有 NUL，`looksBinary`）→ `binary`；超过 `GIT_DIFF_MAX_BYTES` → `too_large`，不解析。未跟踪文件的 diff 由主进程自己合成（整个文件一个新增 hunk）；符号链接不跟随，显示链接指向的文字。
 - 内容不一定是 UTF-8：diff 先按 latin1 切（字节与字符一一对应），拼补丁时还原成字节，只有给界面的 `text` 才按 UTF-8 解码。
 - hunk 级操作：重新取一次 diff，核对第 `index` 个 hunk 的 `@@` 行与界面传来的 `header` 一致（不一致 = 文件已变，拒绝），再用原 header + 该 hunk 做补丁：暂存 `apply --cached`，取消暂存 `apply --cached -R`，丢弃 `apply -R`（工作区）。丢弃 hunk 只针对"未暂存"侧，已暂存的先取消暂存。未跟踪文件没有 hunk，只能整文件暂存。
-- 文件级：暂存 `add --`；取消暂存 `restore --staged`（无 HEAD 时 `rm --cached`）；丢弃 = 退回 HEAD（暂存的和没暂存的一起）：未跟踪删除、暂存的新文件 `rm -f`、重命名同时恢复原路径。**丢弃不问确认**，确认由界面做。
+- 文件级：暂存 `add --`；取消暂存 `restore --staged`（无 HEAD 时 `rm --cached`）；丢弃 = 退回 HEAD（暂存的和没暂存的一起）：未跟踪删除、暂存的新文件 `rm -f`、重命名同时恢复原路径。**丢弃不问确认**，确认由界面做；删不删文件主进程和确认框都按 `shared/git.ts` 的 `discardRemovesFile`（看文件暂存区那一侧，不看点的是哪一组），文案和执行不会对不上。
 - 评论：`formatReviewComments(comments, locale)` 是纯函数，输出一条用户消息（`文件:行范围`，单行评论不写范围，旧版本侧加注）。IPC `sendReviewComments` 校验路径落在仓库内（review-comments.md：`../` 不会被 omp 拦截），再按用户语言格式化并作为 prompt 发出。
 
 ## Worktree（阶段 4）

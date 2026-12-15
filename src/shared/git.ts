@@ -17,6 +17,15 @@ export interface GitFileChange {
   unstaged: GitChangeKind | null;
 }
 
+/**
+ * 丢弃整个（已跟踪的）文件会不会把它从磁盘删掉（`git rm -f`），而不是退回上一次提交：仓库还没有提交，或者它是新加进暂存区的
+ * （staged 为 added / copied）。`staged` 是这个文件暂存区那一侧，不管在评审里点的是哪一组。主进程按它执行，确认框按它选文案：
+ * 原来确认框只看点的那一组，从"未暂存"丢弃一个已暂存的新文件时写着"退回上一次提交"，实际把文件删了（PR #42 评审）。
+ */
+export function discardRemovesFile(staged: GitChangeKind | null, hasCommits: boolean): boolean {
+  return !hasCommits || staged === "added" || staged === "copied";
+}
+
 export interface GitBranchInfo {
   /** 当前分支名；detached HEAD 为 null。 */
   head: string | null;

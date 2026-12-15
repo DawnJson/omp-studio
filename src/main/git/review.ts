@@ -4,6 +4,7 @@
 import { lstat, readFile, readlink, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import {
+  discardRemovesFile,
   GIT_DIFF_MAX_BYTES,
   type GitDiffArea,
   type GitDiffContext,
@@ -156,8 +157,7 @@ export async function discardFile(cwd: string, rel: string): Promise<void> {
     return;
   }
   if (entry.staged === "conflicted") throw new Error("resolve the conflict first");
-  const inHead = await hasCommits(root);
-  if (!inHead || entry.staged === "added" || entry.staged === "copied") {
+  if (discardRemovesFile(entry.staged, await hasCommits(root))) {
     await git(root, ["rm", "-f", "-q", "--", file]);
     return;
   }

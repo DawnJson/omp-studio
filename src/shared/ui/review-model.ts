@@ -10,6 +10,8 @@ export interface ReviewEntry {
   oldPath: string | null;
   area: GitDiffArea;
   kind: GitChangeKind;
+  /** 这个文件暂存区那一侧的变化（两组的条目都带）：丢弃整个文件时删不删它看的是这个（git.ts 的 discardRemovesFile）。 */
+  staged: GitChangeKind | null;
 }
 
 export interface ReviewGroup {
@@ -38,6 +40,7 @@ export function groupChanges(files: readonly GitFileChange[]): ReviewGroup[] {
         oldPath: file.oldPath,
         area: "staged",
         kind: file.staged,
+        staged: file.staged,
       });
     }
     if (file.unstaged !== null) {
@@ -48,6 +51,7 @@ export function groupChanges(files: readonly GitFileChange[]): ReviewGroup[] {
         oldPath: null,
         area,
         kind: file.unstaged,
+        staged: file.staged,
       });
     }
   }

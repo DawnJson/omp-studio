@@ -29,6 +29,8 @@ export const review = {
   discardFileBody:
     "{path} will go back to the last commit. Staged and unstaged changes are both lost, and this can't be undone.",
   discardUntrackedBody: "The untracked file {path} will be deleted. This can't be undone.",
+  discardNewFileBody:
+    "{path} has never been committed, so it will be deleted from disk. Staged and unstaged changes are both lost, and this can't be undone.",
   discardHunkTitle: "Discard this change?",
   discardHunkBody: "This change will be removed from {path}. This can't be undone.",
   binary: "Binary file, no preview",

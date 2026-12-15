@@ -27,6 +27,7 @@ export const review = {
   discardFileTitle: "丢弃这个文件的改动？",
   discardFileBody: "{path} 会退回到上一次提交的样子，已暂存和未暂存的改动都会丢失，无法撤销。",
   discardUntrackedBody: "未跟踪的文件 {path} 会被删除，无法撤销。",
+  discardNewFileBody: "{path} 还没提交过，会从磁盘上删除，已暂存和未暂存的改动都会丢失，无法撤销。",
   discardHunkTitle: "丢弃这处改动？",
   discardHunkBody: "这处改动会从 {path} 中移除，无法撤销。",
   binary: "二进制文件，不显示内容",
