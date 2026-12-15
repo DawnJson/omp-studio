@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- In Settings → Advanced, scrolling to the last section no longer jumps back to the top, and long navigation labels wrap without covering adjacent items.
+
 ## [0.15.2] - 2026-12-14
 
 ### Added
