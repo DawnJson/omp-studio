@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- In Usage and quota, the scrollbar no longer covers remaining limits or progress bars.
+
 ## [0.15.2] - 2026-12-14
 
 ### Added

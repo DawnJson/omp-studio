@@ -494,6 +494,7 @@
 .qm-quota-scroll {
   flex: 1;
   min-width: 0;
+  padding-inline-end: calc(var(--scrollbar-hit) + var(--space-1));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
