@@ -4,12 +4,13 @@
 // 缺语言或缺键：标签退回英文表，再退回 key（界面显示 key）；说明退回 omp 原文。和当前 omp 核对：npm run omp:settings-texts。
 import type { Locale } from "../../ipc.ts";
 import { en } from "./en.ts";
+import { ru } from "./ru.ts";
 import { zhCN } from "./zh-CN.ts";
 
 export type SettingText = readonly [label: string, description?: string, source?: string];
 export type SettingTexts = Readonly<Record<string, SettingText>>;
 
-export const settingTables: Readonly<Partial<Record<Locale, SettingTexts>>> = { "zh-CN": zhCN, en };
+export const settingTables: Readonly<Partial<Record<Locale, SettingTexts>>> = { "zh-CN": zhCN, en, ru };
 
 /** omp 原文的指纹：FNV-1a 32 位（按 UTF-16 码元），8 位十六进制。 */
 export function descriptionFingerprint(text: string): string {

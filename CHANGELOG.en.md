@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Advanced now has Russian labels, descriptions, categories and sections, with search in Russian.
+
 ### Fixed
 
 - Settings → About: in a narrow window, at a large text size or in Russian, omp-studio's Check for updates button covered the omp buttons next to it. When there isn't room, the content now moves below the name instead of overlapping.
