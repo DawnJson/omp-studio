@@ -16,7 +16,7 @@ vi.mock("../src/main/window/main-window.ts", () => ({ getMainWindow: () => null,
 
 // vi.mock 提升到导入之前，被测模块必须在 mock 之后才加载：这里只能动态导入。
 const { getSettings, loadSettings } = await import("../src/main/settings/settings-store.ts");
-const { parseFontSize, parseProxy } = await import("../src/main/ipc/validate.ts");
+const { parseFollowFontSize, parseFontSize, parseProxy } = await import("../src/main/ipc/validate.ts");
 
 async function loadWith(content: unknown): Promise<StudioSettings> {
   await writeFile(path.join(hoisted.userData, "settings.json"), JSON.stringify(content));
@@ -51,6 +51,10 @@ describe("settings.json 的 fontSize", () => {
   it("IPC 入口校验：只收档位", () => {
     expect(parseFontSize(18)).toBe(18);
     for (const bad of [0, 11, 23, "18", null, undefined, 15.5]) expect(() => parseFontSize(bad)).toThrow();
+    // 对话、输入框字号：null 是跟随；其余同界面字号的档位。
+    expect(parseFollowFontSize(null)).toBeNull();
+    expect(parseFollowFontSize(20)).toBe(20);
+    for (const bad of [11, undefined, "20"]) expect(() => parseFollowFontSize(bad)).toThrow();
   });
 });
 

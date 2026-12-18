@@ -63,25 +63,25 @@
     "Microsoft YaHei UI", "PingFang SC", "Noto Sans Mono CJK SC", "Segoe UI Emoji", "Apple Color Emoji",
     "Noto Color Emoji", monospace;
 
-  /* 字号 / 行高（px，行高用像素值，避免嵌套漂移） */
-  --fs-2xs: 11px;
-  --lh-2xs: 16px;
-  --fs-xs: 12px;
-  --lh-xs: 16px;
-  --fs-sm: 13px;
-  --lh-sm: 20px;
-  --fs-base: 14px;
-  --lh-base: 20px;
-  --fs-prose: 15px;
-  --lh-prose: 24px;
-  --fs-lg: 17px;
-  --lh-lg: 26px;
-  --fs-xl: 20px;
-  --lh-xl: 28px;
-  --fs-code: 13px;
-  --lh-code: 20px;
-  --fs-code-sm: 12px;
-  --lh-code-sm: 18px;
+  /* 字号 / 行高的基准（px，行高用像素值，避免嵌套漂移）。用的时候用下面按 --text-scale 算好的 --fs-* / --lh-*，不直接用 *-base */
+  --fs-2xs-base: 11px;
+  --lh-2xs-base: 16px;
+  --fs-xs-base: 12px;
+  --lh-xs-base: 16px;
+  --fs-sm-base: 13px;
+  --lh-sm-base: 20px;
+  --fs-base-base: 14px;
+  --lh-base-base: 20px;
+  --fs-prose-base: 15px;
+  --lh-prose-base: 24px;
+  --fs-lg-base: 17px;
+  --lh-lg-base: 26px;
+  --fs-xl-base: 20px;
+  --lh-xl-base: 28px;
+  --fs-code-base: 13px;
+  --lh-code-base: 20px;
+  --fs-code-sm-base: 12px;
+  --lh-code-sm-base: 18px;
 
   /* 字重：雅黑 UI 只有 400 / 700 两档，状态不得靠字重表达；500 仅用于 Latin 文字标签 */
   --fw-regular: 400;
@@ -289,9 +289,134 @@
 
 /* 中文行高：正文 1.8 */
 :root:lang(zh) {
-  --lh-prose: 27px;
-  --lh-base: 22px;
-  --lh-sm: 22px;
+  --lh-prose-base: 27px;
+  --lh-base-base: 22px;
+  --lh-sm-base: 22px;
+}
+
+/* 字号 / 行高 = 基准 × --text-scale。整个界面的字号是页面缩放（主进程 setZoomFactor），这里的倍数只给单独调字号的区域用：
+   对话区 data-text-scale="chat"、输入框 "composer"，倍数 = 那一处的字号 / 界面字号（App.tsx 写 --chat-scale / --composer-scale）。
+   自定义属性里的 var() 在声明它的元素上就算好了，子元素只改 --text-scale 不会重算，所以 :root 和每个 [data-text-scale] 各声明一次。
+   注册成 <length>：getComputedStyle 读到算好的 px（TspView 按 --fs-code 量等宽字宽算列数）。只缩放字，间距不变。 */
+@property --fs-2xs {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 11px;
+}
+@property --lh-2xs {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+@property --fs-xs {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 12px;
+}
+@property --lh-xs {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 16px;
+}
+@property --fs-sm {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 13px;
+}
+@property --lh-sm {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 20px;
+}
+@property --fs-base {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 14px;
+}
+@property --lh-base {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 20px;
+}
+@property --fs-prose {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 15px;
+}
+@property --lh-prose {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 24px;
+}
+@property --fs-lg {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 17px;
+}
+@property --lh-lg {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 26px;
+}
+@property --fs-xl {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 20px;
+}
+@property --lh-xl {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 28px;
+}
+@property --fs-code {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 13px;
+}
+@property --lh-code {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 20px;
+}
+@property --fs-code-sm {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 12px;
+}
+@property --lh-code-sm {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 18px;
+}
+:root {
+  --text-scale: 1;
+}
+[data-text-scale="chat"] {
+  --text-scale: var(--chat-scale, 1);
+}
+[data-text-scale="composer"] {
+  --text-scale: var(--composer-scale, 1);
+}
+:root,
+[data-text-scale] {
+  --fs-2xs: calc(var(--fs-2xs-base) * var(--text-scale));
+  --lh-2xs: calc(var(--lh-2xs-base) * var(--text-scale));
+  --fs-xs: calc(var(--fs-xs-base) * var(--text-scale));
+  --lh-xs: calc(var(--lh-xs-base) * var(--text-scale));
+  --fs-sm: calc(var(--fs-sm-base) * var(--text-scale));
+  --lh-sm: calc(var(--lh-sm-base) * var(--text-scale));
+  --fs-base: calc(var(--fs-base-base) * var(--text-scale));
+  --lh-base: calc(var(--lh-base-base) * var(--text-scale));
+  --fs-prose: calc(var(--fs-prose-base) * var(--text-scale));
+  --lh-prose: calc(var(--lh-prose-base) * var(--text-scale));
+  --fs-lg: calc(var(--fs-lg-base) * var(--text-scale));
+  --lh-lg: calc(var(--lh-lg-base) * var(--text-scale));
+  --fs-xl: calc(var(--fs-xl-base) * var(--text-scale));
+  --lh-xl: calc(var(--lh-xl-base) * var(--text-scale));
+  --fs-code: calc(var(--fs-code-base) * var(--text-scale));
+  --lh-code: calc(var(--lh-code-base) * var(--text-scale));
+  --fs-code-sm: calc(var(--fs-code-sm-base) * var(--text-scale));
+  --lh-code-sm: calc(var(--lh-code-sm-base) * var(--text-scale));
 }
 
 /* ───────────────────────── 浅色（默认；data-theme="light" 显式） ───────────────────────── */

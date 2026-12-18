@@ -38,6 +38,8 @@ const settings: StudioSettings = {
   terminalShell: null,
   proxy: null,
   fontSize: 15,
+  chatFontSize: null,
+  composerFontSize: null,
   yoloConfirmed: false,
   petEnabled: false,
   petTalk: false,

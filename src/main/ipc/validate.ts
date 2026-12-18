@@ -128,6 +128,11 @@ export function parseFontSize(value: unknown): number {
   return step;
 }
 
+/** 对话区、输入框的字号：null 是跟随上一级。 */
+export function parseFollowFontSize(value: unknown): number | null {
+  return value === null ? null : parseFontSize(value);
+}
+
 /** 任务的思考强度（建任务、切强度）：含 auto（`--thinking auto`、omp 的 ⇧⇥ 循环里都有），不含 inherit（任务没有上一级可继承）。 */
 export function parseThinkingLevel(value: unknown): TaskThinkingLevel {
   return parseOneOf(value, "thinkingLevel", ["auto", "off", "minimal", "low", "medium", "high", "xhigh", "max"]);

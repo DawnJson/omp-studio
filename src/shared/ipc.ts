@@ -255,6 +255,10 @@ export interface StudioSettings {
   proxy: string | null;
   /** 整个软件的字号（正文 pt，fontSizeSteps 之一），默认 15；页面缩放 = fontSize / 15。 */
   fontSize: number;
+  /** 对话区（.tsp-view）的字号（fontSizeSteps 之一）；null = 跟随 fontSize。只缩放字，间距不变（tokens.css 的 --text-scale）。 */
+  chatFontSize: number | null;
+  /** 输入框里文字的字号（fontSizeSteps 之一）；null = 跟随对话区字号。 */
+  composerFontSize: number | null;
   /** 用户确认过"全自动"。 */
   yoloConfirmed: boolean;
   /** 桌面宠物（docs/architecture/pet.md）：显示在桌面上。默认开（仓库所有者 2026-11-11 定）。 */
@@ -1171,6 +1175,10 @@ export interface StudioInvokeApi {
   setGlass(on: boolean): Promise<void>;
   /** 整个软件的字号（正文 pt，fontSizeSteps 之一）：主进程 webContents.setZoomFactor(字号 / 15)。 */
   setFontSize(size: number): Promise<void>;
+  /** 对话区字号（fontSizeSteps 之一，null 跟随界面字号）。 */
+  setChatFontSize(size: number | null): Promise<void>;
+  /** 输入框字号（fontSizeSteps 之一，null 跟随对话区字号）。 */
+  setComposerFontSize(size: number | null): Promise<void>;
   /** 应用自己联网用的代理（http / https / socks5 地址，见 shared/proxy.ts）；null 跟随系统代理。地址不合法时 reject。 */
   setProxy(url: string | null): Promise<void>;
   /** 用系统浏览器打开链接；只接受 http/https。 */
@@ -1862,6 +1870,8 @@ export const invokeNames = {
   chooseBackdropImage: true,
   setGlass: true,
   setFontSize: true,
+  setChatFontSize: true,
+  setComposerFontSize: true,
   setProxy: true,
   openExternal: true,
   openLogsFolder: true,

@@ -1479,6 +1479,11 @@ button.usage-context:hover,
 .mp-id-name {
   color: var(--text);
 }
+/* 可读名后面的 provider/id：小一档，和名字隔一个间距，一起在 .mp-id 里省略 */
+.mp-id-key {
+  margin-left: var(--space-2);
+  font-size: var(--fs-xs);
+}
 .mp-num {
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;

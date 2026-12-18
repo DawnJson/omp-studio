@@ -145,6 +145,8 @@ describe.skipIf(!enabled)("自定义模型 × 真实 omp", () => {
         terminalShell: null,
         proxy: null,
         fontSize: 15,
+        chatFontSize: null,
+        composerFontSize: null,
         yoloConfirmed: false,
         petEnabled: false,
         petTalk: false,

@@ -105,7 +105,11 @@ export const settings = {
   "proxy.desc":
     "Used to check for updates and download omp. Leave empty to use the system proxy. AI chats and the built-in browser aren't affected.",
   "proxy.invalid": "Use http://host:port or socks5://host:port",
-  fontSize: "Text size",
+  fontSize: "Interface text size",
+  chatFontSize: "Chat text size",
+  "chatFontSize.follow": "Same as interface",
+  composerFontSize: "Input text size",
+  "composerFontSize.follow": "Same as chat",
   search: "Search settings",
   "search.hint": "Search by name, description or key",
   "search.clear": "Clear search",

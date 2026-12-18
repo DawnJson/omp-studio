@@ -316,7 +316,7 @@ export function ComposerInput(props: ComposerInputProps) {
           fieldRef.current?.focus();
         }}
       />
-      <div className="composer-field-wrap" data-streaming={streaming || undefined}>
+      <div className="composer-field-wrap" data-text-scale="composer" data-streaming={streaming || undefined}>
         <div ref={backdropRef} className="composer-backdrop" aria-hidden="true">
           {renderBackdrop(view)}
         </div>

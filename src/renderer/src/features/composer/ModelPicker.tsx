@@ -27,7 +27,9 @@ import type {
 } from "../../../../shared/ipc.ts";
 import { clampThinkingLevel, thinkingLevelOptions } from "../../../../shared/ui/new-task-default.ts";
 import { useT } from "../../i18n/use-t.ts";
-import { ArrowLeft, Plus, Search, Check, ChevronRight } from "../../icons.tsx";
+import { ArrowLeft, Plus, Search, Check, ChevronRight, CopyIcon } from "../../icons.tsx";
+import { Menu, type MenuAnchor } from "../../ui/Menu.tsx";
+import { pushToast } from "../dialogs/index.ts";
 import { Badge, Button, IconButton, TextField } from "../../ui/controls.tsx";
 import { Dialog } from "../../ui/Dialog.tsx";
 import { Skeleton } from "../../ui/Skeleton.tsx";
@@ -68,6 +70,13 @@ const loading = "…";
  * 现读要问服务进程，它空闲关掉后再起约 1.5 秒（tsp-runner.ts），不让每次打开都先看一屏骨架。
  */
 let lastModels: ModelOption[] | null = null;
+
+const fullId = (option: ModelOption) => `${option.key.provider}/${option.key.modelId}`;
+/** 有可读名（不空、不是 id 本身——不在模型目录里时 omp 拿 id 充名字）时行上名字在前、`provider/id` 淡色在后；否则只写一次 id。 */
+const hasReadableName = (option: ModelOption) => {
+  const name = option.name.trim();
+  return name !== "" && name !== option.key.modelId && name !== fullId(option);
+};
 
 function readRecent(): ModelKey[] {
   try {
@@ -143,6 +152,8 @@ function ModelPickerBody(props: ModelPickerProps & { open: boolean }) {
   const [selection, setSelection] = useState<string | null>(null);
   // 双击的第一下点在哪一行：点角色会换掉整张表，第二下落在原位的模型行上时不能当成双击它（否则直接把那个模型写给角色）。
   const firstClick = useRef<string | null>(null);
+  // 模型行的右键菜单：复制 `provider/id`（行上只显示可读名时也能拿到确切的 id）。
+  const [idMenu, setIdMenu] = useState<{ anchor: MenuAnchor; id: string } | null>(null);
   // 分段条上点过的档位；null = 没动过（切模型时交给 omp 钳到新模型的档位）。
   const [pickedLevel, setPickedLevel] = useState<TaskThinkingLevel | null>(null);
   // 给谁选模型：null = 用于此任务；某个角色 = 给它指定模型，写进全局 omp 配置。
@@ -398,11 +409,15 @@ function ModelPickerBody(props: ModelPickerProps & { open: boolean }) {
         data-testid={item.kind === "role" ? "model-role-option" : "model-option"}
         data-role={item.kind === "role" ? item.role : undefined}
         data-current={isCurrent || undefined}
-        title={
-          item.kind === "role"
-            ? roleTitle(roleLabel(item.role), item.role)
-            : `${item.option.name}\n${item.option.key.provider}/${item.option.key.modelId}`
-        }
+        title={item.kind === "role" ? roleTitle(roleLabel(item.role), item.role) : fullId(item.option)}
+        onContextMenu={(event) => {
+          if (item.kind !== "model") return;
+          event.preventDefault();
+          setIdMenu({
+            anchor: { x: event.clientX, y: event.clientY, returnFocus: searchRef.current },
+            id: fullId(item.option),
+          });
+        }}
         onClick={(event) => {
           if (event.detail <= 1) firstClick.current = item.id;
           if (item.kind === "role") applyRole(item.role);
@@ -427,10 +442,17 @@ function ModelPickerBody(props: ModelPickerProps & { open: boolean }) {
             </>
           ) : (
             <>
-              <span className="mp-id">
-                <span className="mp-id-dim">{item.option.key.provider}/</span>
-                <span className="mp-id-name">{item.option.key.modelId}</span>
-              </span>
+              {hasReadableName(item.option) ? (
+                <span className="mp-id">
+                  <span className="mp-id-name">{item.option.name}</span>
+                  <span className="mp-id-dim mp-id-key">{fullId(item.option)}</span>
+                </span>
+              ) : (
+                <span className="mp-id">
+                  <span className="mp-id-dim">{item.option.key.provider}/</span>
+                  <span className="mp-id-name">{item.option.key.modelId}</span>
+                </span>
+              )}
               {(view.badges.get(modelItemId(item.option.key)) ?? []).map((role) => (
                 <span
                   key={role}
@@ -708,6 +730,26 @@ function ModelPickerBody(props: ModelPickerProps & { open: boolean }) {
           )}
         </div>
       </div>
+      {idMenu !== null && (
+        <Menu
+          anchor={idMenu.anchor}
+          label={t("model.copyId")}
+          testId="model-id-menu"
+          onClose={() => setIdMenu(null)}
+          items={[
+            {
+              id: "copyId",
+              label: t("model.copyId"),
+              icon: <CopyIcon />,
+              testId: "model-copy-id",
+              onSelect: () =>
+                void navigator.clipboard
+                  .writeText(idMenu.id)
+                  .then(() => pushToast({ message: t("common.copied") }), report),
+            },
+          ]}
+        />
+      )}
     </Dialog>
   );
 }

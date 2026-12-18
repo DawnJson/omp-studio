@@ -62,7 +62,7 @@ export function groupModels(
   const filtered = models.filter(
     (model) =>
       (provider === null || model.key.provider === provider) &&
-      (needle === "" || `${model.name} ${model.key.provider} ${model.key.modelId}`.toLowerCase().includes(needle)),
+      (needle === "" || `${model.name} ${model.key.provider}/${model.key.modelId}`.toLowerCase().includes(needle)),
   );
   const pinnedRows =
     needle === "" && provider === null

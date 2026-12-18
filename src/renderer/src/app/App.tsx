@@ -11,7 +11,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { backdropFilePattern, type TaskId } from "../../../shared/ipc.ts";
+import { backdropFilePattern, defaultFontSize, type TaskId } from "../../../shared/ipc.ts";
 import { resolveTheme, themes } from "../../../shared/themes.ts";
 import { getVisibleTaskIds } from "../features/sidebar/visible-order-store.ts";
 import { Composer } from "../features/composer/index.ts";
@@ -276,6 +276,15 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset["platform"] = platform;
   }, [platform]);
+  // 对话区、输入框的字号（tokens.css 的 --text-scale）：整页已按界面字号缩放，这里的倍数 = 那一处的字号 / 界面字号。
+  const uiFont = settings?.fontSize ?? defaultFontSize;
+  const chatFont = settings?.chatFontSize ?? uiFont;
+  const composerFont = settings?.composerFontSize ?? chatFont;
+  useEffect(() => {
+    const style = document.documentElement.style;
+    style.setProperty("--chat-scale", `${chatFont / uiFont}`);
+    style.setProperty("--composer-scale", `${composerFont / uiFont}`);
+  }, [uiFont, chatFont, composerFont]);
   // Windows 11 毛玻璃（docs/architecture/themes.md「毛玻璃」）：主进程给窗口铺了 Acrylic，顶栏、侧栏改画半透明（app.css）。
   const glass = settings?.glass === true && appInfo?.glassSupported === true;
   useEffect(() => {

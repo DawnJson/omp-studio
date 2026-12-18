@@ -106,7 +106,11 @@ export const settings = {
   "proxy.desc":
     "Прокси для проверки обновлений и загрузки omp. Пустое поле — использовать системный прокси. Настройка не влияет на чаты с ИИ и встроенный браузер.",
   "proxy.invalid": "Укажите http://host:port или socks5://host:port",
-  fontSize: "Размер текста",
+  fontSize: "Размер текста интерфейса",
+  chatFontSize: "Размер текста в чате",
+  "chatFontSize.follow": "Как в интерфейсе",
+  composerFontSize: "Размер текста в поле ввода",
+  "composerFontSize.follow": "Как в чате",
   search: "Поиск по настройкам",
   "search.hint": "Поиск по названию, описанию или ключу",
   "search.clear": "Очистить поиск",

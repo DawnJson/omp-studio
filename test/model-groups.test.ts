@@ -50,6 +50,7 @@ describe("groupModels", () => {
   it("搜索同时匹配名称、provider 和 id，搜索时不再单列常用", () => {
     expect(groupModels(models, "ANTHROPIC", []).flat).toHaveLength(2);
     expect(groupModels(models, "v4-flash", []).flat.map((m) => m.name)).toEqual(["DeepSeek V4 Flash"]);
+    expect(groupModels(models, "deepseek/deepseek-v4", []).flat.map((m) => m.name)).toEqual(["DeepSeek V4 Flash"]);
     const rows = groupModels(models, "gpt", [{ provider: "openai", modelId: "gpt-5" }]);
     expect(rows.pinned).toEqual([]);
     expect(rows.rest[0]?.name).toBe("GPT-5");

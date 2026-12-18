@@ -64,6 +64,8 @@ Windows / Linux 用 `Ctrl`，macOS 用 `⌘`（下文表里的 `Ctrl` 都指“�
 
 实现选整页缩放（主进程 `webContents.setZoomFactor(fontSize / 15)`，15 是设计稿正文字号 `--fs-prose`，`window/main-window.ts` 的 `applyFontSize`），不改 `tokens.css` 的字号变量：整页缩放让字、间距、图标、固定像素的列和控件高度同比例变化；只乘字号变量的话固定像素尺寸不跟着动，会装不下。要点：① `titleBarOverlay`（系统三键区，不是网页画的）的高度要跟着缩放（`setTitleBarOverlay({ height: round(顶栏高 × 缩放) })`），否则三键区和顶栏错位；② 页面重载、导航（`did-finish-load`）、被滚轮缩放（`zoom-changed`）、设置变化时都重新套用同一个档位，缩放不被别的路径改乱（`zoom-changed` 同时连光标位置转给渲染进程：文件预览的网页在沙箱 iframe 里，Ctrl+滚轮只能这样缩放它，见 §4.27）；③ 只有一个窗口，`setWindowOpenHandler` 一律拒绝，系统文件对话框不属于页面，不受缩放影响；④ 窗口尺寸、位置、最小宽度以窗口像素计、不随字号变，所以大字号时 CSS 宽度变窄，布局走窄窗口的那套（侧栏抽屉、设置导航收成下拉，各处容器查询降列），e2e `shell.e2e.ts` 的「字号最大档」逐节查 `expectNoOverflow`。
 
+**对话字号、输入框字号**（`StudioSettings.chatFontSize` / `composerFontSize`，null = 跟随上一级：对话跟界面，输入框跟对话；#39，所有者定，2026-12-18）只缩放字，不缩放间距和控件：`tokens.css` 的 `--fs-*` / `--lh-*` = 基准 × `--text-scale`，对话区（`.tsp-view`）挂 `data-text-scale="chat"`、输入框文字（`.composer-field-wrap`）挂 `"composer"`，倍数 = 那一处的字号 / 界面字号（整页已按界面字号缩放，`App.tsx` 写到根上的 `--chat-scale` / `--composer-scale`）。字号变量注册成 `<length>`（`@property`），读出来是算好的 px；对话字号变了 `TspView` 按新的等宽字宽重算列数发给 omp。
+
 ## 5.2 Esc 栈（自上而下，命中即停）
 
 1. 有菜单/弹层/面板/对话框打开 → 关闭最上层

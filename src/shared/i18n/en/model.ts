@@ -51,6 +51,7 @@ export const model = {
   roleTargetClear: "Back to this task",
   roleUse: "Use for {hint}",
   roleUnset: "Not set",
+  copyId: "Copy model ID",
   roleSaved: "Writes the global config; running sessions are not affected",
   "role.hint.default": "new tasks",
   "role.hint.smol": "quick, lightweight work (titles, summaries)",

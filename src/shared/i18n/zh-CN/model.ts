@@ -50,6 +50,7 @@ export const model = {
   roleTargetClear: "改回用于此任务",
   roleUse: "用于 {hint}",
   roleUnset: "未指定",
+  copyId: "复制模型 ID",
   roleSaved: "写入全局配置，不影响正在运行的会话",
   "role.hint.default": "新任务",
   "role.hint.smol": "标题、摘要等轻量快速的活",

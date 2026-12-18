@@ -10,8 +10,13 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- Settings → General → Appearance now has separate chat and input text sizes, following the interface size and the chat size by default; the old "Text size" is now "Interface text size" (#39).
+
 ### Changed
 
+- Model picker rows now lead with the readable model name (e.g. Cantus, DeepSeek-Flash) followed by a dimmed `provider/id`; right-click a row to copy the model ID, and search also matches `provider/id` (#39).
 - Settings → About → Versions: omp-studio and omp now share one layout, with version and status on the first row (the status is no longer cut off) and the update buttons on the second row, aligned across both (#39).
 
 ## [0.15.4] - 2026-12-15

@@ -39,6 +39,7 @@ import {
   parseExternalUrl,
   parseInteger,
   parseLocalePreference,
+  parseFollowFontSize,
   parseFontSize,
   parseOneOf,
   parseProxy,
@@ -60,6 +61,8 @@ export const appHandlers: HandlerGroup<
   | "chooseBackdropImage"
   | "setGlass"
   | "setFontSize"
+  | "setChatFontSize"
+  | "setComposerFontSize"
   | "setProxy"
   | "openExternal"
   | "openLogsFolder"
@@ -99,6 +102,8 @@ export const appHandlers: HandlerGroup<
   chooseBackdropImage: () => chooseBackdropImage(getMainWindow()),
   setGlass: async (value) => updateSettings({ glass: parseBoolean(value, "glass") }),
   setFontSize: async (value) => updateSettings({ fontSize: parseFontSize(value) }),
+  setChatFontSize: async (value) => updateSettings({ chatFontSize: parseFollowFontSize(value) }),
+  setComposerFontSize: async (value) => updateSettings({ composerFontSize: parseFollowFontSize(value) }),
   setProxy: async (value) => updateSettings({ proxy: parseProxy(value) }),
   openExternal: async (value) => shell.openExternal(parseExternalUrl(value)),
   openLogsFolder: () => openLogsFolder(),

@@ -201,6 +201,9 @@ export function GeneralSection() {
     label: t(`settings.backdropStrength.${value}`),
   }));
   const fontSizeOptions = fontSizeSteps.map((size) => ({ value: `${size}` as const, label: `${size}pt` }));
+  // 对话、输入框字号：空值 = 跟随上一级（对话跟界面，输入框跟对话）。
+  const chatFontOptions = [{ value: "", label: t("settings.chatFontSize.follow") }, ...fontSizeOptions];
+  const composerFontOptions = [{ value: "", label: t("settings.composerFontSize.follow") }, ...fontSizeOptions];
   const enterOptions = [
     { value: "steer", label: t("settings.enterBehavior.steer") },
     { value: "followUp", label: t("settings.enterBehavior.later") },
@@ -298,6 +301,30 @@ export function GeneralSection() {
                 labelledBy={labelId}
                 onChange={(next) => void window.studio.setFontSize(Number(next))}
                 testId="setting-font-size"
+              />
+            )}
+          </Row>
+          <Row label={t("settings.chatFontSize")}>
+            {(labelId) => (
+              <Select<string>
+                size="sm"
+                value={settings?.chatFontSize == null ? "" : `${settings.chatFontSize}`}
+                options={chatFontOptions}
+                labelledBy={labelId}
+                onChange={(next) => void window.studio.setChatFontSize(next === "" ? null : Number(next))}
+                testId="setting-chat-font-size"
+              />
+            )}
+          </Row>
+          <Row label={t("settings.composerFontSize")}>
+            {(labelId) => (
+              <Select<string>
+                size="sm"
+                value={settings?.composerFontSize == null ? "" : `${settings.composerFontSize}`}
+                options={composerFontOptions}
+                labelledBy={labelId}
+                onChange={(next) => void window.studio.setComposerFontSize(next === "" ? null : Number(next))}
+                testId="setting-composer-font-size"
               />
             )}
           </Row>

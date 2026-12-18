@@ -35,7 +35,7 @@ import { TspMenuHost } from "./TspHosts.tsx";
 import { showHrefContextMenu } from "./actions.ts";
 import { TspChildren } from "./TspChildren.tsx";
 import { MainFlow } from "./MainFlow.tsx";
-import { useTaskValue } from "../../store/index.ts";
+import { useSettings, useTaskValue } from "../../store/index.ts";
 import { GoalStrip } from "../goal/GoalStrip.tsx";
 import { TspCtx, TspEndedAtCtx, TspParkedCtx } from "./tsp-context.ts";
 import {
@@ -74,12 +74,17 @@ function monoCharWidth(el: HTMLElement): number {
   return width > 0 ? width : 8;
 }
 
-/** 量 column 的宽度算列数，写进 --tsp-cw，变化时 resizeTsp。拖对话列宽度、侧栏 / 右栏开合期间不发，结束后量一次（omp 每次都整篇重排）。 */
+/**
+ * 量 column 的宽度算列数，写进 --tsp-cw，变化时 resizeTsp。拖对话列宽度、侧栏 / 右栏开合期间不发，结束后量一次（omp 每次都整篇重排）。
+ * 改对话字号时等宽字变宽变窄、列宽不变，也要重量（界面字号是整页缩放，字和列宽一起变，列数不变）。
+ */
 function useColumns(
   taskId: TaskId,
   column: RefObject<HTMLElement | null>,
   surface: RefObject<HTMLElement | null>,
 ): void {
+  const settings = useSettings();
+  const chatFont = settings?.chatFontSize ?? settings?.fontSize;
   useLayoutEffect(() => {
     const el = column.current;
     const root = surface.current;
@@ -95,6 +100,8 @@ function useColumns(
       window.studio.resizeTsp(taskId, cols).catch((error: unknown) => reportErrorNow(error));
     };
     measure();
+    // 对话字号的倍数由 App 的 effect 写到根上，比这里晚：下一帧再量一次（列数没变时不发）。
+    frame = requestAnimationFrame(measure);
     const observer = new ResizeObserver(() => {
       if (frame === 0) frame = requestAnimationFrame(measure);
     });
@@ -105,7 +112,7 @@ function useColumns(
       unsubscribe();
       if (frame !== 0) cancelAnimationFrame(frame);
     };
-  }, [taskId, column, surface]);
+  }, [taskId, column, surface, chatFont]);
 }
 
 // ───────── reveal ─────────
@@ -423,6 +430,7 @@ export const TspView = memo(function TspView({ taskId, parked }: { taskId: TaskI
     <div
       className="tsp-view"
       data-testid="tsp-view"
+      data-text-scale="chat"
       data-task-id={taskId}
       data-covered={screen ? "" : undefined}
       data-parked={parked ? "" : undefined}

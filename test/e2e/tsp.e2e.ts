@@ -4931,3 +4931,44 @@ test("回到最新：一轮跑完后往上滑就出现（没有新内容也出�
     await cleanup();
   }
 });
+
+test("对话字号、输入框字号各自调（#39）：只放大对话区和输入框的字，界面其余部分不变；对话变字号后按新字宽重算列数", async () => {
+  const { launched, cleanup } = await start("task");
+  try {
+    const { page } = launched;
+    await sendFirst(page, TASK_PROMPT);
+    const user = role(page, "omp.user").first();
+    await expect(user).toContainText("calc/ops.py");
+    const px = (locator: Locator) =>
+      locator.evaluate((el) => Number.parseFloat((globalThis as unknown as PageStyle).getComputedStyle(el).fontSize));
+    const field = page.getByTestId("composer-input");
+    const folder = page.getByTestId("composer-folder");
+    const cw = () =>
+      page.evaluate(() => {
+        const doc = (globalThis as unknown as { document: { querySelector(s: string): unknown } }).document;
+        const host = doc.querySelector('[style*="--tsp-cw"]') as { style: { getPropertyValue(n: string): string } };
+        return Number.parseFloat(host.style.getPropertyValue("--tsp-cw"));
+      });
+    const before = { user: await px(user), field: await px(field), folder: await px(folder), cw: await cw() };
+
+    // 界面 15pt、对话 18pt：对话区的字 ×1.2，输入框跟着对话，输入框旁边的文件夹标签（界面）不变；等宽字宽跟着变。
+    await page.evaluate(() => globalThis.studio.setChatFontSize(18));
+    await expect.poll(() => px(user)).toBeCloseTo(before.user * 1.2, 1);
+    await expect.poll(() => px(field)).toBeCloseTo(before.field * 1.2, 1);
+    expect(await px(folder)).toBe(before.folder);
+    await expect.poll(cw).toBeCloseTo(before.cw * 1.2, 1);
+
+    // 输入框单独 12pt：只动输入框。
+    await page.evaluate(() => globalThis.studio.setComposerFontSize(12));
+    await expect.poll(() => px(field)).toBeCloseTo((before.field * 12) / 15, 1);
+    expect(await px(user)).toBeCloseTo(before.user * 1.2, 1);
+
+    // 都改回跟随。
+    await page.evaluate(() => globalThis.studio.setChatFontSize(null));
+    await page.evaluate(() => globalThis.studio.setComposerFontSize(null));
+    await expect.poll(() => px(field)).toBe(before.field);
+    await expect.poll(() => px(user)).toBe(before.user);
+  } finally {
+    await cleanup();
+  }
+});
