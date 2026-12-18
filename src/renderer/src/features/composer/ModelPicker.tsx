@@ -411,11 +411,12 @@ function ModelPickerBody(props: ModelPickerProps & { open: boolean }) {
         data-current={isCurrent || undefined}
         title={item.kind === "role" ? roleTitle(roleLabel(item.role), item.role) : fullId(item.option)}
         onContextMenu={(event) => {
-          if (item.kind !== "model") return;
+          // 角色行复制它绑定的模型；没绑定或指到列表外的值时没有菜单。
+          if (option === null) return;
           event.preventDefault();
           setIdMenu({
             anchor: { x: event.clientX, y: event.clientY, returnFocus: searchRef.current },
-            id: fullId(item.option),
+            id: fullId(option),
           });
         }}
         onClick={(event) => {
@@ -433,12 +434,17 @@ function ModelPickerBody(props: ModelPickerProps & { open: boolean }) {
                 <RoleIcon role={item.role} />
               </span>
               <span className="mp-id-name">@{item.role}</span>
-              {/* 指到列表外的值（别名、带后缀、没登录的 provider）照原文显示，不说成"未指定" */}
-              <span className="mp-id-dim">
-                {option === null
-                  ? (roles?.[item.role] ?? t("model.roleUnset"))
-                  : `${option.key.provider}/${option.key.modelId}`}
-              </span>
+              {/* 绑定的模型和模型行一样先写可读名、provider/id 小一号跟后；指到列表外的值（别名、带后缀、没登录的 provider）照原文显示，不说成"未指定" */}
+              {option === null ? (
+                <span className="mp-id-dim">{roles?.[item.role] ?? t("model.roleUnset")}</span>
+              ) : hasReadableName(option) ? (
+                <span className="mp-id-dim">
+                  {option.name}
+                  <span className="mp-id-key">{fullId(option)}</span>
+                </span>
+              ) : (
+                <span className="mp-id-dim">{fullId(option)}</span>
+              )}
             </>
           ) : (
             <>
