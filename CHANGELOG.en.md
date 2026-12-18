@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-17
+
 ### Added
 
 - Settings → General → Appearance now has separate chat and input text sizes, following the interface size and the chat size by default; the old "Text size" is now "Interface text size" (#39).
