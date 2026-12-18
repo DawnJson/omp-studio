@@ -36,7 +36,7 @@ test("关于页显示当前版本；开发版不检查更新（原因在灰着�
       .poll(() => app.evaluate(() => (globalThis as unknown as { openedUrls: string[] }).openedUrls))
       .toEqual(["https://github.com/DawnJson/omp-studio"]);
 
-    // 900 宽、中英文下这一行都不越界（名字 + 图标 + 版本 + 更新状态 + 检查按钮）。
+    // 900 宽、中英文下这一格都不越界（名字 + 图标 + 版本 + 更新状态，下一行检查按钮）。
     await page.setViewportSize({ width: 900, height: 800 });
     for (const locale of ["zh-CN", "ru", "en"] as const) {
       await setLocaleTheme(page, locale, "light");
@@ -218,8 +218,13 @@ test('关于 → 版本：两格在各种更新状态、窄窗口、中英俄下
             await expectNoOverlap(page.getByTestId("settings"));
             await expectNoOverflow(page.getByTestId("about-info"));
             await expectNoOverflow(page.getByTestId("omp-info"));
-            // spec §4.19：版本号、状态、按钮一行不折，按钮不掉到下一行（放不下时只截断状态）。
-            expect(Math.abs((await middle(button)) - (await middle("app-version")))).toBeLessThan(4);
+            // spec §4.19（#39）：两格都是第一行版本和状态、第二行按钮；并排时两个格子的按钮同一高度。
+            expect(await middle(button)).toBeGreaterThan(await middle("app-version"));
+            expect(await middle("omp-check-update")).toBeGreaterThan(await middle("omp-version"));
+            const studioBox = (await page.getByTestId("about-info").boundingBox())!;
+            const ompBox = (await page.getByTestId("omp-info").boundingBox())!;
+            if (Math.abs(studioBox.y - ompBox.y) < 2)
+              expect(Math.abs((await middle(button)) - (await middle("omp-check-update")))).toBeLessThan(2);
           }
         }
       }
@@ -284,7 +289,7 @@ test("更新下载好后侧栏出现新版本标签；有任务在进行时先�
     await page.keyboard.press("Control+Comma");
     await page.getByTestId("settings-nav-about").click();
     await expect(page.getByTestId("update-status")).toHaveText("新版本 9.9.9 已下载");
-    // 版本号、状态和"重启并安装"在同一行（以前状态太长，按钮被挤到下一行）：900 / 1200 宽、中英文。
+    // 版本号和状态同一行，"重启并安装"在下一行，状态不越界（spec §4.19，#39）：900 / 1200 宽、中英文。
     const middle = async (testId: string) => {
       const box = (await page.getByTestId(testId).boundingBox())!;
       return box.y + box.height / 2;
@@ -293,7 +298,8 @@ test("更新下载好后侧栏出现新版本标签；有任务在进行时先�
       await page.setViewportSize({ width, height: 800 });
       for (const locale of ["zh-CN", "ru", "en"] as const) {
         await setLocaleTheme(page, locale, "light");
-        expect(Math.abs((await middle("update-install")) - (await middle("app-version")))).toBeLessThan(4);
+        expect(await middle("update-install")).toBeGreaterThan(await middle("update-status"));
+        await expectNoOverflow(page.getByTestId("about-info"));
       }
     }
     await setLocaleTheme(page, "zh-CN", "light");

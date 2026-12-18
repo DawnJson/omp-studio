@@ -1,5 +1,5 @@
-// 设置 → 关于 → 版本：omp-studio 一行（由 AboutSection 传进来）、omp 一行，下面是 omp 的路径，
-// 以及对应来源的更新方式（spec §4.19、§4.21）。omp-studio 和 omp 两格并排（.st-pair：内容宽，标签在上、内容在下），路径等整行排在下面。
+// 设置 → 关于 → 版本：omp-studio 一格（由 AboutSection 传进来）、omp 一格，下面是 omp 的路径，
+// 以及对应来源的更新方式（spec §4.19、§4.21）。两格并排，排法都是 VersionRow（第一行版本和状态，第二行按钮），路径等整行排在下面。
 //   自管：检查更新（omp-studio 自己请求构建服务）、加入用户 PATH；
 //   用户自装（拒绝了接管）：升级 = 对它执行 omp update；
 //   别人管理（如 Tern）：提示去管理者那里更新；
@@ -13,6 +13,7 @@ import { useT } from "../../i18n/use-t.ts";
 import { useAppInfo, useOmpStatus } from "../../store/index.ts";
 import { Badge, Button, Notice, Row } from "../../ui/controls.tsx";
 import { ConfirmDialog } from "../../ui/Dialog.tsx";
+import { VersionRow } from "./VersionRow.tsx";
 
 type Ready = Extract<OmpStatus, { state: "ready" }>;
 
@@ -44,14 +45,14 @@ export function OmpSection({ studio }: { studio: ReactNode }) {
   const [busy, setBusy] = useState<"check" | "upgrade" | "path" | "takeover" | null>(null);
   const [upgrade, setUpgrade] = useState<OmpUpgradeResult | null>(null);
   const [confirmTakeover, setConfirmTakeover] = useState(false);
-  /** 上一次手动检查的结果（没有新版本时）：和 omp-studio 那一格一样写在"检查更新"左边；存版本号不存文字，切语言跟着变。 */
+  /** 上一次手动检查的结果（没有新版本时）：和 omp-studio 那一格一样写在版本后面；存版本号不存文字，切语言跟着变。 */
   const [checked, setChecked] = useState<{ installedVersion: string | null } | null>(null);
 
   if (status?.state !== "ready")
     return (
       <div className="st-cells st-pair">
         {studio}
-        <Row label={t("settings.about.omp")}>{() => <span className="st-muted">{t("omp.finding")}</span>}</Row>
+        <VersionRow label={t("settings.about.omp")} head={<span className="st-muted">{t("omp.finding")}</span>} />
       </div>
     );
   const ready: Ready = status;
@@ -97,7 +98,7 @@ export function OmpSection({ studio }: { studio: ReactNode }) {
       )}
       <div className="st-cells st-pair">
         {studio}
-        <Row
+        <VersionRow
           label={t("settings.about.omp")}
           testId="omp-info"
           info={
@@ -107,8 +108,7 @@ export function OmpSection({ studio }: { studio: ReactNode }) {
                 ? `${t("omp.updateByManager", { name: source.managerName })} ${t("omp.autoUpdate.noteOther")}`
                 : t("omp.autoUpdate.noteOther")
           }
-        >
-          {() => (
+          head={
             <>
               <span className="st-mono" data-testid="omp-version">
                 {ready.version}
@@ -125,6 +125,21 @@ export function OmpSection({ studio }: { studio: ReactNode }) {
                   </span>
                 )
               )}
+              {source.kind !== "studio_managed" && (
+                <Button
+                  size="sm"
+                  loading={busy === "takeover"}
+                  disabled={busy !== null}
+                  onClick={() => setConfirmTakeover(true)}
+                  testId="omp-take-over"
+                >
+                  {t("omp.takeover.switch")}
+                </Button>
+              )}
+            </>
+          }
+          actions={
+            <>
               <Button
                 size="sm"
                 loading={busy === "check"}
@@ -145,20 +160,9 @@ export function OmpSection({ studio }: { studio: ReactNode }) {
                   {busy === "upgrade" ? t("omp.upgrading") : t("omp.upgrade")}
                 </Button>
               )}
-              {source.kind !== "studio_managed" && (
-                <Button
-                  size="sm"
-                  loading={busy === "takeover"}
-                  disabled={busy !== null}
-                  onClick={() => setConfirmTakeover(true)}
-                  testId="omp-take-over"
-                >
-                  {t("omp.takeover.switch")}
-                </Button>
-              )}
             </>
-          )}
-        </Row>
+          }
+        />
       </div>
       <div className="st-rows">
         <Row label={t("omp.path")}>

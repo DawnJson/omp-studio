@@ -10,6 +10,10 @@ How to write it:
 
 ## [Unreleased]
 
+### Changed
+
+- Settings → About → Versions: omp-studio and omp now share one layout, with version and status on the first row (the status is no longer cut off) and the update buttons on the second row, aligned across both (#39).
+
 ## [0.15.4] - 2026-12-15
 
 ### Added

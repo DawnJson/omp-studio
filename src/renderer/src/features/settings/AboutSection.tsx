@@ -5,13 +5,14 @@ import { useT } from "../../i18n/use-t.ts";
 import { GithubMark } from "../../icons.tsx";
 import { useAppInfo, useUpdateState } from "../../store/index.ts";
 import { describeError, reportError } from "../../ui/errors.ts";
-import { Button, IconButton, Row, SectionHead } from "../../ui/controls.tsx";
+import { Button, IconButton, SectionHead } from "../../ui/controls.tsx";
 import { Changelog } from "./Changelog.tsx";
 import { OmpSection } from "./OmpSection.tsx";
 import { TroubleshootCard } from "./TroubleshootCard.tsx";
 import { updateStatusText } from "./update-status.ts";
 import { useAsyncAction } from "./use-async-action.ts";
 import { useInstallUpdate } from "./use-install-update.tsx";
+import { VersionRow } from "./VersionRow.tsx";
 
 /** 项目主页（GitHub 仓库）：标签右边的图标按钮用系统浏览器打开。 */
 const repoUrl = "https://github.com/DawnJson/omp-studio";
@@ -57,7 +58,7 @@ function StudioUpdate() {
     </span>
   );
 
-  if (info === null || state === null) return <Row label={label}>{() => null}</Row>;
+  if (info === null || state === null) return <VersionRow label={label} />;
 
   const canCheck =
     state.phase !== "downloaded" &&
@@ -70,42 +71,45 @@ function StudioUpdate() {
   const disabledWhy = state.phase === "disabled" ? status : undefined;
 
   return (
-    <Row label={label} testId="about-info">
-      {() => (
+    <VersionRow
+      label={label}
+      testId="about-info"
+      head={
         <>
-          {/* 版本、状态、按钮一行：放不下时状态省略（全文在悬停提示里），按钮不被挤到下一行 */}
-          <span className="st-about-line">
-            <span className="st-mono" data-testid="app-version">
-              {info.version}
-            </span>
-            {disabledWhy === undefined && status !== "" && (
-              <span className="st-muted st-update-status" title={status} data-testid="update-status">
-                {status}
-              </span>
-            )}
-            {state.phase === "downloaded" ? (
-              <Button
-                variant="primary"
-                size="sm"
-                loading={installing.busy}
-                onClick={installing.requestInstall}
-                testId="update-install"
-              >
-                {t("settings.about.install")}
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                loading={busy || state.phase === "checking"}
-                disabled={!canCheck}
-                title={disabledWhy}
-                onClick={() => void check()}
-                testId="update-check"
-              >
-                {t("settings.about.check")}
-              </Button>
-            )}
+          <span className="st-mono" data-testid="app-version">
+            {info.version}
           </span>
+          {disabledWhy === undefined && status !== "" && (
+            <span className="st-muted" data-testid="update-status">
+              {status}
+            </span>
+          )}
+        </>
+      }
+      actions={
+        <>
+          {state.phase === "downloaded" ? (
+            <Button
+              variant="primary"
+              size="sm"
+              loading={installing.busy}
+              onClick={installing.requestInstall}
+              testId="update-install"
+            >
+              {t("settings.about.install")}
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              loading={busy || state.phase === "checking"}
+              disabled={!canCheck}
+              title={disabledWhy}
+              onClick={() => void check()}
+              testId="update-check"
+            >
+              {t("settings.about.check")}
+            </Button>
+          )}
           {downloading && (
             <div
               className="st-update-bar"
@@ -125,7 +129,7 @@ function StudioUpdate() {
           )}
           {installing.dialog}
         </>
-      )}
-    </Row>
+      }
+    />
   );
 }

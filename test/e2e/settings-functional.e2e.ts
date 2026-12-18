@@ -344,7 +344,7 @@ test("关于 → omp：用户自装/他人管理的 omp 也会检查，有新版
   }
 });
 
-test("关于 → omp：手动检查已是最新时，结果写在 omp 那一格“检查更新”的左边（和 omp-studio 一样），不在下面另起一行", async () => {
+test("关于 → omp：手动检查已是最新时，结果写在 omp 那一格版本后面（和 omp-studio 一样），“检查更新”在下一行", async () => {
   const server = http.createServer((request, response) => {
     if (request.url?.startsWith("/api/")) {
       response.writeHead(200, { "content-type": "application/json" }).end(
@@ -372,9 +372,10 @@ test("关于 → omp：手动检查已是最新时，结果写在 omp 那一格�
     const status = row.getByTestId("omp-update-status");
     await expect(status).toHaveText("已是最新版本");
     const text = await rect(status);
+    const version = await rect(row.getByTestId("omp-version"));
     const button = await rect(row.getByTestId("omp-check-update"));
-    expect(text.x + text.width).toBeLessThanOrEqual(button.x);
-    expect(Math.abs(text.y + text.height / 2 - (button.y + button.height / 2))).toBeLessThanOrEqual(2);
+    expect(Math.abs(text.y + text.height / 2 - (version.y + version.height / 2))).toBeLessThanOrEqual(2);
+    expect(text.y + text.height).toBeLessThanOrEqual(button.y);
     await expect(page.locator(".st-result")).toHaveCount(0);
   } finally {
     await launched.close();
