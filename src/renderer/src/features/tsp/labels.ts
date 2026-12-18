@@ -21,8 +21,8 @@ export const labels = {
   imageUnavailable: "Image unavailable",
   imageNotArrived: "The image data has not arrived",
   mediaOpen: (path: string) => `Preview ${path}`,
-  /** 内嵌网页（web 节点）静态卡片上的打开按钮：网页用系统浏览器，本地文件在右侧预览。 */
-  webOpen: (url: string) => `Open ${url}`,
+  /** 内嵌网页（web 节点）静态卡片上用系统浏览器打开的按钮（本地网页另有在右侧预览打开的按钮，用 mediaOpen）。 */
+  webOpenBrowser: "Open in browser",
   /** 扩展自绘界面（rows）里接键盘的隐藏输入框。 */
   extensionView: "Extension view",
   working: "Working",

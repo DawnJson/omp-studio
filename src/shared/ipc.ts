@@ -1098,6 +1098,8 @@ export interface ShellState {
   conversationWidth: number | null;
   /** 侧栏"按文件夹"排列里文件夹的顺序（文件夹 key：小写、正斜杠、无尾斜杠的路径），用户拖出来的；最多 limits.folderOrderMax 个。 */
   folderOrder: string[];
+  /** "项目"里置顶的文件夹（文件夹 key，同 folderOrder），从上到下；移出列表的也留着，再打开还是置顶。上限同 folderOrder。 */
+  pinnedFolders: string[];
   /** 侧栏下半的文件区展开着（默认展开）；收起时只剩标题行。 */
   sidebarFilesOpen: boolean;
   /** 文件区占侧栏列表 + 文件区总高的百分比（limits.sidebarFilesShareRange，整数）；null = 默认 50。 */
@@ -1388,6 +1390,8 @@ export interface StudioInvokeApi {
   readPreviewFile(target: ProjectFilesTarget, relPath: string): Promise<PreviewFile>;
   /** 显式文件链接直接预览本机文件，不弹选择或授权；目录外只读，不改变文件树及自动图片的工作区限制。 */
   readLinkedPreviewFile(taskId: TaskId, path: string): Promise<PreviewFile>;
+  /** 用系统默认浏览器打开回答里内嵌的本地网页（`.html` / `.htm`，可以在任务目录外；路径规则同 readLinkedPreviewFile）。只在用户点按钮时调。 */
+  openLinkedHtml(taskId: TaskId, path: string): Promise<void>;
   /** 原生文件右键菜单：仅复制完整路径或在系统文件管理器中定位，不读取内容或授予目录权限。 */
   showFileContextMenu(target: ProjectFilesTarget, path: string): Promise<void>;
   /**
@@ -1945,6 +1949,7 @@ export const invokeNames = {
   openTaskFolder: true,
   readPreviewFile: true,
   readLinkedPreviewFile: true,
+  openLinkedHtml: true,
   showFileContextMenu: true,
   registerHtmlPreview: true,
   releaseHtmlPreview: true,

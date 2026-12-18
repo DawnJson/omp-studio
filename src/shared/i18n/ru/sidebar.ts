@@ -26,6 +26,11 @@ export const sidebar = {
   toggleProject: "Развернуть или свернуть {project}",
   waitingHere: "Нужен ваш ответ",
   unreadHere: "Задача завершена. Вы ещё не видели результат.",
+  runningHere: "Задача выполняется",
+  pinFolder: "Закрепить",
+  unpinFolder: "Открепить",
+  folderPinned: "Закреплено",
+  olderFolders: "Ранее",
   collapseForks: {
     one: "Свернуть {count} ответвление",
     few: "Свернуть {count} ответвления",

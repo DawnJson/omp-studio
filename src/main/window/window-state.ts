@@ -24,6 +24,7 @@ const defaultShellState: ShellState = {
   historyOrder: "folder",
   conversationWidth: null,
   folderOrder: [],
+  pinnedFolders: [],
   sidebarFilesOpen: true,
   sidebarFilesShare: null,
   openTabs: [],
@@ -47,13 +48,16 @@ export function parseSidebarFilesShare(value: unknown): number | null {
   return parseInteger(value, "sidebarFilesShare", ...limits.sidebarFilesShareRange);
 }
 
-/** 侧栏文件夹顺序：字符串数组，不超过 limits.folderOrderMax 个，每个非空、不超过 limits.folderKeyMaxChars，不重复。 */
-export function parseFolderOrder(value: unknown): string[] {
+/**
+ * 侧栏文件夹 key 列表（folderOrder、pinnedFolders）：字符串数组，不超过 limits.folderOrderMax 个，
+ * 每个非空、不超过 limits.folderKeyMaxChars，不重复。
+ */
+export function parseFolderKeys(value: unknown, field: "folderOrder" | "pinnedFolders"): string[] {
   if (!Array.isArray(value) || value.length > limits.folderOrderMax) {
-    throw new IpcValidationError(`folderOrder 必须是不超过 ${limits.folderOrderMax} 项的数组`);
+    throw new IpcValidationError(`${field} 必须是不超过 ${limits.folderOrderMax} 项的数组`);
   }
-  const keys = value.map((key, index) => parseString(key, `folderOrder[${index}]`, limits.folderKeyMaxChars));
-  if (new Set(keys).size !== keys.length) throw new IpcValidationError("folderOrder 有重复项");
+  const keys = value.map((key, index) => parseString(key, `${field}[${index}]`, limits.folderKeyMaxChars));
+  if (new Set(keys).size !== keys.length) throw new IpcValidationError(`${field} 有重复项`);
   return keys;
 }
 
@@ -174,9 +178,14 @@ function load(): PersistedState {
     // 保留默认值（缺字段、越界都按默认宽度）。
   }
   try {
-    shell.folderOrder = parseFolderOrder(raw["folderOrder"]);
+    shell.folderOrder = parseFolderKeys(raw["folderOrder"], "folderOrder");
   } catch {
     // 保留默认值：所有文件夹当新文件夹，按最近活动排一次后记下来。
+  }
+  try {
+    shell.pinnedFolders = parseFolderKeys(raw["pinnedFolders"], "pinnedFolders");
+  } catch {
+    // 保留默认值（没有置顶）。
   }
   try {
     shell.sidebarFilesOpen = parseBoolean(raw["sidebarFilesOpen"], "sidebarFilesOpen");

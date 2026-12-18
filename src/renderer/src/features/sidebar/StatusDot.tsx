@@ -88,6 +88,11 @@ export function StatusDot({ task, t }: { task: TaskState; t: TFunction }) {
   return <StatusMark kind={kind} label={label} />;
 }
 
+/** 折叠的文件夹头上"有任务在跑"：和任务行一样的转动弧。 */
+export function RunningMark({ t }: { t: TFunction }) {
+  return <StatusMark kind="running" label={t("sidebar.runningHere")} />;
+}
+
 /** 历史会话的状态图标：失败、中断两种（见 sessionDotKind）；中断悬停说明是怎么回事。 */
 export function SessionStatusDot({ session, t }: { session: SessionSummary; t: TFunction }) {
   const kind = sessionDotKind(session);

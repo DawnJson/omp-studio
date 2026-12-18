@@ -5,6 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
+import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { expect, test, type Frame, type Page } from "@playwright/test";
 import { launchApp, testOmp } from "./launch.ts";
@@ -128,6 +129,58 @@ test("回答里内嵌的网页：不点不交互，点了拿焦点、Esc 离开�
   } finally {
     await launched.close();
     server.close();
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+test("工作区外的本地网页：紧凑卡片、不自动读；点卡片在原地载入并进入交互；“用系统浏览器打开”交给系统默认程序", async () => {
+  const work = await mkdtemp(path.join(os.tmpdir(), "omp tsp web-"));
+  const project = path.join(work, "项目");
+  const outside = path.join(work, "外面");
+  await mkdir(project);
+  await mkdir(outside);
+  await writeFile(path.join(outside, "page.html"), "<!doctype html><title>Local</title><h1>local page</h1>", "utf8");
+  const base = `${pathToFileURL(outside).href}/`;
+  const fixture = path.join(work, "web.jsonl");
+  const recorded = await readFile(path.join(root, "fixtures", "tsp", "web.jsonl"), "utf8");
+  await writeFile(fixture, recorded.replaceAll(PLACEHOLDER, base), "utf8");
+  const launched = await launchApp({ STUDIO_TEST_OMP: testOmp(fixture) });
+  try {
+    const { page, app } = launched;
+    await app.evaluate(({ dialog, shell }, dir) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
+      const opened: string[] = [];
+      (globalThis as unknown as { openedPaths: string[] }).openedPaths = opened;
+      shell.openPath = async (file: string) => {
+        opened.push(file);
+        return "";
+      };
+    }, project);
+    await page.getByTestId("sidebar-open-folder").click();
+    await page.getByTestId("composer-input").fill(PROMPT(base));
+    await page.keyboard.press("Enter");
+
+    // 不在任务目录里：不自动读，卡片只有一行高（不占 16:10 的框），也不弹错。
+    const still = page.getByTestId("tsp-web-still");
+    await expect(still).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("tsp-web-frame")).toHaveCount(0);
+    expect((await page.getByTestId("tsp-web").boundingBox())!.height).toBeLessThan(80);
+
+    await page.getByTestId("tsp-web-browser").click();
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as unknown as { openedPaths: string[] }).openedPaths))
+      .toEqual([path.join(outside, "page.html")]);
+
+    // 点卡片：读这一个文件、在原地载入并直接进入交互。
+    await still.click();
+    await expect(page.getByTestId("tsp-web")).toHaveAttribute("data-mode", "focused");
+    await expect.poll(() => page.frames().some((f) => f.url().startsWith("studio-preview://"))).toBe(true);
+    const frame = page.frames().find((f) => f.url().startsWith("studio-preview://")) as Frame;
+    await expect
+      .poll(() => frame.evaluate(() => (globalThis as unknown as { document: { title: string } }).document.title))
+      .toBe("Local");
+  } finally {
+    await launched.close();
     await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

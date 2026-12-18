@@ -13,6 +13,8 @@ export const flatLimitKey = "\u0000flat";
 
 export const folderNavId = (folder: SidebarFolder) => `folder:${folder.key}`;
 export const moreNavId = (key: string) => `more:${key}`;
+/** "项目"底部"更早"分组头的导航 id。 */
+export const olderNavId = "older";
 
 /** 默认展开：文件夹里有选中的任务，或有正在跑/等你确认的任务；其余折叠。 */
 export function defaultOpen(folder: SidebarFolder, selectedTaskId: TaskId | null): boolean {

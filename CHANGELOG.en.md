@@ -10,6 +10,11 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- Local web pages embedded in answers have an "Open in browser" button; pages outside the task folder open in place with one click on the card, which no longer leaves a large blank box.
+- Folders under Projects in the sidebar can be pinned to the top from the right-click menu; folders idle for more than 14 days with nothing running or waiting move into a collapsed "Older" group at the bottom and return to their spot when they see new activity; a collapsed folder shows a spinning mark while one of its tasks is running.
+
 ## [0.15.5] - 2026-12-17
 
 ### Added

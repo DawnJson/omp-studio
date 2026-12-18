@@ -241,6 +241,21 @@
 .sb-show-more-flat {
   padding-left: var(--space-2);
 }
+/* 置顶段下面的分隔线（2026-12-18 所有者定），颜色同文件区上边线 */
+.sb-folder-sep {
+  margin: var(--space-1) var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+/* 底部"更早"分组头：和文件夹头同样式，和上面的文件夹隔一格 */
+.sb-older-head {
+  margin-top: var(--space-1);
+}
+.sb-group-pin {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-3);
+}
 .sb-group-title {
   margin: 0;
   padding: var(--space-1) var(--space-2);
@@ -370,6 +385,12 @@
 }
 .sb-group-head .sb-group-new {
   transition: opacity var(--dur-fast) var(--ease-out);
+}
+/* "更早"头没有 ＋ 和 ⋯：个数不让位 */
+.sb-older-head:hover .sb-group-count,
+.sb-older-head .sb-group-toggle:focus-visible .sb-group-count {
+  opacity: 1;
+  visibility: visible;
 }
 .sb-group-empty {
   margin: 0;

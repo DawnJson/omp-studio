@@ -308,8 +308,10 @@ export function adoptNewFolders(stored: readonly string[], shown: readonly Sideb
 }
 
 /**
- * 把文件夹 key 移到显示列表里的第 to 个位置（0 起，按移走之后的列表算），返回新的存储顺序：显示着的按新顺序在前，
- * 没显示的（移出列表的项目、搜索时藏起来的）保持原来的相对顺序接在后面。
+ * 把文件夹 key 移到 shown（同一段里显示着的文件夹）的第 to 个位置（0 起，按移走之后的列表算），返回新的存储顺序：
+ * 显示着的按新顺序填回它们在 stored 里原来占的位置，没显示的（移出列表的项目、"更早"里的、别的段的）原地不动，
+ * 所以"更早"里的文件夹有了活动回到原来的位置。stored 里还没有的（没来得及记下的新文件夹）接在后面。
+ * ShellState.folderOrder 和 pinnedFolders 都用它。
  */
 export function moveFolder(
   stored: readonly string[],
@@ -321,8 +323,60 @@ export function moveFolder(
   if (!keys.includes(key)) return [...stored];
   const rest = keys.filter((candidate) => candidate !== key);
   rest.splice(Math.max(0, Math.min(rest.length, to)), 0, key);
-  const visible = new Set(rest);
-  return [...rest, ...stored.filter((candidate) => !visible.has(candidate))].slice(0, limits.folderOrderMax);
+  const visible = new Set(keys);
+  const next = rest.values();
+  const out = stored.map((candidate) => (visible.has(candidate) ? (next.next().value as string) : candidate));
+  for (const left of next) out.push(left);
+  return out.slice(0, limits.folderOrderMax);
+}
+
+/** 多久没有活动的文件夹收进"更早"（2026-12-18 仓库所有者定）。 */
+export const OLDER_FOLDER_DAYS = 14;
+const olderFolderMs = OLDER_FOLDER_DAYS * 24 * 60 * 60 * 1000;
+
+/** "项目"分段的三段：置顶（按 pinnedFolders 的顺序）、中间（按 folderOrder）、"更早"（按 folderOrder，默认收起）。 */
+export interface FolderSections {
+  pinned: SidebarFolder[];
+  recent: SidebarFolder[];
+  older: SidebarFolder[];
+}
+
+/**
+ * 把 buildFolders 的结果分成三段（2026-12-18 仓库所有者定）：pinnedKeys 里的排最前、按 pinnedKeys 的顺序；
+ * 其余超过 OLDER_FOLDER_DAYS 天没有活动、没有在跑 / 等你确认的任务、也不含选中任务的进"更早"；空文件夹（新加的项目）留在中间。
+ * "更早"里的在 folderOrder 里的位置不变，有了活动就回到中间原来的位置。搜索时不分"更早"。
+ */
+export function sectionFolders(
+  folders: readonly SidebarFolder[],
+  pinnedKeys: readonly string[],
+  now: number,
+  selectedTaskId: TaskId | null,
+  searching: boolean,
+): FolderSections {
+  const pinRankOf = new Map(pinnedKeys.map((key, index) => [key, index]));
+  const sections: FolderSections = { pinned: [], recent: [], older: [] };
+  for (const folder of folders) {
+    if (pinRankOf.has(folder.key)) sections.pinned.push(folder);
+    else if (!searching && isOlderFolder(folder, now, selectedTaskId)) sections.older.push(folder);
+    else sections.recent.push(folder);
+  }
+  sections.pinned.sort((a, b) => (pinRankOf.get(a.key) ?? 0) - (pinRankOf.get(b.key) ?? 0));
+  return sections;
+}
+
+/** 文件夹最近一次活动看里面各行（任务的 lastActivityAt、会话文件的修改时间）里最新的。 */
+function isOlderFolder(folder: SidebarFolder, now: number, selectedTaskId: TaskId | null): boolean {
+  if (folder.items.length === 0) return false;
+  const activity = folder.items.reduce((latest, item) => Math.max(latest, item.at), -Infinity);
+  if (now - activity <= olderFolderMs) return false;
+  return !folder.items.some((item) => pinnedItem(item, selectedTaskId));
+}
+
+/** 置顶 / 取消置顶一个文件夹：置顶的接在置顶段最后，取消的从列表里拿掉（回到 folderOrder 里原来的位置）。 */
+export function togglePinnedFolder(pinned: readonly string[], key: string): string[] {
+  return pinned.includes(key)
+    ? pinned.filter((candidate) => candidate !== key)
+    : [...pinned, key].slice(0, limits.folderOrderMax);
 }
 
 /** 选中的任务、正在跑或等你确认的任务：不能被"显示更多"或收起的分叉藏起来。 */

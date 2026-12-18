@@ -6,7 +6,13 @@ import { publishVisibleTaskIds } from "./visible-order-store.ts";
 import { onStudioCommand } from "../palette/studio-command.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectId, TaskId, TaskState } from "../../../../shared/ipc.ts";
-import { defaultSidebarFilesShare, setFolderOrder, setHistoryOrder, useShellValue } from "../../app/shell-store.ts";
+import {
+  defaultSidebarFilesShare,
+  setFolderOrder,
+  setHistoryOrder,
+  setPinnedFolders,
+  useShellValue,
+} from "../../app/shell-store.ts";
 import { useLocale, useT } from "../../i18n/use-t.ts";
 import { shortcutLabel } from "../../app/platform-keys.ts";
 import {
@@ -32,8 +38,10 @@ import {
   initialFlat,
   initialPerFolder,
   moreNavId,
+  olderNavId,
   showMoreStep,
 } from "./list-view.ts";
+import { useCoarseClock } from "./task-time.ts";
 import { refreshProjects, useProjectsState } from "./projects-store.ts";
 import { addProjectAsDraft, startDraftInFolder } from "./sidebar-actions.ts";
 import { startDraft } from "../empty/index.ts";
@@ -46,6 +54,7 @@ import {
   buildChats,
   nextWaitingTask,
   projectLabels,
+  sectionFolders,
   visibleItems,
   unreadSegments,
   waitingTasks,
@@ -145,9 +154,22 @@ export function Sidebar() {
     const next = adoptNewFolders(folderOrder, folders);
     if (next !== null) setFolderOrder(next);
   }, [ready, searching, folderOrder, folders]);
+  // 置顶段（ShellState.pinnedFolders）在最上面，很久没动的收进底部的"更早"（spec §4.5，2026-12-18）。"现在"按小时取，时钟每跳一次不重算。
+  const pinnedFolders = useShellValue("pinnedFolders");
+  const hourNow = useCoarseClock((now) => Math.floor(now / 3_600_000)) * 3_600_000;
+  const sections = useMemo(
+    () => sectionFolders(folders, pinnedFolders, hourNow, selectedTaskId, searching),
+    [folders, pinnedFolders, hourNow, selectedTaskId, searching],
+  );
+  // "更早"展开着：和文件夹的展开一样只在内存，默认收起。
+  const [olderOpen, setOlderOpen] = useState(false);
+  // 只在同一段里挪：置顶段改 pinnedFolders，中间和"更早"改 folderOrder（别的段的文件夹在存储里原地不动）。
   const onMoveFolder = useCallback(
-    (folder: SidebarFolder, to: number) => setFolderOrder(moveFolder(folderOrder, folders, folder.key, to)),
-    [folderOrder, folders],
+    (folder: SidebarFolder, section: readonly SidebarFolder[], to: number) =>
+      pinnedFolders.includes(folder.key)
+        ? setPinnedFolders(moveFolder(pinnedFolders, section, folder.key, to))
+        : setFolderOrder(moveFolder(folderOrder, section, folder.key, to)),
+    [folderOrder, pinnedFolders],
   );
   const chats = useMemo(
     () =>
@@ -222,7 +244,7 @@ export function Sidebar() {
     });
   }, [autoOpened]);
 
-  const { menu, openTaskMenu, openSessionMenu, openProjectMenu } = useSidebarMenus({
+  const { menu, openTaskMenu, openSessionMenu, openFolderMenu } = useSidebarMenus({
     t,
     selectedTaskId,
     onRename: (task) => setRenamingId(task.id),
@@ -274,7 +296,7 @@ export function Sidebar() {
       );
       return [...shown.map((item) => item.key), ...(remaining > 0 ? [moreNavId(flatLimitKey)] : [])];
     }
-    return folders.flatMap((folder) => {
+    const folderNav = (folder: SidebarFolder) => {
       if (!isOpen(folder)) return [folderNavId(folder)];
       const { shown, remaining } = visibleItems(
         folder.items,
@@ -283,8 +305,13 @@ export function Sidebar() {
         foldedForks,
       );
       return [folderNavId(folder), ...shown.map((item) => item.key), ...(remaining > 0 ? [moreNavId(folder.key)] : [])];
-    });
-  }, [mode, flat, folders, searching, limits, isOpen, selectedTaskId, foldedForks]);
+    };
+    return [
+      ...[...sections.pinned, ...sections.recent].flatMap(folderNav),
+      ...(sections.older.length > 0 ? [olderNavId] : []),
+      ...(olderOpen ? sections.older.flatMap(folderNav) : []),
+    ];
+  }, [mode, flat, sections, olderOpen, searching, limits, isOpen, selectedTaskId, foldedForks]);
   const selectedNav = selectedTaskId === null ? "" : `task:${selectedTaskId}`;
   const tabStopId = navIds.includes(tabStop) ? tabStop : navIds.includes(selectedNav) ? selectedNav : (navIds[0] ?? "");
   const visibleTaskKey = useMemo(
@@ -435,7 +462,9 @@ export function Sidebar() {
           {listed && (
             <HistorySection
               mode={mode}
-              folders={folders}
+              sections={sections}
+              olderOpen={olderOpen}
+              onToggleOlder={setOlderOpen}
               flat={flat}
               searching={searching}
               isOpen={isOpen}
@@ -453,7 +482,7 @@ export function Sidebar() {
                 }))
               }
               onNewTask={(folder) => void startDraftInFolder(folder, t)}
-              onOpenProjectMenu={openProjectMenu}
+              onOpenFolderMenu={openFolderMenu}
               onMoveFolder={onMoveFolder}
             />
           )}

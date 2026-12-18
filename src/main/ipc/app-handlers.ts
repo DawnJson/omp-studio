@@ -16,7 +16,7 @@ import {
   getShellState,
   parseConversationWidth,
   parseActiveTab,
-  parseFolderOrder,
+  parseFolderKeys,
   parseOpenTabs,
   parseSidebarFilesShare,
   parseTaskColors,
@@ -127,7 +127,12 @@ export const appHandlers: HandlerGroup<
       ...(record["conversationWidth"] !== undefined && {
         conversationWidth: parseConversationWidth(record["conversationWidth"]),
       }),
-      ...(record["folderOrder"] !== undefined && { folderOrder: parseFolderOrder(record["folderOrder"]) }),
+      ...(record["folderOrder"] !== undefined && {
+        folderOrder: parseFolderKeys(record["folderOrder"], "folderOrder"),
+      }),
+      ...(record["pinnedFolders"] !== undefined && {
+        pinnedFolders: parseFolderKeys(record["pinnedFolders"], "pinnedFolders"),
+      }),
       ...(record["sidebarFilesOpen"] !== undefined && {
         sidebarFilesOpen: parseBoolean(record["sidebarFilesOpen"], "sidebarFilesOpen"),
       }),

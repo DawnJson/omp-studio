@@ -153,6 +153,7 @@ async function stubMain(app: Awaited<ReturnType<typeof launchApp>>["app"], local
         terminalHeight: 280,
         conversationWidth: null,
         folderOrder: [],
+        pinnedFolders: [],
       };
       stub("getShellState", () => shell);
       stub("ensureSessionProject", () => ({ id: "pn", path: "E:\\其他 目录\\notes", name: "notes", hidden: false }));
@@ -540,10 +541,23 @@ test("文件夹顺序：拖动换位置，Alt+↑/↓ 移一格；任务跑完�
     await expect(history.getByRole("region", { name: "api server" }).getByTestId("task-row").first()).toBeVisible();
     expect(await labels()).toEqual([first, second, "api server"]);
 
-    // 顺序存在主进程那边：重新加载后还是这样。
+    // 右键置顶：排到最上面，头上有图钉，下面一条分隔线；中间的顺序不变。
+    await head(second!).click({ button: "right" });
+    await page.getByTestId("sidebar-folder-pin").click();
+    await expect.poll(labels).toEqual([second, first, "api server"]);
+    await expect(history.getByRole("region", { name: second! }).getByTestId("sidebar-folder-pinned")).toBeVisible();
+    await expect(history.locator(".sb-folder-sep")).toHaveCount(1);
+
+    // 顺序和置顶存在主进程那边：重新加载后还是这样。
     await page.reload();
     await expect(folders).toHaveCount(3);
+    await expect.poll(labels).toEqual([second, first, "api server"]);
+
+    // 取消置顶：回到中间原来的位置。
+    await head(second!).click({ button: "right" });
+    await page.getByTestId("sidebar-folder-pin").click();
     await expect.poll(labels).toEqual([first, second, "api server"]);
+    await expect(history.getByTestId("sidebar-folder-pinned")).toHaveCount(0);
   } finally {
     await launched.close();
     await rm(agentDir, { recursive: true, force: true });

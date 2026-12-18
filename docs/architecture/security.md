@@ -25,7 +25,7 @@ omp 把回答里单独一行的 `<iframe src>` 发成 TSP `web` 节点（[tsp-mi
 
 - 网页（http/https）放在应用页面的 iframe 里（`features/tsp/nodes/web.tsx`）：`sandbox="allow-scripts allow-same-origin allow-forms"`，不给 `allow-top-navigation` / `allow-popups`；`referrerpolicy="no-referrer"`，`allow=""`。网页跑在它自己的源上，和 `app://studio` 不同源，碰不到应用页面；拿不到 preload，权限请求一律拒绝（`security.ts` 只放行主框架）。和应用页面共用默认会话，网页的 Cookie 存在应用的会话里（应用页面自己不用 http Cookie）。
 - 导航（`guardFrames`）：停在网页上的框架只能去别的 http/https 网页，换成 `file:`、`studio-preview:`、`app:` 等一律拦；刚建的框架（空、`about:blank`）只能载入网页、预览网页或空白页。改顶层页面被 sandbox 拒绝（抛错），主窗口的 `will-navigate` 也拦。
-- 本地文件（`file://`）不直接载入：和回答里的本地图片一样经主进程 `readPreviewFile` 读（只读任务目录和已加入的工作区，有大小上限），是 HTML 才登记成 `studio-preview://`（上面「文件预览的网页」的同一套源、CSP、sandbox），脚本要用户点了之后才放行；读不到就只画静态卡片。
+- 本地文件（`file://`）不直接载入：和回答里的本地图片一样经主进程 `readPreviewFile` 读（只读任务目录和已加入的工作区，有大小上限），是 HTML 才登记成 `studio-preview://`（上面「文件预览的网页」的同一套源、CSP、sandbox），脚本要用户点了之后才放行；读不到就只画静态卡片。工作区外的本地网页：用户点了卡片才经 `readLinkedPreviewFile` 读那一个文件（同「文件链接直接预览」，file-preview.md），之后同上。卡片上的 `Open in browser` 对本地网页调 `openLinkedHtml`：主进程只认解析符号链接后的本机 `.html` / `.htm` 普通文件，交给 `shell.openPath`（系统默认浏览器），别的类型一律拒绝，免得借它让系统打开任意文件（所有者要求，2026-12-18；file-preview.md「预览工具栏不提供目录外文件的系统默认打开」只管预览工具栏，不管这里）。
 - 焦点在网页里时按键到不了应用页面：主进程 `relayFrameEscape` 在 `before-input-event` 看见焦点在子框架里的 Esc 时发 `frameEscape`，渲染进程据此让网页退回不可交互的状态；不拦这个键。
 - e2e `tsp-web.e2e.ts` 守着：网页里没有 `studio` / `require` / `process`，改顶层页面抛错、应用页面不动，导航到 `studio-preview:`、`file:` 被拦，点链接去别的网页照常走。
 

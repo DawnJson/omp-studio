@@ -5,7 +5,9 @@
 //     allow-popups。框架里只能导航到别的网页（主进程 window/web-frames.ts 的 guardFrames）；拿不到 preload，权限一律拒绝。
 //   - 本地文件（file://）：不直接载入 file://。和回答里的本地图片一样经主进程 readPreviewFile 读（只读任务目录和已加入的工作区，
 //     有大小上限），是网页才登记成 studio-preview://<token>/（文件预览同一条路，响应头 CSP 不许联网）；脚本在点了之后才放行
-//     （和预览里勾"运行脚本"一样是用户的明确动作）。读不到、不是网页就只画静态卡片。
+//     （和预览里勾"运行脚本"一样是用户的明确动作）。工作区外的文件不自动读：画一张紧凑的卡片（不占 w / h 给的框），
+//     点卡片才经 readLinkedPreviewFile 读这一个文件（和点文件链接预览同一条路），读到网页就在原地载入并进入交互。
+//   - 卡片右边的按钮：网页用系统浏览器打开；本地网页一个在右侧预览打开、一个用系统浏览器打开（openLinkedHtml，所有者要求，2026-12-18）。
 //   - 不交互时盖一层透明的接点击层，指针事件到不了网页；点了拿焦点（iframe.focus()），按键进网页。离开：焦点在网页里按 Esc
 //     （按键到不了应用页面，主进程 relayFrameEscape 转来 frameEscape）、或在网页外按下指针。
 //   - 闲下来 = 滚出视口：卸掉 iframe，换成静态卡片（标题、地址、在浏览器 / 预览里打开）。不截真实画面：截图要主进程 capturePage
@@ -46,19 +48,34 @@ function sourceOf(url: string): Source {
   return { kind: "file", path: /^\/[A-Za-z]:/.test(path) ? path.slice(1) : path };
 }
 
-/** 本地网页：经主进程读、登记成 studio-preview 地址；不是网页、读不到时为 null。卸载或换文件时放手。 */
-function useLocalPage(taskId: NodeProps["ctx"]["taskId"], path: string | null): string | null {
-  const [token, setToken] = useState<string | null>(null);
+/** 本地网页的状态：读着、登记好了（token）、读不到（工作区外没点过、不是网页、不存在）。 */
+type LocalPage = { state: "loading" } | { state: "ready"; token: string } | { state: "blocked" };
+
+/**
+ * 本地网页：经主进程读、登记成 studio-preview 地址。linked = 用户点过卡片，改用 readLinkedPreviewFile（工作区外的单个文件也读）；
+ * 没点过时工作区外的文件读不到是预期的，不报错。卸载或换文件时放手。
+ */
+function useLocalPage(taskId: NodeProps["ctx"]["taskId"], path: string | null, linked: boolean): LocalPage {
+  const [page, setPage] = useState<LocalPage>({ state: "loading" });
   useEffect(() => {
-    setToken(null);
+    setPage({ state: "loading" });
     if (path === null) return undefined;
     let gone = false;
-    const registered = window.studio
-      .readPreviewFile({ kind: "task", taskId }, path)
-      .then((file) => (file.kind === "html" ? window.studio.registerHtmlPreview(file.text ?? "") : null));
-    registered.then((value) => {
-      if (!gone) setToken(value);
-    }, reportErrorNow);
+    const read = linked
+      ? window.studio.readLinkedPreviewFile(taskId, path)
+      : window.studio.readPreviewFile({ kind: "task", taskId }, path).catch(() => null);
+    const registered = read.then((file) =>
+      file?.kind === "html" ? window.studio.registerHtmlPreview(file.text ?? "") : null,
+    );
+    registered.then(
+      (value) => {
+        if (!gone) setPage(value === null ? { state: "blocked" } : { state: "ready", token: value });
+      },
+      (error: unknown) => {
+        if (!gone) setPage({ state: "blocked" });
+        reportErrorNow(error);
+      },
+    );
     return () => {
       gone = true;
       void registered
@@ -68,8 +85,8 @@ function useLocalPage(taskId: NodeProps["ctx"]["taskId"], path: string | null): 
         )
         .catch(reportErrorNow);
     };
-  }, [taskId, path]);
-  return token;
+  }, [taskId, path, linked]);
+  return page;
 }
 
 export function Web(props: NodeProps) {
@@ -78,8 +95,12 @@ export function Web(props: NodeProps) {
   const url = typeof p.url === "string" ? p.url : "";
   const title = typeof p.title === "string" && p.title.trim() !== "" ? p.title.trim() : url;
   const source = sourceOf(url);
-  const localToken = useLocalPage(ctx.taskId, source?.kind === "file" ? source.path : null);
-  const src = source?.kind === "web" ? source.url : localToken === null ? null : previewUrl(localToken);
+  /** 用户点过工作区外的本地网页：改用链接预览的读法，读到后直接进入交互。 */
+  const [linked, setLinked] = useState(false);
+  const local = useLocalPage(ctx.taskId, source?.kind === "file" ? source.path : null, linked);
+  const src = source?.kind === "web" ? source.url : local.state === "ready" ? previewUrl(local.token) : null;
+  /** 载入不了（工作区外没点过、不是网页、不是能载入的地址）：只画一行紧凑的卡片。 */
+  const blocked = source === null || (source.kind === "file" && local.state === "blocked");
 
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -126,15 +147,32 @@ export function Web(props: NodeProps) {
     if (mode === "focused") frame.current?.focus();
   }, [mode, scripts]);
 
-  const enter = (): void => {
-    if (src === null) return;
+  // 点过卡片、本地网页读到了：直接进入交互（不用再点一次）。
+  useEffect(() => {
+    if (!linked || src === null) return;
     setScripts(true);
     setMode("focused");
+  }, [linked, src]);
+
+  const enter = (): void => {
+    if (src === null) {
+      if (source?.kind === "file" && !linked) setLinked(true);
+      return;
+    }
+    setScripts(true);
+    setMode("focused");
+  };
+  const openInBrowser = (): void => {
+    if (source?.kind === "file")
+      window.studio.openLinkedHtml(ctx.taskId, source.path).catch((error: unknown) => reportErrorNow(error));
+    else openHref(url, ctx);
   };
 
   const width = cssLength(p.w);
   const height = cssLength(p.h);
-  const box: CSSProperties = { width: width ?? "100%", ...(height ? { height } : { aspectRatio: "16 / 10" }) };
+  const box: CSSProperties = blocked
+    ? { width: width ?? "100%" }
+    : { width: width ?? "100%", ...(height ? { height } : { aspectRatio: "16 / 10" }) };
   const dom = nodeDomProps(props, "tsp-web", { pointer: false, noTitle: true, style: box });
 
   return (
@@ -171,18 +209,36 @@ export function Web(props: NodeProps) {
             <span className="tsp-web-title">{title}</span>
             {title !== url && <span className="tsp-web-url">{url}</span>}
           </div>
-          <button
-            type="button"
-            className="tsp-web-open"
-            aria-label={labels.webOpen(url)}
-            title={labels.webOpen(url)}
-            onClick={(event) => {
-              event.stopPropagation();
-              openHref(url, ctx);
-            }}
-          >
-            <TspIcon name="open" />
-          </button>
+          {source?.kind === "file" && (
+            <button
+              type="button"
+              className="tsp-web-open"
+              aria-label={labels.mediaOpen(source.path)}
+              title={labels.mediaOpen(source.path)}
+              data-testid="tsp-web-preview"
+              onClick={(event) => {
+                event.stopPropagation();
+                openHref(url, ctx);
+              }}
+            >
+              <TspIcon name="eye" />
+            </button>
+          )}
+          {source !== null && (
+            <button
+              type="button"
+              className="tsp-web-open"
+              aria-label={labels.webOpenBrowser}
+              title={labels.webOpenBrowser}
+              data-testid="tsp-web-browser"
+              onClick={(event) => {
+                event.stopPropagation();
+                openInBrowser();
+              }}
+            >
+              <TspIcon name="open" />
+            </button>
+          )}
         </div>
       )}
     </div>
