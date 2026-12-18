@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.6] - 2026-12-17
+
 ### Added
 
 - Local web pages embedded in answers have an "Open in browser" button; pages outside the task folder open in place with one click on the card, which no longer leaves a large blank box.
