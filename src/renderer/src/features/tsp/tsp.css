@@ -468,6 +468,10 @@
 .tsp-hidden {
   display: none !important;
 }
+/* 布局过渡容器（layout-transition.ts）：淡出的残影绝对定位在它里面。 */
+[data-transition="layout"] {
+  position: relative;
+}
 .tsp-act {
   cursor: pointer;
 }

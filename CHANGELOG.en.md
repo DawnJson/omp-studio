@@ -10,6 +10,15 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- In question cards, opening and folding questions, and approval cards appearing or going away, now glide and fade into place instead of jumping (still instant with "Reduce motion" on).
+
+### Fixed
+
+- Swipe-card questions (right = yes, left = no) no longer lay the next card and the yes / no / skip labels out flat: the cards stack, and you can drag a card left or right to answer or up to skip, with the matching stamp shown while dragging.
+- With the bundled omp 19.8, the tool approval card has its frame back and shows the Deny / Approve buttons again (before, the only choice was "Approve for this session", so a single call could not be approved on its own); Ctrl+Enter in the input box approves again, and slash commands are held back while an approval is waiting.
+
 ## [0.15.6] - 2026-12-17
 
 ### Added

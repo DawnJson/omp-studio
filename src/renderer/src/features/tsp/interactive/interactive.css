@@ -1737,7 +1737,8 @@
 /* 门有外框（和输入框同宽同轴：dock 已经和输入框同宽），圆角与轻阴影与下方输入框成套 */
 .tsp-col[data-role="omp.editor.ask"],
 .tsp-col[data-role="omp.ask.card"],
-.tsp-col[data-role="omp.editor.ask.approval"] {
+.tsp-col[data-role="omp.editor.ask.approval"],
+.tsp-col[data-role="omp.approval"] {
   padding: var(--space-3) var(--space-4);
   background: var(--bg-raised);
   border: 1px solid var(--border);
@@ -1751,8 +1752,15 @@
 /* 底栏 Hide / Note / Skip / Next / Submit：ui 的 sm 按钮，按钮里尾随快捷键小字；按钮靠右，Hide 在最左（omp 的 spacer 撑开）。 */
 .tsp-col[data-role="omp.editor.ask"] [data-role="omp.actions"],
 .tsp-col[data-role="omp.ask.card"] [data-role="omp.actions"],
-.tsp-col[data-role="omp.editor.ask.approval"] [data-role="omp.actions"] {
+.tsp-col[data-role="omp.editor.ask.approval"] [data-role="omp.actions"],
+.tsp-col[data-role="omp.approval"] [data-role="omp.actions"] {
   gap: var(--space-2);
+}
+/* omp 19.8.2 的审批门（omp.approval）：标题行是工具图标 + 工具名，同 18 的标题用正文色加粗；底栏 Deny / Approve 是批准一次和拒绝的
+   唯一入口（选项里只剩"本会话都批准"这类授权），照画。 */
+.tsp-col[data-role="omp.approval"] [data-role="omp.approval.title"] {
+  font-weight: var(--fw-strong);
+  color: var(--text);
 }
 
 /* 审批卡的顺序是 标题 / 命令 / 选项 / 底栏（Details、Deny、Approve）。Deny / Approve 和选项重复，不画（gate.ts
@@ -1778,4 +1786,121 @@
 .tsp-col[data-role="omp.editor.ask.approval"] > [data-role="omp.actions"] {
   grid-row: 1;
   grid-column: 2;
+}
+
+/* ask 表单里的 <booldeck>（omp 19.8.2 的 omp.swipe.*）：一叠卡片。deck 里依次是 下一张（omp.swipe.next，垫在下面只露边）、
+   当前这张（omp.swipe.card，带 actions.swipe：左 = 否、右 = 是、上 = 跳过，拖动见 tsp/swipe-actions.ts）、刚用按钮答掉的那张
+   （omp.swipe.gone，tone 是答案，朝答案那边飞走）。三张叠在同一格里，格高取最高的一张。 */
+.tsp-col[data-role="omp.swipe.deck"] {
+  position: relative;
+  display: grid;
+  padding-bottom: var(--space-2);
+}
+.tsp-col[data-role="omp.swipe.deck"] > * {
+  grid-area: 1 / 1;
+}
+.tsp-col:is([data-role="omp.swipe.card"], [data-role="omp.swipe.next"], [data-role="omp.swipe.gone"]) {
+  position: relative;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-composer);
+}
+.tsp-col[data-role="omp.swipe.next"] {
+  transform: translateY(var(--space-2)) scale(0.96);
+  pointer-events: none;
+}
+.tsp-col[data-role="omp.swipe.next"] > * {
+  visibility: hidden;
+}
+.tsp-col[data-role="omp.swipe.gone"] {
+  position: absolute;
+  inset: 0 0 var(--space-2);
+  overflow: hidden;
+  pointer-events: none;
+  animation: tsp-swipe-gone-up var(--dur-slow) var(--ease-in) forwards;
+}
+.tsp-col[data-role="omp.swipe.gone"][data-tone="success"] {
+  animation-name: tsp-swipe-gone-right;
+}
+.tsp-col[data-role="omp.swipe.gone"][data-tone="error"] {
+  animation-name: tsp-swipe-gone-left;
+}
+@keyframes tsp-swipe-gone-right {
+  to {
+    transform: translateX(110%) rotate(12deg);
+    opacity: 0;
+  }
+}
+@keyframes tsp-swipe-gone-left {
+  to {
+    transform: translateX(-110%) rotate(-12deg);
+    opacity: 0;
+  }
+}
+@keyframes tsp-swipe-gone-up {
+  to {
+    transform: translateY(-60%);
+    opacity: 0;
+  }
+}
+.tsp-swipe {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.tsp-swipe[data-swiping] {
+  z-index: 1;
+}
+.tsp-swipe[data-swiping="drag"] {
+  cursor: grabbing;
+}
+.tsp-col[data-role="omp.swipe.card"] [data-role="omp.swipe.title"] {
+  font-weight: var(--fw-strong);
+}
+/* 戳记（是 / 否 / 跳过）：平时不显示；拖向哪边显示那边的，越接近扔出去越清楚（--swipe-p）；飞走的那张显示它的答案。 */
+.tsp-text[data-role="omp.swipe.stamp"] {
+  position: absolute;
+  top: var(--space-3);
+  padding: 0 var(--space-2);
+  color: var(--tsp-tc);
+  background: var(--bg-raised);
+  border: 2px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-weight: var(--fw-strong);
+  opacity: 0;
+  pointer-events: none;
+}
+.tsp-text[data-role="omp.swipe.stamp"][data-tone="success"] {
+  left: var(--space-3);
+  transform: rotate(-10deg);
+}
+.tsp-text[data-role="omp.swipe.stamp"][data-tone="error"] {
+  right: var(--space-3);
+  transform: rotate(10deg);
+}
+.tsp-text[data-role="omp.swipe.stamp"][data-tone="muted"] {
+  left: 50%;
+  transform: translateX(-50%);
+}
+:is(
+  [data-swipe="right"] > [data-role="omp.swipe.stamp"][data-tone="success"],
+  [data-swipe="left"] > [data-role="omp.swipe.stamp"][data-tone="error"],
+  [data-swipe="up"] > [data-role="omp.swipe.stamp"][data-tone="muted"]
+) {
+  opacity: var(--swipe-p, 0);
+}
+[data-role="omp.swipe.gone"][data-tone="success"] > [data-role="omp.swipe.stamp"][data-tone="success"],
+[data-role="omp.swipe.gone"][data-tone="error"] > [data-role="omp.swipe.stamp"][data-tone="error"],
+[data-role="omp.swipe.gone"][data-tone="muted"] > [data-role="omp.swipe.stamp"][data-tone="muted"] {
+  opacity: 1;
+}
+[data-role="omp.swipe.pips"] {
+  font-size: var(--fs-xs);
+}
+[data-role="omp.swipe.buttons"],
+[data-role="omp.swipe.done"] {
+  justify-content: center;
 }

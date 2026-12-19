@@ -53,6 +53,7 @@ import { useTaskCommands } from "./use-task-commands.ts";
 import { clearFirstPrompt, useFirstPrompt } from "./first-prompt-store.ts";
 import { refreshSessionExtras } from "./session-extras-store.ts";
 import { refreshFigures } from "./figure-source-store.ts";
+import { watchLayoutTransitions } from "./layout-transition.ts";
 import "./tsp.css";
 
 // ───────── 列数 ─────────
@@ -405,6 +406,8 @@ export const TspView = memo(function TspView({ taskId, parked }: { taskId: TaskI
   const status = useTaskValue(taskId, (task) => task?.status);
   const endedAt = useEndedAt(status === "error" || status === "stopped");
   useEffect(() => ensureTspDocument(taskId), [taskId]);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => watchLayoutTransitions(root.current!), []);
   useForwardOmpKeys(taskId, parked);
   useTaskCommands(taskId, parked);
   // 任务出错 / 退出：首发的文字不再等 omp 回显。
@@ -428,6 +431,7 @@ export const TspView = memo(function TspView({ taskId, parked }: { taskId: TaskI
   const inlineKey = inline === undefined || inline.id === firstInline?.id ? "first" : inline.id;
   return (
     <div
+      ref={root}
       className="tsp-view"
       data-testid="tsp-view"
       data-text-scale="chat"

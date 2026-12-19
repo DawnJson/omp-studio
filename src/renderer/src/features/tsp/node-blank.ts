@@ -21,14 +21,14 @@ export const RECAP_ROLE = "omp.recap";
 // omp 的 HUD（`omp.hud` 作业 / 子代理胶囊、`omp.hud.activity` 运行状态行 + 待办药丸，HIDDEN_HUD_ROLES）不画：输入框上方是 studio 自己的 ComposerTop（composer/ComposerTop.tsx，药丸 + 状态行 + 待办板），数据同源（shared/tsp/{working,jobs,agent-hub,todos}.ts）。
 // omp 错误卡的"Retry F5"和 dock 里的错误横幅（isOmpErrorDuplicate；横幅只在有错误卡时不画）也不画：错误文字以卡片为准，重试只留 studio 的按钮（session-info/RetryButton.tsx）；F5 照常转发。
 // omp 的旁路提问弹窗和便签（role omp.overlay.btwHistory、omp 19 起 main 里的 omp.btw.note*，isBtwHiddenNode）也不画：旁路提问是 studio 的 BtwPanel（features/btw），数据同源（shared/tsp/btw.ts）。
-// 审批卡底栏的 Deny / Approve 按钮（isApprovalDuplicateButton）不画：和选项列表重复；批准键 Ctrl+Enter 在输入框占位符里说明。
+// 18 的审批卡底栏的 Deny / Approve 按钮（isApprovalDuplicateButton）不画：和选项列表重复；批准键 Ctrl+Enter 在输入框占位符里说明。
 
-/** 只看记录就知道 studio 不画的节点（TspNode 直接返回 null）。 */
-export function neverDrawn(node: DocNode): boolean {
+/** 只看记录（和审批按钮的祖先）就知道 studio 不画的节点（TspNode 直接返回 null）；`peek` 按 id 取同一 surface 的节点。 */
+export function neverDrawn(node: DocNode, peek: (id: string) => DocNode | null): boolean {
   const role = node.p["role"];
   if (role === OMP_COMPOSER_ROLE || role === OMP_WELCOME_ROLE || role === TODO_HUD_ROLE) return true;
   if (typeof role === "string" && HIDDEN_HUD_ROLES.has(role)) return true;
-  return isBtwHiddenNode(node) || isOmpErrorDuplicate(node, false) || isApprovalDuplicateButton(node);
+  return isBtwHiddenNode(node) || isOmpErrorDuplicate(node, false) || isApprovalDuplicateButton(node, peek);
 }
 
 /** 画不画还要看对话整体的两个节点：错误横幅（有没有收尾的错误卡）和回顾行（是不是最新的一条）；用到时才读。 */
@@ -46,7 +46,7 @@ export function dependsOnRoles(node: DocNode | null): boolean {
 
 /** 这个节点会不会画出 DOM 元素（对应 TspNode / RecapRow / ErrorBanner 里返回 null 的几处）。 */
 function draws(node: DocNode, env: DrawEnv): boolean {
-  if (neverDrawn(node)) return false;
+  if (neverDrawn(node, env.peek)) return false;
   if (node.p["role"] === ERROR_BANNER_ROLE && isOmpErrorDuplicate(node, env.hasErrorCard)) return false;
   if (node.k === "row" && node.p["role"] === RECAP_ROLE && env.latestRecap !== node.id) return false;
   return true;

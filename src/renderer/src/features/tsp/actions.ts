@@ -1,7 +1,7 @@
 // 节点上的指针动作（规范 Elements `actions`）：click / dblclick / menu / outside 里写的动作名怎么执行。
 //   终端自己做：toggle（翻折叠）、copy（复制文字并提示）、open（打开 href）、zoom（放大图片）、select / activate（发同名事件）；
 //   其它名字原样发 `action` 事件（{ev:"action", sf, id, act, mods?}）交给 omp。`outside` 见 outside-actions.ts。
-import type { MouseEvent } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 import { createT } from "../../../../shared/i18n/index.ts";
 import type { DocNode } from "../../../../shared/tsp/document.ts";
 import { answerNodeIds } from "../../../../shared/tsp/last-answer.ts";
@@ -19,6 +19,7 @@ import { peekTspDocument, peekTspNode } from "./tsp-store.ts";
 import { showTspMenu, type TspMenuEntry } from "./menu-store.ts";
 import { contextEntries } from "./nodes/menu-model.ts";
 import { watchOutside } from "./outside-actions.ts";
+import { startSwipe, swipeActions } from "./swipe-actions.ts";
 import { isRecord } from "../../../../shared/type-guards.ts";
 import { splitPosition, type FileRef } from "../../../../shared/ui/file-ref.ts";
 
@@ -32,7 +33,9 @@ export interface ActionHandlers {
   onClick?: (event: MouseEvent) => void;
   onDoubleClick?: (event: MouseEvent) => void;
   onContextMenu?: (event: MouseEvent) => void;
-  /** 有 click / dblclick 动作时带 `tsp-act`（指针光标）。 */
+  /** `actions.swipe`：按下开始拖（swipe-actions.ts）。 */
+  onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
+  /** 有 click / dblclick 动作时带 `tsp-act`（指针光标）；有 swipe 动作时带 `tsp-swipe`。 */
   className?: string;
   title?: string;
 }
@@ -233,6 +236,11 @@ export function nodeActionHandlers(node: DocNode, ctx: TspContext, own?: OwnActi
     };
   }
   if (typeof click === "string" || typeof dblclick === "string") handlers.className = "tsp-act";
+  const sides = swipeActions(actions);
+  if (sides !== null) {
+    handlers.onPointerDown = (event) => startSwipe(event, sides, (act) => runAction(act, node, ctx, own));
+    handlers.className = handlers.className === undefined ? "tsp-swipe" : `${handlers.className} tsp-swipe`;
+  }
   if (node.p.role === TURN_COPY_ROLE && typeof click === "string") {
     handlers.onContextMenu = (event) => showAnswerCopyMenu(event, ctx, () => runAction(click, node, ctx, own));
   }

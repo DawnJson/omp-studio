@@ -3,7 +3,7 @@ import { memo, type ComponentType } from "react";
 import type { NodeProps, TspContext } from "./node-props.ts";
 import { nodeRegistry } from "./registry.ts";
 import { TextFallback } from "./nodes/fallback.tsx";
-import { useHasTrailingErrorCard, useTspNode } from "./tsp-store.ts";
+import { peekTspNode, useHasTrailingErrorCard, useTspNode } from "./tsp-store.ts";
 import { neverDrawn } from "./node-blank.ts";
 import { ERROR_BANNER_ROLE, isOmpErrorDuplicate } from "../../../../shared/tsp/error-turn.ts";
 
@@ -12,7 +12,7 @@ import { ERROR_BANNER_ROLE, isOmpErrorDuplicate } from "../../../../shared/tsp/e
 
 export const TspNode = memo(function TspNode({ id, ctx }: { id: string; ctx: TspContext }) {
   const node = useTspNode(ctx.taskId, ctx.sf, id);
-  if (node === null || neverDrawn(node)) return null;
+  if (node === null || neverDrawn(node, (other) => peekTspNode(ctx.taskId, ctx.sf, other))) return null;
   const nodeRole = node.p["role"];
   const Component = nodeRegistry()[node.k] ?? TextFallback;
   // 错误横幅只在有错误卡时才不画：只有它订阅"有没有错误卡"，别的节点不多订阅。

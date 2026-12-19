@@ -545,6 +545,64 @@ test("悬停提示只出自绘的:指到回答用量行里的复制 / 分叉图�
   }
 });
 
+test('审批(omp 19.8.2 录制,omp.approval):任务是等你确认;Deny / Approve 按钮照画(选项里只有"本会话都批准");Ctrl+Enter 批准', async () => {
+  test.setTimeout(90_000);
+  const { launched, received, cleanup } = await start("approval-19");
+  try {
+    const { page } = launched;
+    // dock/composer 是布局过渡容器（transition: layout），审批卡外层带 motionKey "dialog"：出现时淡入。
+    await page.evaluate(`(() => {
+      window.__motion = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        const key = this.getAttribute("data-motion-key");
+        if (key !== null) window.__motion.push(key + ":" + Object.keys(frames[0] ?? {}).sort().join(","));
+        return animate.call(this, frames, options);
+      };
+    })()`);
+    await sendFirst(page, "Run echo gate-test with bash.");
+    const gate = role(page, "omp.approval");
+    await expect(gate).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(`window.__motion`)).toContain("dialog:opacity");
+    await expect(page.getByTestId("task-row").first()).toHaveAttribute("data-status", "needs_you");
+    await expect(gate.locator('[data-id="dock/composer/approval/0/actions/approve"]')).toBeVisible();
+    await expect(gate.locator('[data-id="dock/composer/approval/0/actions/deny"]')).toBeVisible();
+    await expect(gate.locator('[data-role="omp.approval.choice"]')).toHaveCount(1);
+    const input = page.getByTestId("composer-input");
+    await expect(input).toHaveAttribute("placeholder", /Ctrl\+Enter/);
+    await input.press("Control+Enter");
+    await expect(gate).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId("task-row").first()).toHaveAttribute("data-status", "idle", { timeout: 30_000 });
+    expect((await received()).filter((event) => event["ev"] === "action")).toEqual([
+      expect.objectContaining({ ev: "action", id: "dock/composer/approval/0/actions/approve", act: "approve" }),
+    ]);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("审批(omp 19.8.2 录制):输入框写的字 Enter = 拒绝并说明理由,send 发到 omp 的输入框,omp 拒绝后接着回答", async () => {
+  test.setTimeout(90_000);
+  const { launched, received, cleanup } = await start("approval-19-deny");
+  try {
+    const { page } = launched;
+    await sendFirst(page, "Run echo gate-test with bash.");
+    const gate = role(page, "omp.approval");
+    await expect(gate).toBeVisible({ timeout: 30_000 });
+    const input = page.getByTestId("composer-input");
+    await input.fill("Do not run it. Reply DONE.");
+    await input.press("Enter");
+    await expect(gate).toHaveCount(0, { timeout: 30_000 });
+    expect((await received()).filter((event) => event["ev"] === "send")).toEqual([
+      expect.objectContaining({ text: "Run echo gate-test with bash." }),
+      expect.objectContaining({ id: "dock/composer/composer/line/input", text: "Do not run it. Reply DONE." }),
+    ]);
+    await expect(page.getByTestId("task-row").first()).toHaveAttribute("data-status", "idle", { timeout: 30_000 });
+  } finally {
+    await cleanup();
+  }
+});
+
 test("审批门出现时焦点不从输入框被抢走：在输入框里打字的时候门到了，焦点和已输入的字都还在，Ctrl+Enter 批准", async () => {
   test.setTimeout(90_000);
   const { launched, received, cleanup } = await start("approval");
@@ -1444,6 +1502,101 @@ test("提问(omp 19.2.1 录制):提问卡在对话区里;点单选项只选中,�
       { ev: "select", sf: "s:1", id: "main/6/body/g1/q1/f1", item: "main/6/body/g1/q1/f1/o1" },
       { ev: "select", sf: "s:1", id: "main/6/body/g1/q1/f1", item: "main/6/body/g1/q1/f1/o0" },
       { ev: "action", sf: "s:1", id: "main/6/body/g2", act: "open:2" },
+      { ev: "action", sf: "s:1", id: "main/6/actions/submit", act: "submit" },
+    ]);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("布局过渡(提问卡的 transition: layout,omp 19.2.1 录制):打开折起的题,带 motionKey 的题滑到新位置;减少动效时不动", async () => {
+  test.setTimeout(120_000);
+  const { launched, cleanup } = await start("ask-19");
+  try {
+    const { page } = launched;
+    const prompt = recordedUserEvents(loadTspFixture("ask-19")).find((entry) => entry.event["ev"] === "send")!.event[
+      "text"
+    ] as string;
+    await sendFirst(page, prompt);
+    const node = (id: string) => page.locator(`[data-testid="tsp-view"] [data-id="${id}"]`);
+    await expect(role(page, "omp.ask.card")).toBeVisible({ timeout: 30_000 });
+    // 记下 FLIP 动画落在哪些 motionKey 上(Element.animate 的调用)。
+    await page.evaluate(`(() => {
+      window.__motion = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        const key = this.getAttribute("data-motion-key");
+        if (key !== null) window.__motion.push(key + ":" + Object.keys(frames[0] ?? {}).sort().join(","));
+        return animate.call(this, frames, options);
+      };
+    })()`);
+    const motion = () => page.evaluate(`window.__motion.splice(0)`) as Promise<string[]>;
+    // 假 omp 按录制的顺序回放:先照录制答第一题。
+    await node("main/6/body/g0/q0/f0/o1").click();
+    await node("main/6/body/g1").click();
+    await expect(node("main/6/body/g1/q1/f1/o0")).toBeVisible();
+    await expect.poll(motion).toEqual(expect.arrayContaining([expect.stringMatching(/^g1:.*transform/)]));
+    // 动画放完,残影都删掉了,带 data-id 的节点只有一份。
+    await expect(page.locator("[data-motion-ghost]")).toHaveCount(0);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await node("main/6/body/g1/q1/f1/o1").click();
+    await node("main/6/body/g1/q1/f1/o0").click();
+    await motion();
+    await node("main/6/body/g2").click();
+    await expect(node("main/6/body/g2/q2/1")).toBeVisible();
+    // 打开的题换了一份节点(g2 出现、g1 收起),这一帧之后不该有任何过渡动画。
+    await expect(node("main/6/body/g1/q1/f1/o0")).toHaveCount(0);
+    expect(await motion()).toEqual([]);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("提问的 <booldeck>(omp 19.8.2 录制,omp.swipe.*):卡片叠在一起,戳记平时不显示;拖不到阈值弹回,往右扔出去发 yes,按钮答完,Submit 交卷", async () => {
+  test.setTimeout(120_000);
+  // 2026-12-19 仓库所有者反馈:下一张和当前这张上下排开,每张下面平铺着"做 / 不做 / Skip"三个戳记。
+  const { launched, received, cleanup } = await start("ask-booldeck");
+  try {
+    const { page } = launched;
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await sendFirst(page, "Ask me which findings to fix.");
+    const deck = "main/6/body/deck";
+    const node = (id: string) => page.locator(`[data-testid="tsp-view"] [data-id="${id}"]`);
+    const current = node(`${deck}/k0`);
+    await expect(current).toBeVisible({ timeout: 30_000 });
+    const opacity = (id: string) =>
+      node(id).evaluate((el) => Number((globalThis as unknown as PageStyle).getComputedStyle(el).opacity));
+    expect(await opacity(`${deck}/k0/yes`)).toBe(0);
+    expect(await opacity(`${deck}/k0/no`)).toBe(0);
+    const box = (await current.boundingBox())!;
+    const next = (await node(`${deck}/k1`).boundingBox())!;
+    expect(Math.abs(next.y - box.y)).toBeLessThan(box.height / 4);
+    await expect(node(`${deck}/k1/copy/k1.0`)).toBeHidden();
+
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 40, cy, { steps: 5 });
+    await page.mouse.up();
+    await expect(current).not.toHaveAttribute("data-swiping");
+    expect((await received()).slice(1)).toEqual([]);
+
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 300, cy, { steps: 10 });
+    expect(await opacity(`${deck}/k0/yes`)).toBe(1);
+    expect(await opacity(`${deck}/k0/no`)).toBe(0);
+    await page.mouse.up();
+    await expect(node(`${deck}/k1`)).toHaveAttribute("data-role", "omp.swipe.card", { timeout: 30_000 });
+    await node("main/6/body/buttons/no").click();
+    await expect(node(`${deck}/done`)).toBeVisible({ timeout: 30_000 });
+    await node("main/6/actions/submit").click();
+    await expect(role(page, "omp.ask.card")).toHaveCount(0, { timeout: 30_000 });
+    expect((await received()).slice(1)).toEqual([
+      { ev: "action", sf: "s:1", id: `${deck}/k0`, act: "yes" },
+      { ev: "action", sf: "s:1", id: "main/6/body/buttons/no", act: "no" },
       { ev: "action", sf: "s:1", id: "main/6/actions/submit", act: "submit" },
     ]);
   } finally {

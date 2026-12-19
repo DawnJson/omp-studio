@@ -20,6 +20,10 @@ export interface NodeDomProps extends HTMLAttributes<HTMLElement> {
   /** text 在来源卡（omp.tool.source）里且含链接：tsp.css 把它排到标题格（Text 节点设置）。 */
   "data-linked"?: "";
   "data-anchor"?: "";
+  /** 规范的布局过渡（layout-transition.ts）：容器、它的时长、后代的身份。 */
+  "data-transition"?: string;
+  "data-transition-ms"?: number;
+  "data-motion-key"?: string;
 }
 
 interface Options {
@@ -77,6 +81,7 @@ export function nodeDomProps({ node, ctx }: NodeProps, base: string, options: Op
   if (pointer && handlers.onClick) props.onClick = handlers.onClick;
   if (pointer && handlers.onDoubleClick) props.onDoubleClick = handlers.onDoubleClick;
   if (pointer && handlers.onContextMenu) props.onContextMenu = handlers.onContextMenu;
+  if (pointer && handlers.onPointerDown) props.onPointerDown = handlers.onPointerDown;
   if (handlers.title !== undefined && !options.noTitle) props.title = handlers.title;
   if (typeof p.role === "string") props["data-role"] = p.role;
   if (typeof p.tone === "string" && TONES.has(p.tone)) props["data-tone"] = p.tone;
@@ -86,5 +91,8 @@ export function nodeDomProps({ node, ctx }: NodeProps, base: string, options: Op
   if (typeof p.grow === "number" && p.grow > 0) props["data-grow"] = "";
   if (options.blank === true) props["data-blank"] = "";
   if (node.parent === "main") props["data-anchor"] = "";
+  if (p.transition === "layout") props["data-transition"] = "layout";
+  if (typeof p.transitionMs === "number") props["data-transition-ms"] = p.transitionMs;
+  if (typeof p.motionKey === "string") props["data-motion-key"] = p.motionKey;
   return props;
 }

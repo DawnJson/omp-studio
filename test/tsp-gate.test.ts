@@ -83,13 +83,13 @@ describe("approval.jsonl：审批期间输入框还在，发消息 = 拒绝并�
         for (const sf of doc.live)
           for (const node of doc.surfaces.get(sf)!.nodes.values()) {
             if (nodeRole(node) === "omp.btn") buttons.add(node.id);
-            if (isApprovalDuplicateButton(node)) ids.add(node.id);
+            if (isApprovalDuplicateButton(node, (id) => doc.surfaces.get(sf)!.nodes.get(id) ?? null)) ids.add(node.id);
           }
       }
       return { hidden: [...ids].sort(), buttons: buttons.size };
     };
     expect(hidden("approval").hidden).toEqual(["t.actions/approve", "t.actions/deny"]);
-    for (const name of ["ask", "ask-multi", "btw"]) {
+    for (const name of ["ask", "ask-multi", "btw", "approval-19"]) {
       const result = hidden(name);
       expect(result.buttons).toBeGreaterThan(0);
       expect(result.hidden).toEqual([]);
@@ -119,11 +119,45 @@ describe("button-approval.jsonl（omp 18.18.6，hello 声明了 button）：门�
       applyMessage(doc, message);
       for (const node of doc.surfaces.get("s:1")!.nodes.values()) {
         if (nodeRole(node) === "omp.btn") kinds.add(node.k);
-        if (isApprovalDuplicateButton(node)) hidden.add(`${node.k} ${node.id}`);
+        if (isApprovalDuplicateButton(node, (id) => doc.surfaces.get("s:1")!.nodes.get(id) ?? null))
+          hidden.add(`${node.k} ${node.id}`);
       }
     }
     expect([...kinds]).toEqual(["button"]);
     expect([...hidden].sort()).toEqual(["button t.actions/approve", "button t.actions/deny"]);
+  });
+});
+
+describe("approval-19.jsonl（omp 19.8.2）：审批门改成 dock 里的 omp.approval，规则照旧", () => {
+  const steps = replay("approval-19");
+  const waiting = steps.filter((step) => step.ask !== null);
+  const input = { kind: "ready", sf: "s:1", id: "dock/composer/composer/line/input" } as const;
+
+  it("门在时是审批（发消息 = 拒绝并说明理由），门前门后是普通的可发送状态", () => {
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const step of waiting) {
+      expect(step.ask).toEqual({ title: "bash", approval: true });
+      expect(step.target).toEqual({ ...input, approval: true });
+    }
+    const first = steps.findIndex((step) => step.ask !== null);
+    const last = steps.findLastIndex((step) => step.ask !== null);
+    expect(steps[first - 1]?.target).toEqual({ ...input, approval: false });
+    expect(steps[last + 1]?.target).toEqual({ ...input, approval: false });
+  });
+
+  it("Deny / Approve 按动作名找得到（Ctrl+Enter 发的 approve 就是录制里的那个），没有 Details", () => {
+    for (const step of waiting) {
+      expect(step.approve).toEqual({ sf: "s:1", id: "dock/composer/approval/0/actions/approve" });
+      expect(step.deny).toEqual({ sf: "s:1", id: "dock/composer/approval/0/actions/deny" });
+      expect(step.details).toBeNull();
+    }
+    const sent = recordedUserEvents(loadTspFixture("approval-19")).map((entry) => entry.event);
+    expect(sent).toContainEqual({
+      ev: "action",
+      sf: "s:1",
+      id: "dock/composer/approval/0/actions/approve",
+      act: "approve",
+    });
   });
 });
 

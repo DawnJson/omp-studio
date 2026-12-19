@@ -2,7 +2,7 @@
 //
 // 依据是 omp 18.12.x 的实测录制（fixtures/tsp/{approval,ask,slash}.jsonl，test/tsp-gate.test.ts 逐帧验证），文档见
 // docs/architecture/tsp-migration.md §10.7「审批门与全屏面板(Agent Hub)时的输入框」：
-// - 审批：审批卡（`omp.editor.ask.approval`）插进 dock、在 composer（`omp.editor`）前面，composer 的编辑器一直是
+// - 审批：审批卡（18 的 `omp.editor.ask.approval`，19.8.2 的 `omp.approval`）插进 dock、在 composer（`omp.editor`）前面，composer 的编辑器一直是
 //   `sendable`。omp 文档（approval-mode.md）：有审批在等时发消息 = 拒绝所有待批的调用并把这条消息当插话，
 //   所以 `send` 事件原样发给 composer 就是"拒绝并说明理由"，和 TUI 里在输入框打字再回车一样。
 // - 提问：18 的提问卡（`omp.editor.ask`）把 composer 整个换掉（`del j`），没有可发的地方。19 的提问卡（`omp.ask.card`）在 main 里，
@@ -14,7 +14,7 @@
 import { isRecord } from "../type-guards.ts";
 import { COMPOSER_ROLE } from "./composer-state.ts";
 import { findNode, liveSurfaces, nodeRole, type DocNode, type TspDocument } from "./document.ts";
-import { deriveTaskStatus } from "./task-status.ts";
+import { APPROVAL_ROLE, deriveTaskStatus, isDockGateRole } from "./task-status.ts";
 
 /** 主进程为"在等用户"合成的门（TaskState.dialogs）的 id：审批和提问分开，输入框按它区分；`tsp-modal` 是 omp 的模态弹窗（`omp.overlay.hook-*` 等，task-status.ts）。 */
 export const TSP_ASK_DIALOG_ID = "tsp-ask";
@@ -29,11 +29,16 @@ export const GATE_ACTION_APPROVE = "approve";
 /**
  * 审批卡底栏的 Deny / Approve 按钮和上面选项列表里的 Approve / Deny 是同一件事，studio 不画这两个按钮（2026-10-22 仓库所有者：
  * "右下角怎么是单独的"）；Details 照画（放到标题那一行）。节点仍在文档里，Ctrl+Enter 批准照样找得到它（findGateButton）。
+ * 只限 18 的门（`omp.editor.ask.approval`，按钮在它的底栏行里）：19.8.2 的 `omp.approval` 选项里只剩"本会话都批准"这类授权，
+ * 批准一次 / 拒绝只有这两个按钮，必须画。`peek` 按 id 取节点（找按钮的祖父节点）。
  */
-export function isApprovalDuplicateButton(node: DocNode): boolean {
+export function isApprovalDuplicateButton(node: DocNode, peek: (id: string) => DocNode | null): boolean {
   if (nodeRole(node) !== BUTTON_ROLE || !isRecord(node.p.actions)) return false;
   const click = node.p.actions.click;
-  return click === GATE_ACTION_APPROVE || click === GATE_ACTION_DENY;
+  if (click !== GATE_ACTION_APPROVE && click !== GATE_ACTION_DENY) return false;
+  const row = node.parent === null ? null : peek(node.parent);
+  const gate = row?.parent == null ? null : peek(row.parent);
+  return gate !== null && nodeRole(gate) === APPROVAL_ROLE;
 }
 
 /**
@@ -139,7 +144,7 @@ export function findMessageTarget(doc: TspDocument): TspMessageTarget {
 export function findGateButton(doc: TspDocument, act: string): { sf: string; id: string } | null {
   for (const surface of liveSurfaces(doc)) {
     if (!surface.nodes.has("dock")) continue;
-    const gate = findNode(surface, (node) => nodeRole(node)?.startsWith("omp.editor.ask") === true, "dock");
+    const gate = findNode(surface, (node) => isDockGateRole(nodeRole(node)), "dock");
     if (!gate) continue;
     const button = findNode(
       surface,
