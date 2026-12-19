@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.7] - 2026-12-18
+
 ### Added
 
 - In question cards, opening and folding questions, and approval cards appearing or going away, now glide and fade into place instead of jumping (still instant with "Reduce motion" on).
