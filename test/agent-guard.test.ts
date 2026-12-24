@@ -23,6 +23,17 @@ describe("bash", () => {
     "sed -i s/a/b/ $HOME/.omp/agent/config.yml",
     `echo x > ${home.replaceAll("\\", "/")}/.omp/agent/models.yml`,
     `Remove-Item "${path.join(localAppData, "Programs", "omp-studio")}" -Recurse`,
+    'powershell -NoProfile -Command "Get-Process | Where-Object { $_.Path }"',
+    "cat ~/.omp/agent/.env",
+    "sqlite3 $HOME/.omp/agent/agent.db .dump",
+    `rm "${path.join(localAppData, "Tern", "omp", "bin", "omp.exe")}"`,
+    "npm install -g npm@latest",
+    "winget upgrade OpenJS.NodeJS",
+    "tern web serve --port 1",
+    "gh pr create -R can1357/oh-my-pi --title x",
+    "npm run release -- 0.15.8",
+    "git push origin v0.15.8",
+    "gh release create v0.15.8",
   ])("拦下 %s", (command) => {
     expect(bash(command)).not.toBeNull();
   });
@@ -41,6 +52,14 @@ describe("bash", () => {
     "ls ~/.omp/extensions > /dev/null 2>&1",
     "ls .omp/extensions && rm .omp/extensions/old.ts",
     "taskkill //PID 1234 //F",
+    `powershell -NoProfile -Command 'Get-Process | Where-Object { $_.Path -like "x*" }'`,
+    "cat .env.example; PI_CODING_AGENT_DIR=/tmp/a omp --version",
+    "npm install --no-audit",
+    "gh pr create --title x",
+    "npm run release -- 0.15.8 --dry-run",
+    "STUDIO_RELEASE_APPROVED=1 npm run release -- 0.15.8",
+    "(unset GITHUB_TOKEN; STUDIO_RELEASE_APPROVED=1 git push origin v0.15.8)",
+    "gh release view v0.15.8",
   ])("放行 %s", (command) => {
     expect(bash(command)).toBeNull();
   });
@@ -74,6 +93,13 @@ describe("write / edit", () => {
     expect(
       guardToolCall("edit", { input: "@@:open .omp/extensions/check-gate.ts\n@@:find\na\n@@:rep\nb" }, main),
     ).toBeNull();
+  });
+
+  test("生成的文件不手改；真实 ~/.omp 的凭据不读", () => {
+    expect(guardToolCall("write", { path: "src/shared/tsp/tsp.generated.ts", content: "x" }, main)).not.toBeNull();
+    expect(guardToolCall("read", { path: "~/.omp/agent/agent.db" }, main)).not.toBeNull();
+    expect(guardToolCall("read", { path: "~/.omp/agent/config.yml" }, main)).toBeNull();
+    expect(guardToolCall("read", { path: ".env.example" }, main)).toBeNull();
   });
 
   test(".ps1 有非 ASCII 字符时要带 BOM", () => {

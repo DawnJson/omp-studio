@@ -23,10 +23,15 @@ const MUTATING =
 
 const normalize = (value: string) => value.replaceAll("\\", "/").toLowerCase();
 
-/** 所有者机器上不能写的目录：和终端版共用的 ~/.omp、装好的 omp-studio。 */
+/** 所有者机器上不能写的目录：和终端版共用的 ~/.omp、装好的 omp-studio、Tern（连同它管的 omp）。 */
 function protectedRoots(ctx: GuardContext): string[] {
   const roots = [path.join(ctx.home, ".omp")];
-  if (ctx.localAppData) roots.push(path.join(ctx.localAppData, "Programs", "omp-studio"));
+  if (ctx.localAppData)
+    roots.push(
+      path.join(ctx.localAppData, "Programs", "omp-studio"),
+      path.join(ctx.localAppData, "Programs", "Tern"),
+      path.join(ctx.localAppData, "Tern"),
+    );
   return roots.map((root) => normalize(path.resolve(root)));
 }
 
@@ -43,6 +48,43 @@ function mentionsProtected(command: string, ctx: GuardContext): boolean {
     /programs\/omp-studio\b/.test(text) ||
     protectedRoots(ctx).some((root) => text.includes(root.replace(/^[a-z]:/, "")))
   );
+}
+
+/** 装着凭据的文件：`.env`、omp 的登录库。不读真实的，测试用仓库 `.env` 或临时 agent 目录。 */
+const CREDENTIAL_FILE = /\/\.omp\/(?:agent\/)?(?:\.env|agent\.db|auth[\w.-]*)(?![\w-])/;
+
+/** 双引号里的 `$_`、`$r`、`$env:` 会先被 bash 展开，PowerShell 拿到的是空的。单引号整条包住的不算。 */
+function expandsInBash(command: string): boolean {
+  return [
+    ...command.matchAll(/\b(?:powershell|pwsh)(?:\.exe)?\b[^"'\n;|&]*-c(?:ommand)?\s+"((?:[^"\\]|\\.)*)"/gi),
+  ].some((match) => /(?<!\\)\$[A-Za-z_{(]/.test(match[1] ?? ""));
+}
+
+function guardOwnerActions(command: string): string | null {
+  const parts = command.split(/;|&&|\|\||\||\n/).map((part) => part.trim());
+  const any = (pattern: RegExp) => parts.some((part) => pattern.test(part));
+  if (
+    any(/\bnpm\s+(?:i|install|add|uninstall|update)\b.*\s(?:-g|--global)\b/) ||
+    any(/\b(?:winget|choco|scoop)\s+(?:install|upgrade|update|uninstall)\b.*\bnode/i) ||
+    any(/\bmsiexec\b.*\bnode/i) ||
+    any(/\b(?:nvm|fnm|volta)\s+(?:install|use|uninstall)\b/)
+  )
+    return "全局 Node 是所有者在用的：不改。升级会让装好的 omp-studio 和里面在跑的任务一起退出，先问所有者。";
+  if (any(/\btern(?:\.exe)?\s+web\s+serve\b/i))
+    return "tern web serve 连的是所有者正在用的 Tern：按 docs/architecture/tsp-real-omp-probes.md §20 另起隔离实例。";
+  if (any(/\bgh\s+(?:pr|issue)\s+create\b.*can1357\/oh-my-pi/i)) return "给 omp 官方提 PR / issue 要所有者先确认。";
+  if (
+    !/\bSTUDIO_RELEASE_APPROVED=1\b/.test(command) &&
+    parts.some(
+      (part) =>
+        (/\bnpm\s+run\s+release\b/.test(part) && !/--dry-run\b/.test(part)) ||
+        /\bpublish-release\.ts\b/.test(part) ||
+        /\bgh\s+release\s+(?:create|upload|edit|delete)\b/.test(part) ||
+        /\bgit\s+push\b.*(?:--tags\b|\sv\d+\.\d+)/.test(part),
+    )
+  )
+    return "只在所有者说「发版」时发版（skill release）。他说了，就在命令前加 STUDIO_RELEASE_APPROVED=1。";
+  return null;
 }
 
 function guardBash(command: string, ctx: GuardContext): string | null {
@@ -69,8 +111,14 @@ function guardBash(command: string, ctx: GuardContext): string | null {
     return "环境里的 GITHUB_TOKEN 不是所有者的账号，带着它 push / gh 会 403：写成 `(unset GITHUB_TOKEN; git push …)` 或 `env -u GITHUB_TOKEN gh …`。";
   if (/\btaskkill\b/i.test(command) && /\s\/\/?im\b/i.test(command))
     return "不用 taskkill /IM：Git Bash 里参数会被改坏，按名字还会连装好的 omp-studio 一起结束。按路径筛进程（skill release 第 2 步）。";
+  if (expandsInBash(command))
+    return "PowerShell 的命令整条用单引号包、里面用双引号：放在双引号里 $_、$r 会先被 bash 展开成空。写成 powershell -NoProfile -Command '… \"…\" …'。";
+  if (CREDENTIAL_FILE.test(normalize(command)))
+    return "不读真实 ~/.omp 里的凭据：测试 key 用仓库根的 .env，没有就先问所有者。";
+  const owner = guardOwnerActions(command);
+  if (owner !== null) return owner;
   if (mentionsProtected(command, ctx) && MUTATING.test(command))
-    return "~/.omp 和终端版共用、装好的 omp-studio 是所有者在用的：只读，修改只经 omp 自己的命令（例外见 docs/architecture/omp-boundaries.md）。";
+    return "~/.omp 和终端版共用、装好的 omp-studio 和 Tern 是所有者在用的：只读，修改只经 omp 自己的命令（例外见 docs/architecture/omp-boundaries.md）。";
   return null;
 }
 
@@ -83,7 +131,9 @@ function editTargets(input: Record<string, unknown>): string[] {
 function guardWrite(toolName: string, input: Record<string, unknown>, ctx: GuardContext): string | null {
   const targets = toolName === "edit" ? editTargets(input) : typeof input["path"] === "string" ? [input["path"]] : [];
   if (targets.some((target) => underProtected(target, ctx)))
-    return "~/.omp 和终端版共用、装好的 omp-studio 是所有者在用的：不直接写里面的文件，修改只经 omp 自己的命令（例外见 docs/architecture/omp-boundaries.md）。";
+    return "~/.omp 和终端版共用、装好的 omp-studio 和 Tern 是所有者在用的：不直接写里面的文件，修改只经 omp 自己的命令（例外见 docs/architecture/omp-boundaries.md）。";
+  if (targets.some((target) => /\.generated\.(?:ts|json)$/.test(target)))
+    return "*.generated.* 是脚本从 omp 源码拷的，不手改：npm run omp:update-wire / omp:update-markdown / omp:update-roles -- <omp 版本>。";
   const content = input["content"];
   if (
     toolName === "write" &&
@@ -99,6 +149,11 @@ function guardWrite(toolName: string, input: Record<string, unknown>, ctx: Guard
 /** 返回拦下的原因；可以执行时返回 null。 */
 export function guardToolCall(toolName: string, input: Record<string, unknown>, ctx: GuardContext): string | null {
   if (toolName === "bash" && typeof input["command"] === "string") return guardBash(input["command"], ctx);
+  if (toolName === "read" && typeof input["path"] === "string") {
+    const target = normalize(path.resolve(input["path"].replace(/^~(?=[\\/])/, ctx.home)));
+    if (target.startsWith(`${normalize(path.resolve(ctx.home))}/.omp/`) && CREDENTIAL_FILE.test(target))
+      return "不读真实 ~/.omp 里的凭据：测试 key 用仓库根的 .env，没有就先问所有者。";
+  }
   if (toolName === "write" || toolName === "edit") return guardWrite(toolName, input, ctx);
   return null;
 }

@@ -16,6 +16,7 @@ import { stripVTControlCharacters } from "node:util";
 import { CHANGELOGS, nextHeading } from "../src/shared/changelog.ts";
 import { dictionaries } from "../src/shared/i18n/index.ts";
 import { locales } from "../src/shared/ipc.ts";
+import { roleUses, unknownRoles, type OmpRoles } from "./omp-role-scan.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const MAX_LINES = 40;
@@ -98,6 +99,36 @@ const ALLOW: { id: string; file: string; text: string; reason: string }[] = [
     file: "src/main/tsp/session-tree-file.ts",
     text: "export function parseSessionEntries",
     reason: "整段文本喂 SessionEntriesAccumulator，和 readSessionEntries 增量读文件同一套规则；测试用它从夹具建树",
+  },
+  {
+    id: "esc-consumed",
+    file: "src/renderer/src/features/tsp/interactive/AskGate.tsx",
+    text: 'if (e.key === "Escape") e.stopPropagation()',
+    reason: "只拦冒泡；写给 omp 和 preventDefault 在同一个 keyOwner 的 handler 里",
+  },
+  {
+    id: "esc-consumed",
+    file: "src/renderer/src/features/tsp/keys.ts",
+    text: 'case "Escape":',
+    reason: "按键 → 字节的编码表，不处理事件",
+  },
+  {
+    id: "esc-consumed",
+    file: "src/renderer/src/features/review/FileDiffView.tsx",
+    text: 'key === "Escape" && picked !== null',
+    reason: "useReviewKeys 的处理函数，返回 true 时由它统一 preventDefault",
+  },
+  {
+    id: "esc-consumed",
+    file: "src/renderer/src/features/review/ReviewView.tsx",
+    text: 'if (key === "Escape") {',
+    reason: "同上",
+  },
+  {
+    id: "exit-path",
+    file: "src/main/window/orphan-guard.ts",
+    text: "app.exit(0)",
+    reason: "启动它的进程没了、退出 hook 又卡住时的最后一道，先走过 app.quit()",
   },
 ];
 
@@ -255,6 +286,86 @@ function scanOmpReplyRoles(files: SourceFile[]): Finding[] {
     /omp\.toast|omp\.notice\.|\.k\s*[!=]==?\s*"toast"|kinds:\s*\[[^\]]*"toast"/,
     "omp-reply-role",
     "omp 的回话（toast / notice 行）只经 shared/tsp/command-reply.ts 读：commandReplies / replyMark / freshReplies",
+    true,
+  );
+}
+
+/**
+ * 代码和样式里写的 omp role 都要在 omp 源码的快照（scripts/omp-roles.generated.json）里有：omp 改名时别的检查都不会红，界面悄悄失灵。
+ * 快照和拷来的协议类型、Markdown 方言必须是同一个 omp 版本，否则对照的是另一版。
+ */
+function scanOmpRoles(files: SourceFile[]): Finding[] {
+  const snapshot = "scripts/omp-roles.generated.json";
+  const text = files.find((file) => file.path === snapshot)?.lines.join("\n");
+  if (text === undefined)
+    return [{ file: snapshot, line: 1, id: "omp-role", message: "没有快照：npm run omp:update-roles -- <omp 版本>" }];
+  const upstream = JSON.parse(text) as OmpRoles;
+  const copied = files
+    .filter((file) => file.path.startsWith("src/shared/") && file.path.endsWith(".generated.ts"))
+    .flatMap((file) => {
+      const version = /从 omp v(\d+\.\d+\.\d+) /.exec(file.lines[0] ?? "")?.[1];
+      return version === undefined || version === upstream.version ? [] : [{ file: file.path, version }];
+    });
+  return [
+    ...copied.map(({ file, version }) => ({
+      file,
+      line: 1,
+      id: "omp-version-skew",
+      message: `拷自 omp ${version}，role 快照是 ${upstream.version}：omp:update-wire、omp:update-markdown、omp:update-roles 用同一个版本一起跑`,
+    })),
+    ...unknownRoles(roleUses(files), upstream).map(({ file, line, role }) => ({
+      file,
+      line,
+      id: "omp-role",
+      message: `omp ${upstream.version} 里没有 ${role}：改认新的 role；只为旧版 omp 留的登记到 scripts/omp-role-scan.ts 的 LEGACY_ROLES`,
+    })),
+  ];
+}
+
+/** 按键写给 omp 只经 ui/esc-guard.ts 的 sendOmpKeys：直接调 IPC 就绕过了 Esc 手抖保护，连按两下会中断正在跑的任务（#46）。 */
+function scanOmpKeys(files: SourceFile[]): Finding[] {
+  const targets = files.filter(
+    (file) =>
+      file.path.startsWith("src/renderer/") && CODE.test(file.path) && file.path !== "src/renderer/src/ui/esc-guard.ts",
+  );
+  return grepLines(targets, /\bsendTspKeys\b/, "omp-keys", "按键写给 omp 用 ui/esc-guard.ts 的 sendOmpKeys", true);
+}
+
+/**
+ * 处理了 Esc 就要 preventDefault：Composer 的"Esc 停止任务"和手抖保护（shared/ui/esc-guard.ts）都靠它知道这一下已经用掉了，
+ * 只 stopPropagation 的话紧接着的第二下会停掉任务（#46）。看写着 "Escape" 的那一行往下 ESC_WINDOW 行里有没有。
+ */
+const ESC_WINDOW = 10;
+function scanEscConsumed(files: SourceFile[]): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of files) {
+    if (!file.path.startsWith("src/renderer/src/") || file.path.startsWith("src/renderer/src/pet/")) continue;
+    if (!CODE.test(file.path)) continue;
+    file.lines.forEach((line, index) => {
+      if (COMMENT_LINE.test(line) || !/(?:[!=]==?\s*|\bcase\s+)"Escape"/.test(line)) return;
+      const after = file.lines.slice(index, index + ESC_WINDOW).join("\n");
+      if (/preventDefault\(/.test(after) || allowed("esc-consumed", file.path, line)) return;
+      findings.push({
+        file: file.path,
+        line: index + 1,
+        id: "esc-consumed",
+        message: "处理了 Esc 要 event.preventDefault()，否则紧接着的一下 Esc 会停掉正在跑的任务",
+      });
+    });
+  }
+  return findings;
+}
+
+/** 主进程的退出只走 app.quit()（window/shutdown.ts 的 before-quit 关掉 omp 子进程）；直接结束进程会留下孤儿 omp。 */
+function scanExitPaths(files: SourceFile[]): Finding[] {
+  const targets = files.filter(
+    (file) => file.path.startsWith("src/main/") && !file.path.startsWith(EXTENSION_DIR) && CODE.test(file.path),
+  );
+  return grepLines(
+    targets,
+    /\b(?:app\.exit|process\.exit|process\.abort|process\.reallyExit)\(/,
+    "exit-path",
+    "退出走 app.quit()：window/shutdown.ts 先关掉 omp 子进程，直接结束会留下孤儿",
     true,
   );
 }
@@ -922,6 +1033,26 @@ function scanUnreleasedMentions(files: SourceFile[], patterns: RegExp[]): Findin
   });
 }
 
+/** 两份更新日志的「未发布」逐组对齐：同样的分组、每组同样多条。 */
+function scanChangelogParity(files: SourceFile[]): Finding[] {
+  const counts = Object.values(CHANGELOGS).map(({ file, unreleased }) => {
+    const text = files.find((candidate) => candidate.path === file)?.lines.join("\n") ?? "";
+    const start = text.indexOf(`${unreleased}\n`);
+    const section = start === -1 ? "" : text.slice(start, nextHeading(text, start + unreleased.length));
+    const groups = section.split(/^### /m).slice(1);
+    return { file, line: lineAt(text, Math.max(0, start)), counts: groups.map((g) => g.match(/^- /gm)?.length ?? 0) };
+  });
+  const [first, ...rest] = counts;
+  return rest
+    .filter((other) => other.counts.join() !== first?.counts.join())
+    .map((other) => ({
+      file: other.file,
+      line: other.line,
+      id: "changelog-parity",
+      message: `未发布的条目和 ${first?.file} 对不上（各组 ${other.counts.join(" / ") || "没有"} 条，那边 ${first?.counts.join(" / ") || "没有"} 条）：每条改动两边各写一条`,
+    }));
+}
+
 function mentions(files: SourceFile[], patterns: RegExp[], id: string): Finding[] {
   return patterns.flatMap((pattern) =>
     grepLines(files, pattern, id, `不写第三方客户端或插件的名字（/${pattern.source}/），只说用户得到的能力`),
@@ -943,6 +1074,7 @@ async function checkCommitMessage(file: string): Promise<Finding[]> {
       : scanPrivateInfo(message, privatePatterns).map((f) => ({ ...f, id: "commit-msg-private" }))),
     ...(noMention === null ? [] : mentions(message, noMention, "commit-msg-mention")),
     ...checkCommitSubject(lines),
+    ...checkCommitChangelog(lines),
   ];
 }
 
@@ -960,6 +1092,37 @@ function checkCommitSubject(lines: string[]): Finding[] {
           message: "标题写成 `类型: 说明`，类型是 feat / fix / test / chore",
         },
       ];
+}
+
+/**
+ * feat / fix 改了 src/ 就要带上两份更新日志；用户看不到的改动用 chore / test。标题里提到 issue 的写成末尾的 `(#N)`：
+ * 发版脚本只认这种写法关 issue（scripts/close-fixed-issues.ts）。`--amend` 时暂存区只有补的那点，会误报，带 STUDIO_NO_CHANGELOG=1。
+ */
+function checkCommitChangelog(lines: string[]): Finding[] {
+  const subject = lines.find((line) => line.trim() !== "" && !line.startsWith("#")) ?? "";
+  if (!/^(feat|fix)(\([\w-]+\))?: /.test(subject)) return [];
+  const findings: Finding[] = [];
+  if (/#\d+/.test(subject) && !/\(#\d+(?:[,、] ?#\d+)*\)$/.test(subject.trim()))
+    findings.push({
+      file: "COMMIT_EDITMSG",
+      line: 1,
+      id: "commit-msg-issue",
+      message: "修的 issue 写在标题末尾的括号里：`fix: 说明 (#N)`，发版后靠它关 issue",
+    });
+  const staged = git(["diff", "--cached", "--name-only"]).split("\n");
+  const missing = Object.values(CHANGELOGS).filter(({ file }) => !staged.includes(file));
+  if (
+    process.env["STUDIO_NO_CHANGELOG"] !== "1" &&
+    staged.some((file) => file.startsWith("src/")) &&
+    missing.length > 0
+  )
+    findings.push({
+      file: missing[0]!.file,
+      line: 1,
+      id: "commit-msg-changelog",
+      message: "feat / fix 改了 src/，两份更新日志的「未发布」各记一条；用户看不到的改动标题用 chore / test",
+    });
+  return findings;
 }
 
 // ───────── 工具：oxlint、prettier、tsc（和 package.json 的 lint、format:check、typecheck 同参数） ─────────
@@ -1087,6 +1250,11 @@ async function repoScans(staged: boolean): Promise<Finding[]> {
     ...scanShellTrue(files),
     ...scanImplicitLocale(files),
     ...scanOmpReplyRoles(files),
+    ...scanOmpRoles(files),
+    ...scanOmpKeys(files),
+    ...scanEscConsumed(files),
+    ...scanExitPaths(files),
+    ...scanChangelogParity(files),
     ...scanLocalePaks(files),
     ...scanNativeTooltips(files),
     ...scanKeyOwner(files),

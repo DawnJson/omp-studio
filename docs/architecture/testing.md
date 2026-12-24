@@ -13,6 +13,7 @@
 - **真实 omp 冒烟**（默认跳过）：`STUDIO_REAL_OMP=1 npx vitest run test/task-real-omp.test.ts`，需要仓库根 `.env` 里的 `STUDIO_TEST_MODEL` 和 key；同类的还有 `test/*-real-omp.test.ts`。
 - **升级托管 omp、调高 `MIN_OMP_VERSION` 之前**跑 `STUDIO_REAL_OMP=1 npx vitest run test/command-replies-real-omp.test.ts`（不要 key）：omp 换了命令回话的形式（19 把 toast 换成 notice 行，#38）时它先红，fake-omp 的回放看不出来。
 - **同样在升级托管 omp 之前**跑 `STUDIO_REAL_OMP=1 npx vitest run test/md-dialect-real-omp.test.ts`（要联网，不要 key）：PATH 上那份 omp 的回答方言（`:::` 块、别名、行内标签、提示词里"读者界面会画"的开关）和 `src/shared/tsp/md-dialect.generated.ts` 不一致时它先红。红了跑 `npm run omp:update-markdown -- <版本>`，typecheck 会指出要补画法的地方（spec 4.9「omp 的块」）。来由：omp 19.7 的提示词教模型写 `::::cards`，studio 原样显示（2026-12-15）。
+- **omp 改了节点的 role**：`scripts/omp-roles.generated.json` 是 omp 源码里全部 role 的快照，`check.ts` 的 `omp-role` 逐个对照代码和样式里写的；`.github/workflows/omp-drift.yml` 每天对最新版 omp 跑一次 `npm run omp:check-roles`，红了就是要适配。来由：用户的 omp 会自动更新，19.8 改了作业弹窗和 `/btw` 便签的 role，药丸数不到作业、旁路提问读不到回答，别的检查全绿（2026-12-23）。它只看名字还在不在，结构变了靠 `STUDIO_REAL_OMP=1 npx vitest run real-omp`，升级 omp 后跑一遍。
 - 改了主进程或协议处理，启动应用真的发一次 prompt，看到事件流跑完。只读代码不算验证。
 - 能用回放（`fixtures/tsp/` + `test/fake-omp/`）复现的，不调真实模型。
 
@@ -57,6 +58,7 @@
 - 按用例并行（`playwright.config.ts` 的 `fullyParallel`），默认 worker 数是逻辑核的八分之一：跑 e2e 时机器还有人在用。临时要改就 `--workers N`。
 - e2e 的进程都在"低于正常"优先级跑，用户开着别的程序时它们先拿 CPU：`global-setup.ts` 先降 Playwright 主进程（worker、Electron 主进程、omp 都继承）；GPU 进程和渲染进程的优先级是 Chromium 自己设的、不继承，`launchApp` 起好应用后按 `app.getAppMetrics()` 逐个降回去（2026-10-31 实测：四类进程都是"低于正常"，Chromium 没再改回）。
 - worker 不是越多越快（2026-10-31 实测，211 个用例）：4 个 worker 比串行快约 2.5 倍、整机 CPU 平均 70% 多；8 个只再快一点，但整机 CPU 一直 100%、空闲内存跌到 1 GB 左右，真 omp 的用例开始超时。时间主要花在每个用例自己起停应用和真 omp 命令上。
+- build 和 e2e 共用 `out/`，由 `scripts/out-lock.ts` 互斥：一轮 e2e 在跑时 `npm run build` 和另一轮 e2e 直接失败并说出占用者；进程没了的锁自动接手。
 - 用例之间不能共享任何东西：临时目录用 `mkdtemp`，不用固定名字；端口取 0；不读写真实 `~/.omp`、`%APPDATA%\omp-studio`。新加整台机器共用的东西（全局快捷键、固定端口、固定文件）之前先想清楚并行时会不会撞。
 - **系统剪贴板整台机器只有一个**：写剪贴板再读回来或粘贴的那一段，用 `launch.ts` 的 `lockClipboard()` 包住（拿锁、`finally` 里放锁），只包这一段；点复制按钮再读剪贴板的也算。锁文件是临时目录里的 `omp-studio-e2e-clipboard.lock`，持有者进程没了下一个等锁的会接手。锁只管得住用例之间：跑 e2e 时人在这台机器上复制东西，剪贴板用例可能读到它而失败，用例结束时恢复的旧内容也会盖掉人刚复制的东西。
 - 机器忙时动画和真 omp 都会变慢：量位置前等动画放完（设置页换节有 view-in 上移动画，`omp-config.e2e.ts` 的 `sectionSettled`），等真 omp 命令结果的断言写明超时（见上面"真 omp 命令每次多花约 3 秒"），不靠默认的 5 秒。

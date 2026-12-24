@@ -29,9 +29,11 @@ powershell -NoProfile -Command '$r = (Resolve-Path release).Path; Get-Process om
 
 ## 3. 跑发版脚本
 
+`STUDIO_RELEASE_APPROVED=1` 只在所有者这次说了"发版"时带：不带会被 `.omp/extensions/agent-guard.ts` 拦下。
+
 ```bash
 npm run release -- <版本> --dry-run
-npm run release -- <版本>
+STUDIO_RELEASE_APPROVED=1 npm run release -- <版本>
 ```
 
 脚本会：要求本地名单 `.githooks/no-mention.local.txt` 在（不在直接失败），查两个更新日志的「未发布」里有没有名单里的名字 → 跑 `scripts/check.ts`（lint、格式、类型检查、仓库扫描）和受改动影响的单测（`vitest --changed`，不跑 e2e）→ 把两个文件的「未发布」改成这个版本（任一边没有条目就停下） → 改版本号 → 提交 `chore(release): v<版本>` 并打 tag → `npm run dist`（`release\` 里的 `latest.yml`、安装包、`.blockmap`，`scripts/check-package.ts` 检查 `app.asar`）→ 删掉 `release\` 里旧版本的安装包。只在本地做，不推送。
@@ -44,8 +46,8 @@ npm run release -- <版本>
 `git push` 和发布脚本放进子 shell 里 `unset GITHUB_TOKEN` 再跑（`env -u GITHUB_TOKEN node ...` 在 Git Bash 里报 `exec: D:\Nodejs\node: not found`，v0.7.0）。
 
 ```bash
-(unset GITHUB_TOKEN; git push origin main && git push origin v<版本>)
-(unset GITHUB_TOKEN; node scripts/publish-release.ts <版本> release/latest.yml release/omp-studio-<版本>-setup.exe release/omp-studio-<版本>-setup.exe.blockmap)
+(unset GITHUB_TOKEN; STUDIO_RELEASE_APPROVED=1 git push origin main v<版本>)
+(unset GITHUB_TOKEN; STUDIO_RELEASE_APPROVED=1 node scripts/publish-release.ts <版本> release/latest.yml release/omp-studio-<版本>-setup.exe release/omp-studio-<版本>-setup.exe.blockmap)
 ```
 
 第二条是发版脚本最后打印的两条命令里的第一条，包进上面的子 shell。它把三个文件传到这个版本的 GitHub Release（没有就建，说明是 `CHANGELOG.en.md` 和 `CHANGELOG.md` 里这一版，英文在前、中文在后；仓库所有者 2026-10-25 批准），`latest.yml` 最后传。装着的旧版本从这个 Release 自动更新（`docs/architecture/auto-update.md`），三个文件缺一不可。

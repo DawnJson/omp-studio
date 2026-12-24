@@ -1,0 +1,25 @@
+# 每天拿最新发布的 omp 对照 studio 用到的节点 role（scripts/omp-role-scan.ts）。用户的 omp 会自动更新，omp 改了命名时
+# 界面悄悄失灵、别的检查都不红；这里红了就是要适配新版。修好后更新快照：npm run omp:update-roles -- <omp 版本>。
+name: omp-drift
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  roles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # 只用 node 自带的模块，不装依赖。
+      - run: node scripts/omp-roles.ts --check
