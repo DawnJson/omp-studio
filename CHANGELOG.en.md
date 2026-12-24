@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.8] - 2026-12-23
+
 ### Added
 
 - omp's dialogs (background jobs, reports, session info, confirmations, sign-in and more) now have a close button in the top-right corner; read-only ones such as background jobs and reports also close when you click the empty space around them (#46).
