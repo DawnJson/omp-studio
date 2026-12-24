@@ -6,6 +6,7 @@ import { useOmpStatus, useSettings, useTask } from "../../store/index.ts";
 import { onComposerText, onStudioCommand, refreshSlashCommands, useSlashCommands } from "../palette/index.ts";
 import { sendDraft, stopAndRestore, type Delivery } from "./actions.ts";
 import { describeError, reportError } from "../../ui/errors.ts";
+import { ESC, isEscEcho, sendOmpKeys } from "../../ui/esc-guard.ts";
 import { ApprovalChip } from "./ApprovalChip.tsx";
 import { SessionTogglesMenu } from "../session-toggles/SessionTogglesMenu.tsx";
 import { getDraft, setDraftText, useDraft } from "./draft-store.ts";
@@ -202,7 +203,7 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
   const stop = useCallback(() => {
     // 全屏面板开着时的"停止"只是把 Esc 交给 omp 关面板：不能当成停止主代理（也不记 stopRequested）。
     if (screenOpen) {
-      window.studio.sendTspKeys(taskId, "\x1b").catch((error: unknown) => reportError(t, error));
+      sendOmpKeys(taskId, ESC).catch((error: unknown) => reportError(t, error));
       return;
     }
     if (!running || stopping) return;
@@ -218,11 +219,13 @@ export function Composer({ taskId, fromDraft = false }: { taskId: TaskId; fromDr
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      // 输入法组合中的 Esc 是取消候选字。
+      if (event.isComposing || event.keyCode === 229) return;
       // TSP 过程区里的 Esc（关选择器、取消提问）是写给 omp 的按键，不是"停止任务"。
       if (event.target instanceof Element && event.target.closest('[data-testid="tsp-view"]') !== null) return;
       if (running || screenOpen) {
         event.preventDefault();
-        stop();
+        if (!isEscEcho()) stop();
       }
     };
     window.addEventListener("keydown", onKey);

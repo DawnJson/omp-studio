@@ -6,7 +6,7 @@
 // NodeWatch 记着，删掉的部分照样能发现。
 import { isAgentActive, listAgents, type HubAgent } from "../../shared/tsp/agent-hub.ts";
 import {
-  BTW_NOTE_ROLES,
+  BTW_NOTE_ROOT_ROLES,
   findBtwNotes,
   findBtwView,
   isBtwHiddenNode,
@@ -41,7 +41,7 @@ export class TspDocScans {
     this.#todoWatch = new NodeWatch(document, { kinds: ["checklist"] });
     this.#replyWatch = new NodeWatch(document, REPLY_NODE_DEPS);
     this.#workWatch = new NodeWatch(document, { kinds: ["tool", "agent"] });
-    this.#btwWatch = new NodeWatch(document, { kinds: ["overlay"], roles: BTW_NOTE_ROLES });
+    this.#btwWatch = new NodeWatch(document, { kinds: ["overlay"], roles: BTW_NOTE_ROOT_ROLES });
   }
 
   /** 一条消息应用之后调用（TspSession 的 onChange）。 */
@@ -79,7 +79,7 @@ export class TspDocScans {
           node !== undefined;
           node = node.parent === null ? undefined : nodes.get(node.parent)
         )
-          if (node.k === "overlay" || isBtwHiddenNode(node)) return true;
+          if (node.k === "overlay" || isBtwHiddenNode(node, (other) => nodes.get(other))) return true;
       }
     }
     return false;

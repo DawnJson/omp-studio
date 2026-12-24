@@ -22,10 +22,13 @@ const REPLY = [
   "```",
 ].join("\n");
 
+/** omp 19.8 起把 ```svg 围栏原样留在 Markdown 里，studio 的代码块自己画；之前是拆成单独的图片节点（studio 换掉它的 PNG）。 */
+const FIGURE = '[data-testid="tsp-view"] :is([data-role="omp.figure.svg"] img, [data-testid="codeblock-figure"])';
+
 /** 页面上第 n 张图的 svg 源码（`data:` URL 解开）；还是 omp 的 PNG（`blob:`）时为 null。 */
 function figureSvg(page: Page, nth: number): Promise<string | null> {
   return page
-    .locator('[data-testid="tsp-view"] [data-role="omp.figure.svg"] img')
+    .locator(FIGURE)
     .nth(nth)
     .evaluate((img) => {
       const src = (img as unknown as { src: string }).src;
@@ -74,7 +77,7 @@ test("svg 图：omp 发来的 PNG 换成 studio 按当前主题画的 svg，两�
     await page.getByTestId("composer-input").fill("画两张图");
     await page.keyboard.press("Enter");
 
-    const figures = page.locator('[data-testid="tsp-view"] [data-role="omp.figure.svg"] img');
+    const figures = page.locator(FIGURE);
     await expect(figures).toHaveCount(2, { timeout: 60_000 });
     await expect.poll(() => figureSvg(page, 0), { timeout: 30_000 }).toContain("第一张");
     const first = (await figureSvg(page, 0)) ?? "";

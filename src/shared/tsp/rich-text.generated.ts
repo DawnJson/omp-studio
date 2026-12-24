@@ -1,5 +1,5 @@
-// omp-studio：此文件从 omp v19.4.4 原样拷贝（只给相对 import 补了扩展名），不要手改。
-// 来源：https://raw.githubusercontent.com/can1357/oh-my-pi/v19.4.4/packages/wire/src/rich-text.ts
+// omp-studio：此文件从 omp v19.8.12 原样拷贝（只给相对 import 补了扩展名），不要手改。
+// 来源：https://raw.githubusercontent.com/can1357/oh-my-pi/v19.8.12/packages/wire/src/rich-text.ts
 // 更新：npm run omp:update-wire -- <omp 版本>
 // Copyright (c) 2025 Mario Zechner; Copyright (c) 2025-2026 Can Bölük; Copyright (c) 2026 Stencil Labs, Inc.
 // MIT License，全文见 src/shared/oh-my-pi-LICENSE.txt（随安装包分发到 resources/licenses/oh-my-pi-MIT.txt）。
@@ -32,6 +32,16 @@ export type RichTextAtom =
 			readonly ref?: number;
 			readonly dims?: RichTextPixelSize;
 			readonly blob?: string;
+			readonly link?: string;
+	  }
+	| {
+			readonly type: "audio";
+			readonly n: number;
+			/** Session-scoped wire reference number (`$$AUD<ref>$$`), assigned at submission. */
+			readonly ref?: number;
+			readonly duration?: number;
+			/** Normalized 0–1 amplitude peaks for waveform rendering in composer chips and hovercards. */
+			readonly waveform?: readonly number[];
 			readonly link?: string;
 	  }
 	| {

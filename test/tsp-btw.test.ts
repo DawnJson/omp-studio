@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { BtwHistoryRecord } from "../src/shared/btw.ts";
 import { applyBtwEvent } from "../src/shared/btw.ts";
-import { applyMessage, createDocument } from "../src/shared/tsp/document.ts";
+import { applyMessage, createDocument, liveSurfaces, nodeRole, treeNodes } from "../src/shared/tsp/document.ts";
 import { findMessageTarget, hasBlockingPanel } from "../src/shared/tsp/gate.ts";
 import {
   btwButtonEvent,
@@ -58,7 +58,7 @@ function replay(name: string): { steps: Step[]; events: Record<string, unknown>[
     steps.push({
       userEvents: seenEvents,
       view: findBtwView(doc),
-      overlayParent: nodes.find((node) => node.k === "overlay" && isBtwHiddenNode(node))?.parent ?? null,
+      overlayParent: nodes.find((node) => node.k === "overlay" && isBtwHiddenNode(node, () => null))?.parent ?? null,
       userMessages: nodes.filter((node) => node.p["role"] === "omp.user").map((node) => JSON.stringify(node.p)),
       target: findMessageTarget(doc),
       blocking: hasBlockingPanel(doc),
@@ -79,12 +79,12 @@ function lastViewOf(steps: readonly Step[], question: string): BtwView {
 
 describe("弹窗节点（btw.jsonl，omp 18.12.5）", () => {
   it("旁路提问弹窗和 omp 19 的便签（展开、被点中、收起）都不画；别的弹窗不算", () => {
-    expect(isBtwHiddenNode({ p: { role: "omp.overlay.btwHistory" } })).toBe(true);
+    expect(isBtwHiddenNode({ p: { role: "omp.overlay.btwHistory" } }, () => null)).toBe(true);
     for (const role of ["omp.btw.note", "omp.btw.note.active", "omp.btw.note.folded"])
-      expect(isBtwHiddenNode({ p: { role } })).toBe(true);
-    expect(isBtwHiddenNode({ p: { role: "omp.overlay.jobs" } })).toBe(false);
-    expect(isBtwHiddenNode({ p: { role: "omp.btw.note.turn" } })).toBe(false);
-    expect(isBtwHiddenNode({ p: {} })).toBe(false);
+      expect(isBtwHiddenNode({ p: { role } }, () => null)).toBe(true);
+    expect(isBtwHiddenNode({ p: { role: "omp.overlay.jobs" } }, () => null)).toBe(false);
+    expect(isBtwHiddenNode({ p: { role: "omp.btw.note.turn" } }, () => null)).toBe(false);
+    expect(isBtwHiddenNode({ p: {} }, () => null)).toBe(false);
   });
 
   it("提问时 main 里什么也不加（没有 omp.user / 排队），弹窗只在 layer 里；输入框照常是发送目标", () => {
@@ -441,5 +441,99 @@ describe("便签（btw-19.jsonl，omp 19.0.1）", () => {
       status: "cancelled",
       followUps: [{ status: "complete" }],
     });
+  });
+});
+
+describe("便签（btw-19.8.jsonl，omp 19.8.12：和插话的旁路回答共用 omp.btw.aside）", () => {
+  const replay = (name: string) => {
+    const doc = createDocument();
+    const steps: ReturnType<typeof findBtwNotes>[] = [];
+    for (const { message } of tspDocMessages(loadTspFixture(name))) {
+      applyMessage(doc, message);
+      steps.push(findBtwNotes(doc));
+    }
+    return { doc, steps };
+  };
+  const asides = (doc: ReturnType<typeof createDocument>) =>
+    [...liveSurfaces(doc)].flatMap((surface) =>
+      [...treeNodes(surface)]
+        .filter((node) => nodeRole(node) === "omp.btw.aside")
+        .map((node) => isBtwHiddenNode(node, (id) => surface.nodes.get(id))),
+    );
+
+  it("第一个字到之前就认得出问题、状态 running；答完是 complete，btw-stop 之后是 cancelled", () => {
+    const { steps } = replay("btw-19.8");
+    const first = steps.find((notes) => notes.length === 1)!;
+    expect(first[0]!.turns).toEqual([
+      { kind: "question", question: "Reply with exactly: pong", status: "running", answer: "", error: undefined },
+    ]);
+    expect(steps.at(-1)!.map((note) => note.turns.map((turn) => [turn.question, turn.answer, turn.status]))).toEqual([
+      [["Reply with exactly: pong", "pong", "complete"]],
+      [["Write 60 numbered sentences about rivers.", "", "cancelled"]],
+    ]);
+  });
+
+  it("/btw 的便签不画（studio 有自己的面板）；运行中插话的旁路回答照画，也不会混进 /btw 的话题", () => {
+    const note = replay("btw-19.8");
+    expect(asides(note.doc)).toEqual([true, true]);
+    const aside = replay("aside-19");
+    expect(asides(aside.doc).length).toBeGreaterThanOrEqual(2);
+    expect(asides(aside.doc)).not.toContain(true);
+    expect(aside.steps.every((notes) => notes.length === 0)).toBe(true);
+  });
+
+  it("问题里的行内代码补回反引号，和发出去的原文对得上", () => {
+    const doc = createDocument();
+    for (const { message } of tspDocMessages(loadTspFixture("btw-19.8")).slice(0, 2)) applyMessage(doc, message);
+    const surface = [...liveSurfaces(doc)][0]!;
+    applyMessage(doc, {
+      verb: "f",
+      body: {
+        sf: surface.id,
+        s: 99,
+        ops: [
+          [
+            "add",
+            "n",
+            "main",
+            null,
+            {
+              id: "n",
+              k: "col",
+              p: { role: "omp.btw.aside" },
+              c: [
+                {
+                  id: "n/head",
+                  k: "row",
+                  p: { role: "omp.btw.aside.head", actions: { click: "btw-focus" } },
+                  c: [
+                    {
+                      id: "n/q",
+                      k: "text",
+                      p: {
+                        role: "omp.btw.aside.question",
+                        spans: [
+                          { s: "accent", t: "btw" },
+                          { s: "muted", t: "  " },
+                          { s: "muted", t: "what does " },
+                          { s: "mono", t: "ls -a" },
+                          { s: "muted", t: " do" },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        ],
+      },
+    });
+    expect(findBtwNotes(doc)[0]?.turns[0]?.question).toBe("what does `ls -a` do");
+  });
+
+  it("磁盘记录里的 <inject> 块显示成引用，不露标签", () => {
+    const entry = { ...(JSON.parse(ENTRY_PING) as object), answer: "Sure.\n<inject>\nrun the tests\n</inject>" };
+    expect(parseBtwEntry(JSON.stringify(entry))?.answer).toBe("Sure.\n\n> run the tests");
   });
 });

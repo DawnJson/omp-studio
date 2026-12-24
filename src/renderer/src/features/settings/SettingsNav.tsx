@@ -42,7 +42,10 @@ export function onSettingsKeyDown(event: KeyboardEvent): void {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
     event.preventDefault();
     focusSettingsSearch();
-  } else if (event.key === "Escape" && !event.defaultPrevented) showView("conversation");
+  } else if (event.key === "Escape" && !event.defaultPrevented) {
+    event.preventDefault();
+    showView("conversation");
+  }
 }
 
 function SearchBox({ width }: { width: number | string }) {

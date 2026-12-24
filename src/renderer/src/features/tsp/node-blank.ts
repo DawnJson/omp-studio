@@ -5,6 +5,7 @@ import { ASK_BUTTON_ROLE } from "../../../../shared/tsp/ask-gate.ts";
 import { ERROR_BANNER_ROLE, isOmpErrorDuplicate } from "../../../../shared/tsp/error-turn.ts";
 import { isBtwHiddenNode } from "../../../../shared/tsp/btw.ts";
 import { isApprovalDuplicateButton } from "../../../../shared/tsp/gate.ts";
+import { isJobLine } from "../../../../shared/tsp/jobs.ts";
 import { TODO_HUD_ROLE } from "../../../../shared/tsp/todos.ts";
 import { HIDDEN_HUD_ROLES } from "../../../../shared/tsp/working.ts";
 
@@ -16,6 +17,8 @@ import { HIDDEN_HUD_ROLES } from "../../../../shared/tsp/working.ts";
 const OMP_COMPOSER_ROLE = "omp.editor";
 /** omp 自己的欢迎块（logo、"omp"、版本、小提示）不画：过程区顶部是 studio 自己的标题块（TspView 的 StudioHeader）。 */
 const OMP_WELCOME_ROLE = "omp.welcome";
+/** hud 作业行超出上限时的 `+N more`；作业行本身（isJobLine）也不画，数据在药丸里。最小化的终端那种行照画：点它才能把终端叫回来。 */
+const JOB_MORE_ROLE = "omp.hud.job.more";
 /** omp 的空闲回顾行：对话里只画最新的一条（RecapRow）。 */
 export const RECAP_ROLE = "omp.recap";
 // omp 的 HUD（`omp.hud` 作业 / 子代理胶囊、`omp.hud.activity` 运行状态行 + 待办药丸，HIDDEN_HUD_ROLES）不画：输入框上方是 studio 自己的 ComposerTop（composer/ComposerTop.tsx，药丸 + 状态行 + 待办板），数据同源（shared/tsp/{working,jobs,agent-hub,todos}.ts）。
@@ -28,7 +31,13 @@ export function neverDrawn(node: DocNode, peek: (id: string) => DocNode | null):
   const role = node.p["role"];
   if (role === OMP_COMPOSER_ROLE || role === OMP_WELCOME_ROLE || role === TODO_HUD_ROLE) return true;
   if (typeof role === "string" && HIDDEN_HUD_ROLES.has(role)) return true;
-  return isBtwHiddenNode(node) || isOmpErrorDuplicate(node, false) || isApprovalDuplicateButton(node, peek);
+  return (
+    isJobLine(node) ||
+    role === JOB_MORE_ROLE ||
+    isBtwHiddenNode(node, peek) ||
+    isOmpErrorDuplicate(node, false) ||
+    isApprovalDuplicateButton(node, peek)
+  );
 }
 
 /** 画不画还要看对话整体的两个节点：错误横幅（有没有收尾的错误卡）和回顾行（是不是最新的一条）；用到时才读。 */

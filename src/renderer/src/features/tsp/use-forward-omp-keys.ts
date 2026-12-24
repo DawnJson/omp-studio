@@ -7,6 +7,7 @@ import type { TaskId } from "../../../../shared/ipc.ts";
 import { kbdChordsIn, shouldForwardChord } from "../../../../shared/tsp/forward-keys.ts";
 import type { EscTarget } from "../../../../shared/tsp/overlay-esc.ts";
 import { reportErrorNow } from "../../ui/errors.ts";
+import { sendOmpKeys } from "../../ui/esc-guard.ts";
 import { currentOmpKeybindings, refreshOmpKeybindings } from "../settings/omp-keybindings-store.ts";
 import { likeOf } from "./interactive/key-event.ts";
 import { encodeKey } from "./keys.ts";
@@ -48,7 +49,7 @@ export function useForwardOmpKeys(taskId: TaskId, parked: boolean): void {
       const data = encodeKey(like);
       if (data === null) return;
       event.preventDefault();
-      window.studio.sendTspKeys(taskId, data).catch((error: unknown) => reportErrorNow(error));
+      sendOmpKeys(taskId, data).catch((error: unknown) => reportErrorNow(error));
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("focus", onFocus);

@@ -49,10 +49,13 @@ const ompEnv = (): NodeJS.ProcessEnv => ({
   FAKE_PROXY_KEY: SECRET,
 });
 
+/** 一个可用模型都没有时 rpc-ui 握手前就退出：同 service-omp.ts，用目录里有的模型占位（不发请求）。不靠跑测试的 shell 里碰巧有 key。 */
+const PLACEHOLDER_MODEL = "anthropic/claude-sonnet-4-5";
+
 async function listModelIds(omp: string, provider: string): Promise<string[]> {
   const connection = OmpConnection.spawn({
     command: omp,
-    args: buildOmpArgs({ cwd: scratch, noSession: true }),
+    args: buildOmpArgs({ cwd: scratch, noSession: true, model: PLACEHOLDER_MODEL }),
     cwd: scratch,
     env: ompEnv(),
   });
@@ -301,7 +304,7 @@ describe.skipIf(!enabled)("自定义模型 × 真实 omp", () => {
       expect(await rows()).toEqual(
         expect.arrayContaining([
           { id: "house-a", reasoning: true, input: ["text", "image"], contextWindow: 272000, maxTokens: 32000 },
-          expect.objectContaining({ id: "house-b", reasoning: false, contextWindow: 128000 }),
+          expect.objectContaining({ id: "house-b", contextWindow: 128000 }),
         ]),
       );
       expect((await listModelIds(omp, "fake-disco-meta")).sort()).toEqual(["house-a", "house-b", "house-c"]);
@@ -379,8 +382,8 @@ describe.skipIf(!enabled)("自定义模型 × 真实 omp", () => {
     expect(rows).toEqual(
       expect.arrayContaining([
         { id: "house-model", reasoning: true, input: ["text", "image"], contextWindow: 272000, maxTokens: 32000 },
-        // omp 目录里没有的 id：omp 的默认（18.12.6 实测）。
-        { id: "house-plain", reasoning: false, input: ["text"], contextWindow: 128000, maxTokens: 16384 },
+        // omp 目录里没有的 id：omp 的默认（19.8.12 实测；reasoning 在 18 是 false）。
+        { id: "house-plain", reasoning: true, input: ["text"], contextWindow: 128000, maxTokens: 16384 },
         // 目录里有的 id：按目录补，界面"自动"后面显示的就是这个值。
         expect.objectContaining({ id: "gpt-5.5", reasoning: true, input: ["text", "image"] }),
       ]),

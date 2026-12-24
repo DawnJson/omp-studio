@@ -1,9 +1,9 @@
-// omp-studio：此文件由 scripts/update-omp-markdown.ts 从 omp v19.7.0 生成，不要手改。
-// 来源：https://raw.githubusercontent.com/can1357/oh-my-pi/v19.7.0/packages/tui/src/text/markdown/directives.ts
-//       https://raw.githubusercontent.com/can1357/oh-my-pi/v19.7.0/packages/coding-agent/src/system-prompt.ts
+// omp-studio：此文件由 scripts/update-omp-markdown.ts 从 omp v19.8.12 生成，不要手改。
+// 来源：https://raw.githubusercontent.com/can1357/oh-my-pi/v19.8.12/packages/tui/src/text/markdown/directives.ts
+//       https://raw.githubusercontent.com/can1357/oh-my-pi/v19.8.12/packages/coding-agent/src/system-prompt.ts
 // 更新：npm run omp:update-markdown -- <omp 版本>
 
-export const OMP_MD_DIALECT_VERSION = "19.7.0";
+export const OMP_MD_DIALECT_VERSION = "19.8.12";
 
 /** `:::name Title` 块（也是 `> [!KIND]` 提示框的名字）：名字 → 种类、没有标题时的默认标签、色调。 */
 export const OMP_DIRECTIVES = {

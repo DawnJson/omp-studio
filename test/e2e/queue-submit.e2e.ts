@@ -41,7 +41,8 @@ async function start() {
             : message.content.map((part) => part.text ?? "").join(""),
         );
       // 标题使用独立 tiny/smol 模型，不能把它带出的对话原文算成主会话重复发送。
-      const main = body.model === "queue-one";
+      // omp 19.8 答完后还会拿整段对话去猜用户下一句（composer prediction）：是旁路请求，同样不算。
+      const main = body.model === "queue-one" && !users.some((text) => text.includes("Ephemeral side-channel turn"));
       const lastUser = users.at(-1) ?? "";
       const first = main && lastUser.includes(FIRST);
       const queued = main && lastUser.includes(QUEUED);
@@ -101,7 +102,7 @@ async function start() {
     );
     await writeFile(
       path.join(agentDir, "config.yml"),
-      "startup:\n  setupWizard: false\nmodelRoles:\n  default: queue-local/queue-one\n  tiny: queue-local/queue-title\n  smol: queue-local/queue-title\ntitle:\n  generator: tiny\n",
+      "startup:\n  setupWizard: false\nsteeringTarget: steer\nmodelRoles:\n  default: queue-local/queue-one\n  tiny: queue-local/queue-title\n  smol: queue-local/queue-title\ntitle:\n  generator: tiny\n",
       "utf8",
     );
     launched = await launchApp({ PI_CODING_AGENT_DIR: agentDir, HOME: work, USERPROFILE: work });

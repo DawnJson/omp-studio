@@ -610,11 +610,9 @@ for (const mode of ["slow", "fail"] as const) {
         await expect(page.getByTestId("setting-runners-error")).toContainText("RUNNER_LIST_TEST_FAILURE", {
           timeout: 30_000,
         });
-      // 还在读时不等它：5 秒内就能点（读不出来时要等报错出来）。
+      // 还在读时不等它：那条 IPC 一直不返回，只要能点就说明没在等。时间花在真 omp 列对话模型上（19.8 会先联网找模型，要几秒）。
       for (const role of ["tiny", "memory", "judge"])
-        await expect(page.getByTestId(`setting-role-${role}`)).toBeEnabled({
-          timeout: mode === "slow" ? 5_000 : 30_000,
-        });
+        await expect(page.getByTestId(`setting-role-${role}`)).toBeEnabled({ timeout: 30_000 });
       await expect(page.getByTestId("setting-role-image")).toBeDisabled();
       if (mode === "slow") await expect(page.getByTestId("setting-runners-error")).toHaveCount(0);
       await page.getByTestId("setting-role-tiny").click();

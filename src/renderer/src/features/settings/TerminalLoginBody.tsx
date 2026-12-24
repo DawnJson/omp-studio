@@ -6,6 +6,7 @@ import { useEffect, useMemo } from "react";
 import { TERMINAL_LOGIN_ID } from "../../../../shared/ipc.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { reportErrorNow } from "../../ui/errors.ts";
+import { sendOmpKeys } from "../../ui/esc-guard.ts";
 import type { TspContext } from "../tsp/node-props.ts";
 import { TspCtx } from "../tsp/tsp-context.ts";
 import { TspChildren } from "../tsp/TspChildren.tsx";
@@ -36,7 +37,7 @@ export function TerminalLoginBody() {
         window.studio.sendTspEvent(TERMINAL_LOGIN_ID, event).catch((error: unknown) => reportErrorNow(error));
       },
       keys: (data) => {
-        window.studio.sendTspKeys(TERMINAL_LOGIN_ID, data).catch((error: unknown) => reportErrorNow(error));
+        sendOmpKeys(TERMINAL_LOGIN_ID, data).catch((error: unknown) => reportErrorNow(error));
       },
     }),
     [sf],

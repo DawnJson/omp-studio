@@ -131,10 +131,10 @@
 .tg-loop-form .tg-actions {
   justify-content: flex-end;
 }
-/* Loop 表单：标签一列（宽度取最长的标签），控件占剩下的；每个 .tg-field 用 display: contents 把标签和控件直接放进表单网格，各行的标签自然对齐。 */
+/* Loop 表单：标签一列（宽度取最长的标签，最多四分之一多一点，俄语的长标签换行，不把条件分段挤出去），控件占剩下的；每个 .tg-field 用 display: contents 把标签和控件直接放进表单网格，各行的标签自然对齐。 */
 .tg-loop-form {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(28%) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2) var(--space-2-5);
 }

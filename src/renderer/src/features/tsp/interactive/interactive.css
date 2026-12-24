@@ -454,6 +454,19 @@
   border: 1px solid var(--border);
   box-shadow: var(--overlay-edge), var(--shadow-2);
 }
+/* 右上角的 ×（Overlay.tsx）：omp 的模态弹窗大多没有自己的关闭按钮（#46）。标题栏给它让出位置，正文里没有标题的由各弹窗自己让。 */
+.tspi-ov-close {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 1;
+}
+.tspi-overlay.modal .tspi-ov-card[data-closable] .tspi-ov-head {
+  padding-right: calc(var(--space-6) + var(--control-h-md));
+}
+.tspi-overlay.modal .tspi-ov-card.nohead[data-closable] .tspi-ov-body {
+  padding-top: calc(var(--space-4) + var(--control-h-sm));
+}
 .tspi-ov-card.lost {
   visibility: hidden;
 }
@@ -1903,4 +1916,53 @@
 [data-role="omp.swipe.buttons"],
 [data-role="omp.swipe.done"] {
   justify-content: center;
+}
+
+/* ───────────────────────── 页签的图标、角标、× ───────────────────────── */
+.tspi-tab-icon {
+  display: inline-flex;
+  color: var(--text-3);
+}
+.tspi-tab-icon[data-tone="success"] {
+  color: var(--st-done);
+}
+.tspi-tab-icon[data-tone="error"] {
+  color: var(--st-error);
+}
+.tspi-tab-icon[data-tone="pending"] {
+  color: var(--st-running);
+}
+.tspi-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tspi-tab-badge {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.tspi-tab-closable {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+}
+.tspi-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--text-3);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+.tspi-tab-close:hover {
+  color: var(--text);
+  background: var(--bg-hover);
 }

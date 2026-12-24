@@ -271,6 +271,18 @@ describe("扩展自绘界面（issue #31）：rows 在 modal 弹窗里或换掉�
     expect(findMessageTarget(doc).kind).toBe("panel");
   });
 
+  it("omp 19.8：输入框还在，rows 在它上方的 omp.dock.dialog 里，也是面板；别的对话框内容不算", () => {
+    const doc = session();
+    const dialog = node("dock/composer/dialog", "col", { role: "omp.dock.dialog" });
+    frame(doc, [
+      ["add", "dock/composer/dialog", "dock/composer", "dock/composer/0", dialog],
+      ["add", "dock/composer/dialog/0", "dock/composer/dialog", null, rows("dock/composer/dialog/0", "Pick one")],
+    ]);
+    expect(findMessageTarget(doc).kind).toBe("panel");
+    frame(doc, [["del", "dock/composer/dialog/0"]]);
+    expect(findMessageTarget(doc).kind).toBe("ready");
+  });
+
   it("非 modal 弹窗里的 rows 不算", () => {
     const doc = session();
     frame(doc, [

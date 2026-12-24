@@ -24,6 +24,7 @@ import { quoteCodeIntoDraft } from "../composer/insert-into-draft.ts";
 import { openSnippetPreview } from "../file-preview/index.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { reportErrorNow } from "../../ui/errors.ts";
+import { sendOmpKeys } from "../../ui/esc-guard.ts";
 import { OverlayScrollbar } from "../../ui/OverlayScrollbar.tsx";
 import { usePresence } from "../../ui/presence.ts";
 import { useStickToBottom } from "../conversation/use-stick-to-bottom.ts";
@@ -188,7 +189,7 @@ function useSurfaceContext(taskId: TaskId, sf: string): TspContext {
         window.studio.sendTspEvent(taskId, event).catch((error: unknown) => reportErrorNow(error));
       },
       keys: (data) => {
-        window.studio.sendTspKeys(taskId, data).catch((error: unknown) => reportErrorNow(error));
+        sendOmpKeys(taskId, data).catch((error: unknown) => reportErrorNow(error));
       },
     }),
     [taskId, sf],

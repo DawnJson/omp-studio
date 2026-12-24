@@ -168,7 +168,11 @@ test("窄于 1000px 侧栏变抽屉：开关打开，Esc 收起", async () => {
     const composer = page.getByTestId("composer-input");
     await expect(composer).toBeVisible();
     // e2e 的类型检查没有 DOM 类型：下面只用到 document / 元素的这几个成员。
-    type PageAnimation = { finished: Promise<unknown>; effect: { getTiming(): { iterations?: number } } | null };
+    type PageAnimation = {
+      finished: Promise<unknown>;
+      playState: string;
+      effect: { getTiming(): { iterations?: number; duration?: unknown } } | null;
+    };
     type HitDocument = {
       getAnimations(): PageAnimation[];
       elementFromPoint(x: number, y: number): { closest(selector: string): unknown } | null;
@@ -176,10 +180,12 @@ test("窄于 1000px 侧栏变抽屉：开关打开，Esc 收起", async () => {
     type Rect = { x: number; y: number; width: number; height: number };
     await page.evaluate(() => {
       const doc: HitDocument = globalThis.document as unknown as HitDocument;
-      return Promise.all(
+      // 等的途中元素换掉了，它的动画会被取消（finished 以 AbortError 拒绝）；暂停的、跟着滚动走的（时长 auto）永远等不完。都不用等。
+      return Promise.allSettled(
         doc
           .getAnimations()
-          .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+          .filter((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity)
+          .filter((a) => typeof a.effect?.getTiming().duration === "number")
           .map((animation) => animation.finished),
       );
     });

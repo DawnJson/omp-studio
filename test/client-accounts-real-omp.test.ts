@@ -2,7 +2,7 @@
 // 能不能自己加载它、注册出全部能登录的 provider，并出现在 `get_login_providers` 里（登录流程和模型要走真实账号，这里不碰网络、不登录）。
 // 默认跳过：`STUDIO_REAL_OMP=1 npx vitest run test/client-accounts-real-omp.test.ts`，需要 PATH 上有 omp。
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
@@ -30,7 +30,7 @@ interface Frame {
 
 /** 起一个 rpc-ui 的 omp，发几帧就关：够验证扩展加载和 provider 注册，不碰模型。 */
 async function askOmp(omp: string, agentDir: string, frames: object[]): Promise<Frame[]> {
-  const child = spawn(omp, ["--mode", "rpc-ui", "--no-session"], {
+  const child = spawn(omp, ["--mode", "rpc-ui", "--no-session", "--model", "anthropic/claude-sonnet-4-5"], {
     cwd: scratch,
     env: { ...process.env, PI_CODING_AGENT_DIR: agentDir, NO_COLOR: "1", FORCE_COLOR: "0" },
     stdio: ["pipe", "pipe", "pipe"],
@@ -152,6 +152,12 @@ describe.skipIf(!enabled)("扩展 × 真实 omp", () => {
     }
     const agentDir = path.join(scratch, "agent-prompt");
     await deployAccountExtension(agentDir);
+    // .env 的 key 是中转站的：同 task-real-omp.test.ts，用 models.yml 覆盖 deepseek 的地址，不然 401。
+    if (dotenv["DEEPSEEK_URL"])
+      await writeFile(
+        path.join(agentDir, "models.yml"),
+        `providers:\n  deepseek:\n    baseUrl: ${dotenv["DEEPSEEK_URL"]}\n`,
+      );
 
     const result = await runCommand(omp, ["--no-session", "--model", model, "-p", "Reply with: OK"], {
       cwd: path.join(import.meta.dirname, ".."),

@@ -16,6 +16,7 @@ import {
   copyFilesToClipboard,
   expectNoOverflow,
   expectOnTop,
+  setLocale,
   launchApp,
   lockClipboard,
   openTaskMenu,
@@ -3018,6 +3019,134 @@ test("后台作业弹窗:卡片不超出 tsp-view、作业列表顶对齐;输入
     await page.keyboard.press("Enter");
     await expect.poll(selects).toBe(selectsBefore + 1);
     expect(await jobsSent()).toBe(sentBefore);
+  } finally {
+    await cleanup();
+  }
+});
+
+// omp 19.8 的作业弹窗没有标题栏也没有 Close 按钮，只能按 Esc 关；手一抖多按一下就把正在跑的任务停了（#46）。
+// jobs-19 是真实 omp 19.8.12 的录制（打开那一步换成 studio 点 hud 胶囊的事件）；任务"还在跑"由回放的 OSC 7501 造出来。
+async function startJobs19(): Promise<Started & { work: string; escCount: () => Promise<number> }> {
+  const work = await mkdtemp(path.join(os.tmpdir(), "omp-studio-e2e-jobs-"));
+  const lines = (await readFile(path.join(root, "fixtures", "tsp", "jobs-19.jsonl"), "utf8")).split("\n");
+  const open = lines.findIndex((line) => line.includes('"act":"jobs.open"'));
+  const t = (JSON.parse(lines[open]!) as { t: number }).t;
+  lines.splice(open + 1, 0, JSON.stringify({ t, dir: "out", verb: "osc", body: "7501;state=working:app=omp" }));
+  const fixture = path.join(work, "jobs-19-running.jsonl");
+  await writeFile(fixture, lines.join("\n"));
+  const started = await start(fixture);
+  const { page } = started.launched;
+  const prompt = recordedUserEvents(loadTspFixture("jobs-19"))[0]!.event["text"] as string;
+  await sendFirst(page, prompt);
+  return {
+    ...started,
+    work,
+    escCount: async () => (await started.receivedKeys()).join("").split("\x1b").length - 1,
+  };
+}
+
+test("后台作业(omp 19.8):药丸数得出作业,弹窗按页签切换、取消单个作业,中英俄窄窗口都不越界", async () => {
+  test.setTimeout(120_000);
+  const { launched, received, cleanup, work } = await startJobs19();
+  try {
+    const { page } = launched;
+    const pill = page.getByTestId("pill-jobs");
+    await expect(pill).toContainText("2", { timeout: 30_000 });
+    // 作业行的数据在药丸里，对话下面不再画一份。
+    await expect(role(page, "omp.hud.job")).toHaveCount(0);
+    await pill.click();
+    const overlay = role(page, "omp.overlay.jobs");
+    const card = overlay.getByRole("dialog");
+    await expect(card).toBeVisible();
+    const tabs = overlay.getByRole("tab");
+    await expect(tabs).toHaveCount(2);
+    const close = overlay.getByTestId("tsp-overlay-close");
+    await expectOnTop(close);
+    for (const locale of ["zh-CN", "en", "ru"] as const) {
+      await setLocale(page, locale);
+      await expectNoOverflow(card);
+    }
+    // × 和页签条不相交：页签再多也是在自己那一条里横着滚。
+    const strip = (await role(page, "omp.jobs.tabs").boundingBox())!;
+    const closeBox = (await close.boundingBox())!;
+    expect(strip.x + strip.width).toBeLessThanOrEqual(closeBox.x);
+
+    const other = overlay.locator('[role="tab"][aria-selected="false"]');
+    const id = await other.getAttribute("data-tab");
+    await other.click();
+    await expect(overlay.locator(`[data-tab="${id}"]`)).toHaveAttribute("aria-selected", "true");
+    await overlay.locator(".tspi-tab-close").first().click();
+    await expect(pill).toContainText("1");
+    expect((await received()).filter((body) => body["act"] === "close-tab")).toHaveLength(1);
+  } finally {
+    await cleanup();
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+for (const how of ["escape", "close", "outside"] as const)
+  test(`后台作业弹窗(${how})连着关两下:只写给 omp 一个 Esc,正在跑的任务不停;过一会儿再按 Esc 才停(#46)`, async () => {
+    test.setTimeout(120_000);
+    const { launched, received, escCount, cleanup, work } = await startJobs19();
+    try {
+      const { page } = launched;
+      await expect(page.getByTestId("pill-jobs")).toContainText("2", { timeout: 30_000 });
+      await page.getByTestId("pill-jobs").click();
+      const overlay = role(page, "omp.overlay.jobs");
+      await expect(overlay.getByRole("tab")).toHaveCount(2);
+      await expect(page.getByTestId("task-row").first()).toHaveAttribute("data-status", "running");
+      // 走完录制里关弹窗之前的两步，假 omp 收到 Esc 就撤弹窗。
+      await overlay.locator('[role="tab"][aria-selected="false"]').click();
+      await overlay.locator(".tspi-tab-close").first().click();
+      await expect(overlay.locator(".tspi-tab-close")).toHaveCount(1);
+      expect((await received()).some((body) => body["act"] === "close-tab")).toBe(true);
+      await page.getByTestId("composer-input").focus();
+      const before = await escCount();
+      if (how === "escape") {
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      } else if (how === "close") await overlay.getByTestId("tsp-overlay-close").dblclick();
+      else {
+        const view = (await page.getByTestId("tsp-view").boundingBox())!;
+        await page.mouse.dblclick(view.x + 6, view.y + view.height / 2);
+      }
+      await expect(overlay).toHaveCount(0);
+      expect(await escCount()).toBe(before + 1);
+      await expect(page.getByTestId("task-row").first()).toHaveAttribute("data-status", "running");
+      await expect(page.getByTestId("composer-input")).toBeFocused();
+      // 真要停：隔开手抖的时间再按，照常停。
+      // oxlint-disable-next-line eslint/no-restricted-properties -- 等过手抖保护的时间窗（ESC_ECHO_MS），没有界面状态可等
+      await page.waitForTimeout(700);
+      await page.keyboard.press("Escape");
+      await expect.poll(escCount).toBeGreaterThan(before + 1);
+    } finally {
+      await cleanup();
+      await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+
+// omp 19.8.12 起 `steeringTarget` 默认 aside：运行中发的话由旁路当场回答，对话里要看得见问题和回答。
+test("运行中插话的旁路回答(omp 19.8):问题和回答画在对话里,收起后一行放得下", async () => {
+  test.setTimeout(120_000);
+  const events = recordedUserEvents(loadTspFixture("aside-19")).map((entry) => entry.event["text"] as string);
+  const { launched, cleanup } = await start("aside-19", {}, 4);
+  try {
+    const { page } = launched;
+    await sendFirst(page, events[0]!);
+    const input = page.getByTestId("composer-input");
+    await expect(role(page, "omp.tool.bash").first()).toBeVisible({ timeout: 30_000 });
+    for (const text of events.slice(1)) {
+      await input.fill(text);
+      await page.keyboard.press("Enter");
+      await expect(role(page, "omp.btw.aside").filter({ hasText: text })).toBeVisible({ timeout: 20_000 });
+    }
+    const asides = role(page, "omp.btw.aside");
+    await expect(role(page, "omp.btw.aside.answer").first()).toContainText("sleep 14");
+    await expect(role(page, "omp.btw.aside.folded")).toHaveCount(2, { timeout: 30_000 });
+    for (const locale of ["zh-CN", "en"] as const) {
+      await setLocale(page, locale);
+      for (const aside of await asides.all()) await expectNoOverflow(aside);
+    }
   } finally {
     await cleanup();
   }

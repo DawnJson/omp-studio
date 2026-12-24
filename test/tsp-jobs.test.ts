@@ -301,3 +301,43 @@ describe("markJobsCancelled / sameJobs", () => {
     expect(sameJobs([running], [])).toBe(false);
   });
 });
+
+describe("jobs-19 录制（omp 19.8.12：hud 作业行 + 页签弹窗）", () => {
+  const { steps } = replayMerged("jobs-19");
+
+  it("弹窗没开过也数得出作业：hud 作业行给出 id、名字", () => {
+    const first = steps.find((jobs) => jobs.length === 2)!;
+    expect(first.map((job) => [job.type, job.status])).toEqual([
+      ["bash", "running"],
+      ["bash", "running"],
+    ]);
+    expect(first.every((job) => /^sh-\d+$/.test(job.id) && job.label !== job.id)).toBe(true);
+  });
+
+  it("页签弹窗开着时按作业 id 找得到 select 的目标：id 是页签条、item 是作业 id", () => {
+    const at = createDocument();
+    let target: ReturnType<typeof findJobsOverlayItem> = null;
+    const id = steps.find((jobs) => jobs.length === 2)![1]!.id;
+    for (const { message } of tspDocMessages(loadTspFixture("jobs-19"))) {
+      applyMessage(at, message);
+      target ??= findJobsOverlayItem(at, id);
+    }
+    expect(target).toMatchObject({ sf: "s:1", item: id });
+    expect(target!.list).toMatch(/\/tabs$/);
+  });
+
+  it("页签上的取消（close-tab）之后那个作业记成已取消，另一个还在跑", () => {
+    expect(
+      steps
+        .at(-1)!
+        .map((job) => job.status)
+        .sort(),
+    ).toEqual(["cancelled", "running"]);
+  });
+
+  it("只在 JOBS_NODES 变了时合并，和每条都合并结果一样", () => {
+    const watched = replayWatched(loadTspFixture("jobs-19"));
+    const shape = (all: Job[][]) => all.map((jobs) => jobs.map((job) => [job.id, job.status, job.label]));
+    expect(shape(watched.steps)).toEqual(shape(steps));
+  });
+});

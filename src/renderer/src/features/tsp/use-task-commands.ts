@@ -11,6 +11,7 @@ import { lastAnswerText } from "../../../../shared/tsp/last-answer.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { primaryMod } from "../../app/platform-keys.ts";
 import { reportError } from "../../ui/errors.ts";
+import { sendOmpKeys } from "../../ui/esc-guard.ts";
 import { pushToast } from "../dialogs/index.ts";
 import { onStudioCommand } from "../palette/studio-command.ts";
 import { peekTspDocument } from "./tsp-store.ts";
@@ -35,7 +36,7 @@ export function useTaskCommands(taskId: TaskId, parked: boolean): void {
       );
     };
     const toggleProcess = (): void => {
-      window.studio.sendTspKeys(taskId, CTRL_O).catch((cause: unknown) => reportError(t, cause));
+      sendOmpKeys(taskId, CTRL_O).catch((cause: unknown) => reportError(t, cause));
     };
     const stop = onStudioCommand((command) => {
       if (command === "copyLast") copyLast();

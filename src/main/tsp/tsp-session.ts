@@ -66,12 +66,14 @@ const MAX_BLOB_BYTES = 16 * 1024 * 1024;
  * - `reduce-motion`：hello 的 `reduceMotion` 和 `motion` 事件（`setAppearance`；`theme` 事件不需要特性）。
  * - `scroll`：omp 的面板（报告弹窗正文、审批详情）收到翻页键后发 `scroll` 操作，由终端滚节点所在的容器
  *   （document.ts 记下、TspView 的 useScrollOps 执行；不声明时 omp 什么都不发，键按了没反应）。
+ * - `jobs`（omp 19.8）：omp 在 dock 里给每个后台作业发一行 `omp.hud.job`（`ref` 是作业 id）。19.8 的作业胶囊标题只剩数量，
+ *   不声明时药丸和 `/jobs` 都不知道有哪些作业（shared/tsp/jobs.ts）；行本身 studio 不画（node-blank.ts）。
  * 不声明：`aside`（prefs 贴在面板旁边）、`styles`（`s` 消息：程序自带 CSS 不支持）、`flow`（flow surface）、
  * `program-palette`（`t` 调色板消息，omp 18.14 已从协议删掉；更早的 omp 不看这个特性照发，按未知动词忽略）、
  * `tray`（omp 19.4 的 Agents 托盘：声明后 `/hub` 改开 Tape，子代理面板靠 `/hub` 驱动的 Agent Hub 打不开，
  *   托盘卡片也和子代理面板重复；实测 docs/architecture/tsp-real-omp-probes.md §21）。
  */
-const TSP_TERMINAL_FEATURES = ["blobs", "settle", "adopt", "dock", "reduce-motion", "scroll"] as const;
+const TSP_TERMINAL_FEATURES = ["blobs", "settle", "adopt", "dock", "reduce-motion", "scroll", "jobs"] as const;
 /**
  * hello 回复的 `kinds`：TSP_KINDS 里我们有组件的那些。omp 只给声明过的种类发新节点，没声明就退回旧的画法：
  * - `json`（omp 18.14，可折叠的 JSON 树）：不声明时 omp 把工具参数、结果里的 JSON 画成普通的 tree / 文字行（`cx.supports("json")`）。
@@ -83,9 +85,10 @@ const TSP_TERMINAL_FEATURES = ["blobs", "settle", "adopt", "dock", "reduce-motio
  * - `web`（omp 19）：回复里单独一行的 `<iframe src>` 发成 `web` 节点（omp 看 `supports("web")`，否则只是一行说明文字），nodes/web.tsx 画
  *   （沙箱 iframe，安全规则见 docs/architecture/security.md「回答里的内嵌网页」）。
  * 拷新版 tsp.generated.ts 时新种类默认会被声明：先排除，写了组件再放开；出问题时把种类加回这里，omp 就退回旧形状。
+ * - `el`（omp 19.8，任意 HTML 标签 + 程序自带样式表）：样式表特性 `styles` 不支持，没有样式的裸标签不如 omp 退回的旧画法。
  * - `attachment`（omp 19.4.1，文件名 + 类型图标 + 动作按钮的附件卡）：还没有组件；omp 看 `supports("attachment")`，不声明时照旧发图片卡片和文件链接。
  */
-const UNSUPPORTED_KINDS: ReadonlySet<string> = new Set(["json", "attachment"]);
+const UNSUPPORTED_KINDS: ReadonlySet<string> = new Set(["json", "attachment", "el"]);
 const TSP_DECLARED_KINDS = TSP_KINDS.filter((kind) => !UNSUPPORTED_KINDS.has(kind));
 
 /** 一个伪终端。和 node-pty 的 IPty 结构兼容（onData 在 `encoding: null` 时给 Buffer）。 */

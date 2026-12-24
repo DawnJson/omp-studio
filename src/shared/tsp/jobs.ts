@@ -9,11 +9,25 @@
 //   `<状态> · <类型> · <id>`（`Running|Done|Failed|Cancelled · bash · bg_1`），倒数第二行是命令（18.15 起前面可能多 intent、caption 两行，
 //   见 overlayItem），`value` 是时长（`43.9s`、`305ms`）。
 //   弹窗里有全部状态，但只有它开着的时候在文档里。
+// omp 19.8（实测 19.8.12，fixtures/tsp/jobs-19.jsonl）换了形状，两种都认：
+// - 胶囊的 `title` 只有数量（`2 jobs running  /jobs`）；声明了 `jobs` 特性时 dock 里另有 `omp.hud.jobs`，每个运行中的作业一行
+//   `omp.hud.job`（`ref` = 作业 id，`actions.click` = `jobs.open=<id>`；`console.show=` 开头的是最小化的终端，不是作业）。
+// - 弹窗没有左边的列表，换成一排页签 `omp.jobs.tabs`：`items[].id` 就是作业 id，`title` 最后一行同上，`badge` 是时长。
+// - bash 作业的 id 是 `sh-N`。
 // 终端里弹窗关了作业就只剩 hud；所以渲染进程在相关节点（JOBS_NODES）变了的批次后把快照并进已知作业（mergeTspJobs）：运行中消失的作业记为结束。
 // 纯函数，不碰 DOM；解析不了的行跳过，界面只是少一行，不会报错。
 import type { Job } from "../ui/jobs.ts";
 import { isRecord } from "../type-guards.ts";
-import { findNode, liveSurfaces, nodeRole, spansText, treeNodes, type DocNode, type TspDocument } from "./document.ts";
+import {
+  findNode,
+  liveSurfaces,
+  nodeRole,
+  spansText,
+  treeNodes,
+  type DocNode,
+  type DocSurface,
+  type TspDocument,
+} from "./document.ts";
 import type { NodeDeps } from "./node-watch.ts";
 
 type JobStatus = Job["status"];
@@ -23,12 +37,28 @@ type JobAgents = ReadonlyMap<string, JobStatus | null>;
 const HUD_JOBS_ROLE = "omp.hud.seg";
 const HUD_JOBS_ACTION = "jobs.open";
 const OVERLAY_MASTER_ROLE = "omp.jobs.master";
-const BASH_ID = /^bg_\d+$/;
+const OVERLAY_TABS_ROLE = "omp.jobs.tabs";
+const JOB_LINE_ROLE = "omp.hud.job";
+const JOB_LINE_NAME_ROLE = "omp.hud.job.name";
+/** hud 作业行的点击动作：`jobs.open=<作业 id>`。 */
+const JOB_LINE_ACTION = `${HUD_JOBS_ACTION}=`;
+const BASH_ID = /^(?:bg_|sh-)\d+$/;
 
 /** hud 作业胶囊：点它 = omp 打开 `/jobs` 弹窗（动作 `jobs.open`）。 */
 function isJobsClick(node: DocNode): boolean {
   const actions = node.p["actions"];
   return isRecord(actions) && actions["click"] === HUD_JOBS_ACTION;
+}
+
+/** hud 里一个后台作业的行（omp 19.8）；最小化的终端那种行不算。 */
+export function isJobLine(node: { readonly p: Readonly<Record<string, unknown>> }): boolean {
+  const actions = node.p["actions"];
+  return (
+    node.p["role"] === JOB_LINE_ROLE &&
+    isRecord(actions) &&
+    typeof actions["click"] === "string" &&
+    actions["click"].startsWith(JOB_LINE_ACTION)
+  );
 }
 
 /** `43.9s` / `305ms` / `1m 12s` / `2h 3m` → 毫秒；认不出为 null。 */
@@ -89,10 +119,21 @@ export function agentStatuses(doc: TspDocument): Map<string, JobStatus | null> {
   return out;
 }
 
-/** `/jobs` 弹窗列表里的作业（全部状态）。 */
+/** omp 19.8 的作业弹窗：页签条和它的各项。 */
+function jobTabs(surface: DocSurface): { id: string; items: Record<string, unknown>[] } | null {
+  const tabs = findNode(surface, (node) => nodeRole(node) === OVERLAY_TABS_ROLE);
+  const items = tabs?.p["items"];
+  return tabs && Array.isArray(items) ? { id: tabs.id, items: items.filter(isRecord) } : null;
+}
+
+/** `/jobs` 弹窗里的作业（全部状态）。 */
 function overlayJobs(doc: TspDocument, now: number, agents: JobAgents): Job[] {
   const jobs: Job[] = [];
   for (const surface of liveSurfaces(doc)) {
+    for (const tab of jobTabs(surface)?.items ?? []) {
+      const job = jobFrom(tab["title"], tab["label"], tab["badge"], tab["tone"], now, agents);
+      if (job) jobs.push(job);
+    }
     const master = findNode(surface, (node) => nodeRole(node) === OVERLAY_MASTER_ROLE);
     if (!master) continue;
     for (const listId of master.c) {
@@ -128,18 +169,29 @@ function jobType(kind: string, id: string, agents: JobAgents): Job["type"] {
  * intent / caption 各一行但可有可无，标题里分不出命令从哪行开始。
  */
 function overlayItem(item: DocNode, now: number, agents: JobAgents): Job | null {
-  const title = typeof item.p["title"] === "string" ? item.p["title"] : "";
+  return jobFrom(item.p["title"], item.p["label"], item.p["value"], item.p["tone"], now, agents);
+}
+
+function jobFrom(
+  titleProp: unknown,
+  labelProp: unknown,
+  age: unknown,
+  tone: unknown,
+  now: number,
+  agents: JobAgents,
+): Job | null {
+  const title = typeof titleProp === "string" ? titleProp : "";
   const lines = title.split("\n");
   const meta = lines.length >= 2 ? /^(\S+) · (\S+) · (.+)$/.exec(lines.at(-1) ?? "") : null;
   if (!meta) return null;
   const word = meta[1] ?? "";
   const kind = meta[2] ?? "";
   const id = meta[3] ?? "";
-  const status = statusFromWord(word, item.p["tone"]);
+  const status = statusFromWord(word, tone);
   // label 仍取命令（和 hud 胶囊、bash 卡片一致），不取 intent：18.15 起 `label` 的 span 有 intent 时显示 intent，
   // 所以只在标题拿不到命令时退回 span；子代理自己起的作业 span 前面带树形前缀（`└─ sleep 75`，hub-steer 录制）。
-  const label = (lines.at(-2) ?? "") || spansText(item.p["label"]).replace(/^[│├└─ ]+/, "") || id;
-  const durationMs = parseJobDuration(spansText(item.p["value"]));
+  const label = (lines.at(-2) ?? "") || spansText(labelProp).replace(/^[│├└─ ]+/, "") || id;
+  const durationMs = parseJobDuration(spansText(age));
   return {
     id,
     type: jobType(kind, id, agents),
@@ -151,11 +203,27 @@ function overlayItem(item: DocNode, now: number, agents: JobAgents): Job | null 
   };
 }
 
-/** hud 作业胶囊里的运行中作业。 */
+function nodeText(node: DocNode): string {
+  return typeof node.p["text"] === "string" ? node.p["text"] : spansText(node.p["spans"]);
+}
+
+function runningJob(id: string, label: string, now: number, agents: JobAgents): Job {
+  const type: Job["type"] = agents.has(id) ? "agent" : BASH_ID.test(id) ? "bash" : "task";
+  return { id, type, label, status: "running", startedAt: now, durationMs: null, output: null };
+}
+
+/** hud 里的运行中作业：19.8 的作业行，和更早的胶囊标题。 */
 function hudJobs(doc: TspDocument, now: number, agents: JobAgents): Job[] {
   const jobs: Job[] = [];
   for (const surface of liveSurfaces(doc)) {
     for (const node of treeNodes(surface)) {
+      if (isJobLine(node)) {
+        const id = node.p["ref"];
+        if (typeof id !== "string" || id === "") continue;
+        const name = findNode(surface, (child) => nodeRole(child) === JOB_LINE_NAME_ROLE, node.id);
+        jobs.push(runningJob(id, (name && nodeText(name)) || id, now, agents));
+        continue;
+      }
       if (nodeRole(node) !== HUD_JOBS_ROLE) continue;
       if (!isJobsClick(node)) continue;
       if (typeof node.p["title"] !== "string") continue;
@@ -163,9 +231,7 @@ function hudJobs(doc: TspDocument, now: number, agents: JobAgents): Job[] {
         const parsed = /^(\S+) {2}(.*)$/.exec(row);
         if (!parsed) continue;
         const id = parsed[1] as string;
-        const label = parsed[2] || id;
-        const type: Job["type"] = agents.has(id) ? "agent" : BASH_ID.test(id) ? "bash" : "task";
-        jobs.push({ id, type, label, status: "running", startedAt: now, durationMs: null, output: null });
+        jobs.push(runningJob(id, parsed[2] || id, now, agents));
       }
     }
   }
@@ -260,6 +326,8 @@ export function findJobsOverlayItem(
   jobId: string,
 ): { sf: string; list: string; item: string } | null {
   for (const surface of liveSurfaces(doc)) {
+    const tabs = jobTabs(surface);
+    if (tabs?.items.some((tab) => tab["id"] === jobId)) return { sf: surface.id, list: tabs.id, item: jobId };
     const master = findNode(surface, (node) => nodeRole(node) === OVERLAY_MASTER_ROLE);
     if (!master) continue;
     for (const listId of master.c) {
@@ -268,7 +336,7 @@ export function findJobsOverlayItem(
       for (const itemId of list.c) {
         const item = surface.nodes.get(itemId);
         const title = typeof item?.p["title"] === "string" ? item.p["title"] : "";
-        if (item && (title.split("\n")[1] ?? "").endsWith(` · ${jobId}`))
+        if (item && (title.split("\n").at(-1) ?? "").endsWith(` · ${jobId}`))
           return { sf: surface.id, list: list.id, item: item.id };
       }
     }
@@ -280,7 +348,10 @@ export function findJobsOverlayItem(
  * deriveTspJobs / agentStatuses 读的节点（NodeWatch）：`agent`、hud 胶囊、弹窗的 master（它的子节点 = 列表，增删会换 master 的记录）
  * 和列表项 `item`（master → list → item 是孙子，`children` 够不着；`item` 没有 role，按 kind 记，别处的列表项变了只是多算一次）。
  */
-export const JOBS_NODES: NodeDeps = { kinds: ["agent", "item"], roles: [HUD_JOBS_ROLE, OVERLAY_MASTER_ROLE] };
+export const JOBS_NODES: NodeDeps = {
+  kinds: ["agent", "item"],
+  roles: [HUD_JOBS_ROLE, JOB_LINE_ROLE, OVERLAY_MASTER_ROLE, OVERLAY_TABS_ROLE],
+};
 
 /** findJobsHudSeg / deriveJobTiles 读的节点（NodeWatch）：hud 胶囊（悬停卡片是它的属性）。 */
 export const JOB_HUD_NODES: NodeDeps = { roles: [HUD_JOBS_ROLE] };

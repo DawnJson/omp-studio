@@ -18,6 +18,10 @@
 //   的 md，答案 md 或 `omp.btw.pending`，失败时 `omp.btw.error`），最后 `omp.btw.note.status` 是**最新一问**的状态词（完成时没有这一行）。
 //   便签里没有话题 id；点击和右键菜单发 `action`，`act` 是 `btw-stop` / `btw-focus` / `btw-fold` 等（omp 的 btw-note.ts）。
 //   裸 `/btw` 仍开上面那个历史弹窗，追问照旧走弹窗。
+// - omp 19.8.10 起（实测 19.8.12，录制 fixtures/tsp/btw-19.8.jsonl）便签和"运行中插话的旁路回答"（`steeringTarget: aside`）共用一套 role：
+//   根都是 `omp.btw.aside`，头 `omp.btw.aside.head`、收起的一行 `omp.btw.aside.folded`。只有动作能分清：便签是 `btw-*`
+//   （`btw-focus` / `btw-expand`），插话的回答是 `aside-toggle`、发给主会话的那张没有动作。插话的回答照常画在对话里，便签照旧藏掉。
+//   头里的 `omp.btw.aside.question` 是 `[图标, "btw", "  ", 问题…]`，行内代码是 `mono` 的 span；第一个字到之前没有 turn，只有头里的 spinner。
 // role、动作名、状态词都是 omp 自己的、不在 TSP 规范里：omp 改名这里就失效，所以判断全部集中在这个文件（gate.ts 同理）。
 import type { BtwHistoryRecord, BtwHistoryTurn, BtwStatus } from "../omp-wire/rpc-wire.generated.ts";
 import { isRecord } from "../type-guards.ts";
@@ -34,12 +38,25 @@ import {
 
 const BTW_OVERLAY_ROLE = "omp.overlay.btwHistory";
 /** 展开的便签根节点的 role（被点成输入框目标时是 `.active`）。 */
-export const BTW_NOTE_ROLES = ["omp.btw.note", "omp.btw.note.active"] as const;
+const BTW_NOTE_ROLES = ["omp.btw.note", "omp.btw.note.active"] as const;
 const NOTE_ROLES: ReadonlySet<string> = new Set(BTW_NOTE_ROLES);
 const FOLDED_NOTE_ROLE = "omp.btw.note.folded";
 const NOTE_QUESTION_ROLE = "omp.btw.note.question";
 const NOTE_TURN_ROLE = "omp.btw.note.turn";
 const NOTE_STATUS_ROLE = "omp.btw.note.status";
+const ASIDE_ROLE = "omp.btw.aside";
+const ASIDE_HEAD_ROLES: ReadonlySet<string> = new Set(["omp.btw.aside.head", "omp.btw.aside.folded"]);
+const ASIDE_HEAD_ROLE = "omp.btw.aside.head";
+const ASIDE_QUESTION_ROLE = "omp.btw.aside.question";
+const ASIDE_TURN_ROLE = "omp.btw.aside.turn";
+const ASIDE_STATUS_ROLE = "omp.btw.aside.note";
+const ASIDE_ERROR_ROLE = "omp.btw.aside.error";
+const INJECT_ROLE = "omp.btw.inject";
+/** 头里问题前面的标签（omp 的 SideAnswerLineProps.name）。 */
+const NOTE_LABEL = "btw";
+const NOTE_ACT_PREFIX = "btw-";
+/** TspDocScans 按这些 role 记便签的根。 */
+export const BTW_NOTE_ROOT_ROLES: readonly string[] = [...BTW_NOTE_ROLES, ASIDE_ROLE];
 /** 便签上"停止回答"的动作（右键菜单项的 id，发成 `action` 事件的 `act`）。 */
 const NOTE_STOP_ACT = "btw-stop";
 const THREAD_ROLE = "omp.btw.thread";
@@ -68,9 +85,28 @@ export function isProvisionalBtwId(id: string): boolean {
 }
 
 /** 渲染进程：这个节点是 omp 的旁路提问弹窗或便签（含收起的一行），studio 的面板已经显示了它，不画。 */
-export function isBtwHiddenNode(node: { readonly p: Readonly<Record<string, unknown>> }): boolean {
+export function isBtwHiddenNode(
+  node: { readonly p: Readonly<Record<string, unknown>>; readonly c?: readonly string[] },
+  peek: (id: string) => DocNode | null | undefined,
+): boolean {
   const role = node.p["role"];
+  if (role === ASIDE_ROLE) return isAsideNote(node.c ?? [], peek);
   return role === BTW_OVERLAY_ROLE || role === FOLDED_NOTE_ROLE || (typeof role === "string" && NOTE_ROLES.has(role));
+}
+
+/** `omp.btw.aside` 是 `/btw` 的便签（头的点击动作是 `btw-*`），不是运行中插话的回答。 */
+function isAsideNote(children: readonly string[], peek: (id: string) => DocNode | null | undefined): boolean {
+  return children.some((id) => {
+    const head = peek(id);
+    const actions = head?.p["actions"];
+    return (
+      head != null &&
+      ASIDE_HEAD_ROLES.has(nodeRole(head) ?? "") &&
+      isRecord(actions) &&
+      typeof actions["click"] === "string" &&
+      actions["click"].startsWith(NOTE_ACT_PREFIX)
+    );
+  });
 }
 
 // ───────── 读弹窗 ─────────
@@ -259,6 +295,85 @@ function readNoteTurn(surface: DocSurface, turn: DocNode, question: string, stat
   return { kind, question, status, answer: answers.join("\n\n"), error };
 }
 
+/** 问题的 span 拼回原文：omp 把行内代码拆成 `mono` 的 span、去掉了反引号，补回来才能和我们发出的问题对上。 */
+function questionText(node: DocNode, labelled: boolean): string {
+  const spans = Array.isArray(node.p["spans"]) ? node.p["spans"].filter(isRecord) : [];
+  const label = labelled ? spans.findIndex((span) => span["t"] === NOTE_LABEL) : -1;
+  return spans
+    .slice(label + 1)
+    .map((span) => {
+      const text = typeof span["t"] === "string" ? span["t"] : "";
+      return String(span["s"] ?? "")
+        .split(" ")
+        .includes("mono")
+        ? `\`${text}\``
+        : text;
+    })
+    .join("")
+    .trim();
+}
+
+/** 回答里要转给主会话的那一段（omp 的 `<inject>` 块）：显示成引用。 */
+function quoteInject(text: string): string {
+  return text
+    .trim()
+    .split("\n")
+    .map((line) => `> ${line}`.trimEnd())
+    .join("\n");
+}
+
+function readAsideTurn(surface: DocSurface, turn: DocNode, first: string, status: BtwStatus): BtwViewTurn {
+  let question: string | null = null;
+  let error: string | undefined;
+  const answers: string[] = [];
+  const visit = (node: DocNode): void => {
+    const role = nodeRole(node);
+    if (role === ASIDE_QUESTION_ROLE) question = questionText(node, false);
+    else if (role === ASIDE_ERROR_ROLE) error = nodeText(node);
+    else if (role === INJECT_ROLE) {
+      // 块里每行一个 text，最后一个是"发给主会话"的状态 / 按钮。
+      const lines = node.c.slice(0, -1).map((id) => surface.nodes.get(id));
+      answers.push(quoteInject(lines.map((line) => (line ? nodeText(line) : "")).join("\n")));
+    } else if (node.k === "md") answers.push(nodeText(node));
+    else if (node.k === "col")
+      for (const id of node.c) {
+        const child = surface.nodes.get(id);
+        if (child) visit(child);
+      }
+  };
+  visit(turn);
+  return {
+    kind: question === null ? "question" : "followUp",
+    question: question ?? first,
+    status: error === undefined ? status : "error",
+    answer: answers.filter((text) => text !== "").join("\n\n"),
+    error,
+  };
+}
+
+/** 19.8.10 起的便签；不是便签（插话的回答）或收起了（没有问答）为 null。 */
+function readAsideNote(surface: DocSurface, note: DocNode): BtwViewTurn[] | null {
+  const peek = (id: string) => surface.nodes.get(id);
+  if (!isAsideNote(note.c, peek)) return null;
+  const children = note.c.map(peek).filter((node) => node !== undefined);
+  const head = children.find((node) => nodeRole(node) === ASIDE_HEAD_ROLE);
+  if (!head) return null;
+  const headParts = head.c.map(peek).filter((node) => node !== undefined);
+  const label = headParts.find((node) => nodeRole(node) === ASIDE_QUESTION_ROLE);
+  if (!label) return null;
+  const topic = questionText(label, true);
+  // 状态行只在没正常答完时有；被点成输入框目标时的那句提示也是这个 role，不含状态词 = complete。
+  const statusLines = children.filter((node) => nodeRole(node) === ASIDE_STATUS_ROLE).map(nodeText);
+  const latest: BtwStatus = headParts.some((node) => node.k === "spinner")
+    ? "running"
+    : (statusLines.map(btwStatusFromMeta).find((status) => status !== "complete") ?? "complete");
+  const turns = children.filter((node) => nodeRole(node) === ASIDE_TURN_ROLE);
+  if (turns.length === 0) return [{ kind: "question", question: topic, status: latest, answer: "", error: undefined }];
+  return turns.map((turn, index) =>
+    readAsideTurn(surface, turn, topic, index === turns.length - 1 ? latest : "complete"),
+  );
+}
+
 /**
  * main 里展开的旁路提问便签，按文档顺序。状态词只有最新一问的；更早的一问失败的有 `omp.btw.error`，其余按 complete 算
  * （镜像里已有的状态由 viewToRecord 保留）。
@@ -268,6 +383,11 @@ export function findBtwNotes(doc: TspDocument): BtwNote[] {
   for (const surface of liveSurfaces(doc)) {
     for (const note of treeNodes(surface)) {
       const role = nodeRole(note);
+      if (role === ASIDE_ROLE) {
+        const turns = readAsideNote(surface, note);
+        if (turns !== null) notes.push({ sf: surface.id, id: note.id, turns });
+        continue;
+      }
       if (role === null || !NOTE_ROLES.has(role)) continue;
       let topic = "";
       let status = "";
@@ -429,7 +549,9 @@ function parseTurn(value: unknown): BtwHistoryTurn | null {
   if (!STATUSES.has(status) || createdAt === null || updatedAt === null) return null;
   return {
     question,
-    answer,
+    answer: answer
+      .replace(/<inject>([\s\S]*?)(?:<\/inject>|$)/g, (_, body: string) => `\n${quoteInject(body)}\n`)
+      .trim(),
     status: status as BtwStatus,
     createdAt,
     updatedAt,

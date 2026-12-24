@@ -205,6 +205,7 @@ test("目录外文件链接直接预览，不弹选择框，工作区读取边�
   }
 });
 
+const READ_CARD_LINES = 70;
 test("工具卡片上的文件链接在右侧打开预览，Esc 关闭、焦点回到链接", async () => {
   // 录制 task.jsonl（omp 18.12.5）里 read 卡片的两个文件链接是 file:///E:/tern-probe/demo/…；
   // 换成任务目录，让 tests/test_all.py 指向真文件。录制在等第一条用户消息（第一个 send 事件），发出同样的文字才继续回放。
@@ -218,7 +219,11 @@ test("工具卡片上的文件链接在右侧打开预览，Esc 关闭、焦点�
     await mkdir(path.join(project, "tests"));
     await writeFile(path.join(project, "tests", "test_all.py"), "def test_links():\n    assert 链接内容\n");
     const fixture = path.join(work, "task-links.jsonl");
-    const links = recordedLines.join("\n").replaceAll("file:///E:/tern-probe/demo/", `${pathToFileURL(project).href}/`);
+    // 只放到 read 卡片画好为止：再往下回放会把这些链接换掉，断言"焦点回到链接"就看机器快慢了。
+    const links = recordedLines
+      .slice(0, READ_CARD_LINES)
+      .join("\n")
+      .replaceAll("file:///E:/tern-probe/demo/", `${pathToFileURL(project).href}/`);
     await writeFile(fixture, `${links}\n`);
     return testOmp(fixture);
   });
@@ -235,7 +240,7 @@ test("工具卡片上的文件链接在右侧打开预览，Esc 关闭、焦点�
     await expect(page.getByTestId("file-preview-body")).toContainText("链接内容");
     await page.keyboard.press("Escape");
     // 关闭也有动画：原路滑回（motion.css 的 panel-out）放完再卸载，不是一下消失（2026-11-11 仓库所有者）。
-    // 焦点在关上的那一刻就回到链接，不等动画放完：回放里按 Esc 后约 0.7s 这些链接会被换掉（和动画时长无关，实测）。
+    // 焦点在关上的那一刻就回到链接，不等动画放完。
     await expect(preview).toHaveAttribute("data-closing", "panel");
     await expect(link).toBeFocused();
     await expect(preview).toHaveCount(0);

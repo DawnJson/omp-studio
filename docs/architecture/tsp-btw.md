@@ -58,6 +58,16 @@ layer.ov-<x>  overlay  role=omp.overlay.btwHistory  modal  head="BTW history"
 - 裸 `/btw` 仍开 `omp.overlay.btwHistory` 历史弹窗，结构和动作名和 18.12.5 相同，追问（select → follow-up → edit → send → close）照旧；追问期间对应的便签也跟着多一问。
 - 便签不是 modal，不占 Esc：没有被点成输入框目标（studio 从不点它）时，主轮的 Esc 照常停主轮。
 
+### 1.2 omp 19.8.12 实测：便签和插话的旁路回答共用一套 role
+
+录制 `fixtures/tsp/btw-19.8.jsonl`（问 pong → 问长回答后取消）、`aside-19.jsonl`（运行中插话两次），真机测试 `test/omp-panels-real-omp.test.ts`。
+
+- 19.8.10 起便签的根是 `omp.btw.aside`，头 `omp.btw.aside.head`、收起的一行 `omp.btw.aside.folded`、每一问 `omp.btw.aside.turn`、状态 `omp.btw.aside.note`、错误 `omp.btw.aside.error`。
+- `steeringTarget: aside`（19.8.12 起默认）时，运行中发的普通消息由旁路当场回答，也是 `omp.btw.aside`，只能靠动作分清：便签头是 `btw-focus` / `btw-expand`，插话的回答是 `aside-toggle`。前者藏掉、归 BtwPanel，后者照常画在对话里（`isBtwHiddenNode`）。
+- 第一个字到之前没有 turn，在回答中看头里的 `spinner`。
+- 问题是 span：`[图标, "btw", "  ", 问题…]`，行内代码是 `mono` 的 span、没有反引号，`questionText` 补回来才能和发出的原文对上。
+- 回答里的 `<inject>` 块（建议转给主会话的话）显示成引用，磁盘记录里的标签同样换掉。
+
 ## 2. 设计
 
 **数据**

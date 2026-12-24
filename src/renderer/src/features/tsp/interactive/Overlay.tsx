@@ -9,8 +9,14 @@ import type { NodeProps } from "../node-props.ts";
 import { TspSpans } from "../spans.tsx";
 import { TspChildren } from "../TspChildren.tsx";
 import { caretRect, registerCaretOverlay, useCaretVersion } from "./caret-registry.ts";
+import { useT } from "../../../i18n/use-t.ts";
+import { Close } from "../../../icons.tsx";
+import { IconButton } from "../../../ui/controls.tsx";
+import { ESC } from "../../../ui/esc-guard.ts";
 import { useTspParked } from "../tsp-context.ts";
 import {
+  closesOnOutsideClick,
+  hasCloseButton,
   shouldSendOverlayEsc,
   shouldSendOverlayPageKey,
   type EscTarget,
@@ -19,7 +25,6 @@ import { encodeKey } from "../keys.ts";
 import { likeOf } from "./key-event.ts";
 import { plainText } from "./text-model.ts";
 
-const ESC = "\x1b";
 const EDGE = 8;
 const GAP = 4;
 /** 卡片左边比光标靠左这么多，行里的字和输入框里打的字对齐。 */
@@ -43,7 +48,7 @@ function defaultSize(anchor: Anchor | undefined): "sm" | "md" {
 
 export function Overlay(props: NodeProps) {
   const { node, ctx } = props;
-  const p = node.p as unknown as TspOverlayProps & { role?: string };
+  const p = node.p as unknown as TspOverlayProps & { role?: string; aria?: string };
   const anchor = p.anchor;
   const at = anchorClass(anchor);
   const size =
@@ -56,6 +61,7 @@ export function Overlay(props: NodeProps) {
   const side = typeof anchor === "object" && anchor !== null && "node" in anchor ? anchor.side : "below";
   const caretVersion = useCaretVersion();
   const parked = useTspParked();
+  const t = useT();
 
   useEffect(() => (caretId === null ? undefined : registerCaretOverlay(ctx.sf, caretId)), [ctx.sf, caretId]);
 
@@ -147,6 +153,10 @@ export function Overlay(props: NodeProps) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [ctx, dismissable, parked]);
 
+  // × 和点空白处与 Esc 是同一件事；连点两下由 sendOmpKeys 挡掉，不会把第二下当成中断。
+  const closable = dismissable && p.modal === true && hasCloseButton(p.role);
+  const close = (): void => ctx.keys(ESC);
+
   const roleName =
     typeof p.role === "string" && p.role.startsWith("omp.overlay.") ? p.role.slice("omp.overlay.".length) : null;
 
@@ -158,14 +168,34 @@ export function Overlay(props: NodeProps) {
         noTitle: true,
       })}
     >
-      {p.modal ? <div className="tspi-ov-dim" aria-hidden="true" /> : null}
+      {p.modal ? (
+        <div
+          className="tspi-ov-dim"
+          aria-hidden="true"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={closable && closesOnOutsideClick(p.role) ? close : undefined}
+        />
+      ) : null}
       <div
         ref={card}
         className={head === undefined ? "tspi-ov-card nohead" : "tspi-ov-card"}
         role="dialog"
         aria-modal={p.modal ? true : undefined}
-        aria-label={head === undefined ? undefined : plainText(head)}
+        aria-label={head === undefined ? p.aria : plainText(head)}
+        data-closable={closable || undefined}
       >
+        {closable ? (
+          <IconButton
+            className="tspi-ov-close"
+            label={t("common.close")}
+            testId="tsp-overlay-close"
+            // 键盘焦点留在输入框（点空白处同理）。
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={close}
+          >
+            <Close size={16} />
+          </IconButton>
+        ) : null}
         {head !== undefined ? (
           <div className="tspi-ov-head">
             {roleName !== null ? (

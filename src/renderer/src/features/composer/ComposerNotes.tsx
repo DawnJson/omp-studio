@@ -17,6 +17,7 @@ import type { FocusView } from "../../../../shared/tsp/agent-hub.ts";
 import { useT } from "../../i18n/use-t.ts";
 import { Button } from "../../ui/controls.tsx";
 import { reportError } from "../../ui/errors.ts";
+import { ESC, sendOmpKeys } from "../../ui/esc-guard.ts";
 import { retryTask } from "../session-info/session-info-actions.ts";
 import "./composer-notes.css";
 
@@ -41,8 +42,7 @@ export function CancelButton({ taskId, target }: { taskId: TaskId; target: Actio
       className="run-cancel"
       testId="run-cancel"
       onClick={() => {
-        if (target === "escape")
-          window.studio.sendTspKeys(taskId, "\x1b").catch((error: unknown) => reportError(t, error));
+        if (target === "escape") sendOmpKeys(taskId, ESC).catch((error: unknown) => reportError(t, error));
         else click(target);
       }}
     >
@@ -156,7 +156,7 @@ export function FocusBanner({ taskId, focus }: { taskId: TaskId; focus: FocusVie
         testId="run-focus-back"
         onClick={() => {
           if (focus.exit !== null) click({ sf: focus.sf, id: focus.exit.id, act: focus.exit.act });
-          else window.studio.sendTspKeys(taskId, "\x1b").catch((error: unknown) => reportError(t, error));
+          else sendOmpKeys(taskId, ESC).catch((error: unknown) => reportError(t, error));
         }}
       >
         {t("modes.focus.back")}

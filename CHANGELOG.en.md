@@ -10,6 +10,21 @@ How to write it:
 
 ## [Unreleased]
 
+### Added
+
+- omp's dialogs (background jobs, reports, session info, confirmations, sign-in and more) now have a close button in the top-right corner; read-only ones such as background jobs and reports also close when you click the empty space around them (#46).
+- The background jobs dialog is laid out again for omp 19.8: one tab per job with its status icon and running time, and each job can be stopped on its own.
+- Messages you send while a task is running are, by default since omp 19.8.12, answered on the side without interrupting the work, and only passed on when something has to be done; these exchanges are now clearly shown in the conversation. To go back to steering directly, search for "Steering Target" in Settings and choose steer.
+- Descriptions in English, Chinese and Russian for the 25 settings added in omp 19.8.
+
+### Fixed
+
+- Pressing Esc once too often after closing a dialog, menu or preview, or holding it down, no longer stops the running task (#46).
+- With omp 19.8, the background job count above the input box is no longer always empty, /jobs no longer claims there are no background jobs, and it opens on the job you clicked.
+- With omp 19.8, /btw side questions show their answers and accept follow-ups again, including questions with backticks.
+- With omp 19.8, interfaces that extensions draw in place of the input box can be used with the keyboard again.
+- In Russian, the Loop condition options no longer stick out of the session toggles menu.
+
 ## [0.15.7] - 2026-12-18
 
 ### Added

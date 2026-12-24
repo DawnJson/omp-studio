@@ -3479,6 +3479,96 @@ button.tsp-sh-fold:focus-visible {
   font-size: var(--fs-xs);
 }
 
+/* omp 19.8 的作业弹窗：没有标题和底栏，顶上一排页签（每个作业一个，多了横着滚），下面是选中作业的详情，自己滚动。
+   ×（.tspi-ov-close）和页签在同一行，页签条给它让出位置。 */
+.tspi-overlay[data-role="omp.overlay.jobs"] .tspi-ov-card.nohead[data-closable] .tspi-ov-body {
+  padding: 0;
+}
+.tsp-row[data-role="omp.jobs.bar"] {
+  flex: none;
+  gap: var(--space-3);
+  padding: var(--space-2) calc(var(--space-6) + var(--control-h-md)) 0 var(--space-6);
+  box-shadow: inset 0 -1px 0 var(--border-subtle);
+}
+.tsp-row[data-role="omp.jobs.bar"] > .ui-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  border-bottom: 0;
+}
+.tsp-row[data-role="omp.jobs.bar"] .ui-tab {
+  flex: none;
+  max-width: 260px;
+}
+.tsp-row[data-role="omp.jobs.bar"] .ui-tab[aria-selected="true"]::after {
+  bottom: 0;
+}
+.tsp-col[data-role="omp.jobs.run"] {
+  gap: var(--space-4);
+}
+.tsp-row[data-role="omp.jobs.source"] {
+  min-height: var(--control-h-sm);
+}
+.tsp-text[data-role="omp.jobs.follow"],
+.tsp-text[data-role="omp.jobs.stream"] {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.tsp-text[data-role="omp.jobs.follow"][data-tone="pending"] {
+  color: var(--text-2);
+}
+.tsp-col[data-role="omp.jobs.empty"] {
+  flex: 1;
+  gap: var(--space-2);
+  justify-content: center;
+  padding: var(--space-10) var(--space-6);
+  color: var(--text-3);
+}
+
+/* 运行中插话的旁路回答（omp 19.8.12 起 `steeringTarget` 默认 aside：omp 当场回答，要动手的才转给主代理）：
+   左边一道细线和主回答分开；头上是你发的那句话。`/btw` 的便签同一个 role，不画（node-blank.ts）。 */
+.tsp-col[data-role="omp.btw.aside"] {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+}
+.tsp-col[data-role="omp.btw.aside"][data-tone="success"] {
+  border-left-color: var(--st-done);
+}
+.tsp-row[data-role="omp.btw.aside.head"],
+.tsp-row[data-role="omp.btw.aside.folded"] {
+  align-self: stretch;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.tsp-row[data-role="omp.btw.aside.head"] > .tsp-text[data-role="omp.btw.aside.question"] {
+  color: var(--text);
+}
+.tsp-row[data-role="omp.btw.aside.folded"] {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.tsp-row[data-role="omp.btw.aside.folded"]:hover {
+  color: var(--text);
+}
+.tsp-row[data-role="omp.btw.aside.folded"] > .tsp-text[data-role="omp.btw.aside.question"] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tsp-row[data-role="omp.btw.aside.tools"] {
+  flex: none;
+  margin-left: auto;
+  opacity: 0;
+}
+.tsp-col[data-role="omp.btw.aside"]:hover .tsp-row[data-role="omp.btw.aside.tools"],
+.tsp-row[data-role="omp.btw.aside.tools"]:focus-within {
+  opacity: 1;
+}
+.tsp-text[data-role="omp.btw.aside.note"] {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
 /* 子代理 / 后台作业的磁贴（Task、wait 的 body） */
 .tsp-row[data-role="omp.job.tiles"] {
   gap: 0;

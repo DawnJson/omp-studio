@@ -47,3 +47,30 @@ export function shouldSendOverlayPageKey(input: OverlayEscInput): boolean {
   if (input.key !== "PageUp" && input.key !== "PageDown") return false;
   return shouldSendOverlayEsc({ ...input, key: "Escape" });
 }
+
+/** Esc 会原样交给里面的程序、不是关弹窗的（`pty` 命令的终端，omp 自己画了最小化按钮）：不画 ×。 */
+const CONSOLE_ROLE = "omp.overlay.console";
+
+/** omp 19 的弹窗大多没有自己的 Close 按钮（作业、报告、会话信息…），只能按 Esc：模态的一律由 studio 在右上角画 ×（#46）。 */
+export function hasCloseButton(role: string | undefined): boolean {
+  return role !== CONSOLE_ROLE;
+}
+
+/**
+ * 点弹窗外的空白处就关的：只看不填的那些。要回答、要填写的（计划评审、登录、确认、输入、扩展自己的界面）点到外面不关，
+ * 关掉 = 取消，写了一半的内容会丢。
+ */
+const READ_ONLY_ROLES: ReadonlySet<string> = new Set([
+  "omp.overlay.jobs",
+  "omp.overlay.report",
+  "omp.overlay.usage",
+  "omp.overlay.sessionInfo",
+  "omp.overlay.hotkeys",
+  "omp.overlay.spotlight",
+  "omp.overlay.autoresearch",
+  "omp.overlay.tape",
+]);
+
+export function closesOnOutsideClick(role: string | undefined): boolean {
+  return role !== undefined && READ_ONLY_ROLES.has(role);
+}
