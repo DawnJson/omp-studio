@@ -19,31 +19,31 @@ vi.mock("../src/main/ipc/events.ts", () => ({ emitEvent: () => {} }));
 vi.mock("../src/main/omp-manager/index.ts", () => ({ readyOmpVersion: async () => hoisted.ompVersion }));
 vi.mock("../src/main/service/startup-cache-instance.ts", () => ({ startupCache: () => hoisted.cache }));
 vi.mock("../src/main/service/service-omp.ts", () => ({
-  serviceHasNoModel: () => false,
+  serviceState: async () => {
+    hoisted.uses++;
+    return {
+      model: { provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+      thinkingLevel: "high",
+    };
+  },
   serviceOmp: {
     use: async (job: (connection: unknown) => Promise<unknown>) => {
       hoisted.uses++;
       return job({
-        request: async (method: string) =>
-          method === "get_state"
-            ? {
-                model: { provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5" },
-                thinkingLevel: "high",
-              }
-            : {
-                models: [
-                  {
-                    provider: "anthropic",
-                    id: "claude-opus-5-5",
-                    name: "Claude Opus 5.5",
-                    contextWindow: 1_000_000,
-                    reasoning: true,
-                    input: ["text"],
-                    maxTokens: 64_000,
-                    cost: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
-                  },
-                ],
-              },
+        request: async () => ({
+          models: [
+            {
+              provider: "anthropic",
+              id: "claude-opus-5-5",
+              name: "Claude Opus 5.5",
+              contextWindow: 1_000_000,
+              reasoning: true,
+              input: ["text"],
+              maxTokens: 64_000,
+              cost: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+            },
+          ],
+        }),
       });
     },
     close: async () => {},

@@ -32,6 +32,9 @@ export class IdleOmp {
   /** 空闲计时到点、进程真的被关掉时回调（池据此丢掉这个条目）。 */
   onIdleClosed: (() => void) | null = null;
 
+  /** retire() 等着：手上的操作做完就关。 */
+  #retiring: PromiseWithResolvers<void> | null = null;
+
   constructor(options: IdleOmpOptions) {
     this.#options = options;
   }
@@ -109,13 +112,20 @@ export class IdleOmp {
       return await job(connection);
     } finally {
       this.#busy--;
-      if (this.#busy === 0) {
+      if (this.#busy === 0 && this.#retiring !== null) await this.close();
+      else if (this.#busy === 0) {
         this.#idleTimer = setTimeout(() => {
           void this.close().then(() => this.onIdleClosed?.());
         }, this.#options.idleCloseMs);
         this.#idleTimer.unref();
       }
     }
+  }
+
+  /** 手上的操作都做完后关掉进程，下次用时重新起；期间来的新操作照常在旧进程上做。 */
+  async retire(): Promise<void> {
+    if (this.#busy === 0) return this.close();
+    await (this.#retiring ??= Promise.withResolvers<void>()).promise;
   }
 
   /** 关掉进程（应用退出、空闲回收）。 */
@@ -125,6 +135,9 @@ export class IdleOmp {
     const live = this.#live;
     this.#live = null;
     this.#pending = null;
+    const retiring = this.#retiring;
+    this.#retiring = null;
     await live?.close(3_000);
+    retiring?.resolve();
   }
 }

@@ -14,17 +14,11 @@ vi.mock("../src/main/ipc/events.ts", () => ({ emitEvent: () => {} }));
 vi.mock("../src/main/omp-manager/index.ts", () => ({ readyOmpVersion: async () => "19.2.1" }));
 vi.mock("../src/main/service/startup-cache-instance.ts", () => ({ startupCache: () => hoisted.cache }));
 vi.mock("../src/main/service/service-omp.ts", () => ({
-  serviceHasNoModel: () => false,
-  serviceOmp: {
-    use: async (job: (connection: unknown) => Promise<unknown>) =>
-      job({
-        request: async () => ({
-          model: { provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5" },
-          ...hoisted.state,
-        }),
-      }),
-    close: async () => {},
-  },
+  serviceState: async () => ({
+    model: { provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5" },
+    ...hoisted.state,
+  }),
+  serviceOmp: { close: async () => {} },
 }));
 
 let scratch: string;

@@ -17,6 +17,10 @@ How to write it:
 - Messages you send while a task is running are, by default since omp 19.8.12, answered on the side without interrupting the work, and only passed on when something has to be done; these exchanges are now clearly shown in the conversation. To go back to steering directly, search for "Steering Target" in Settings and choose steer.
 - Descriptions in English, Chinese and Russian for the 25 settings added in omp 19.8.
 
+### Changed
+
+- When you are not signed in to any account yet, Settings and the sign-in list open faster instead of waiting several seconds each time while omp looks for models online.
+
 ### Fixed
 
 - Pressing Esc once too often after closing a dialog, menu or preview, or holding it down, no longer stops the running task (#46).

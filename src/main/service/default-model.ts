@@ -17,7 +17,7 @@ import { log } from "../log/log.ts";
 import { readyOmpVersion } from "../omp-manager/index.ts";
 import { toModelOption } from "../tasks/convert.ts";
 import { inputStamp } from "./input-stamp.ts";
-import { serviceHasNoModel, serviceOmp } from "./service-omp.ts";
+import { serviceOmp, serviceState } from "./service-omp.ts";
 import { startupCache } from "./startup-cache-instance.ts";
 
 /** 这些设置变了，默认模型/思考强度/可用模型可能跟着变。 */
@@ -60,17 +60,16 @@ export async function readDefaultModel(refresh: boolean): Promise<DefaultModelIn
     const stamp = await catalogStamp();
     const cached = refresh ? undefined : startupCache().freshDefaultModel(stamp);
     if (cached !== undefined) return cached;
-    const state = await serviceOmp.use((connection) => connection.request("get_state"));
-    // 占位模型起的服务进程（没有任何可用模型，service-omp.ts）：get_state 的模型不是默认模型。
-    const model: DefaultModelInfo | null =
-      state.model && !serviceHasNoModel()
-        ? {
-            key: { provider: state.model.provider, modelId: state.model.id },
-            name: state.model.name,
-            // 自动模式下 thinkingLevel 是 omp 这轮挑的档位，configuredThinkingLevel 才是用户的选择（`auto`）；旧 omp 没有这个字段。
-            thinkingLevel: state.configuredThinkingLevel ?? state.thinkingLevel ?? null,
-          }
-        : null;
+    // null = 没有任何可用模型（service-process.ts）。
+    const state = await serviceState();
+    const model: DefaultModelInfo | null = state?.model
+      ? {
+          key: { provider: state.model.provider, modelId: state.model.id },
+          name: state.model.name,
+          // 自动模式下 thinkingLevel 是 omp 这轮挑的档位，configuredThinkingLevel 才是用户的选择（`auto`）；旧 omp 没有这个字段。
+          thinkingLevel: state.configuredThinkingLevel ?? state.thinkingLevel ?? null,
+        }
+      : null;
     startupCache().setDefaultModel(model, stamp, generation);
     return model;
   } catch (error) {
