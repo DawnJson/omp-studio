@@ -10,6 +10,12 @@ How to write it:
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed web search source cards where excerpts overlapped the title or domain; clicking a card now opens its source (#50).
+- Fixed the pet showing up as its own icon on the Windows taskbar (#49).
+- Fixed custom provider models where clearing the context window and reopening would refill it automatically (#48).
+
 ## [0.15.8] - 2026-12-23
 
 ### Added
