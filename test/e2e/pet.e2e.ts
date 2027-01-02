@@ -1,6 +1,7 @@
 // 桌面宠物（docs/architecture/pet.md）：第二个窗口（透明、置顶、不抢焦点、只有 PetApi）、孵化起名、摸一下记经验和说话、
 // 表情跟着任务状态走、设置开关窗口、位置夹回屏幕。起名和说话的 `omp -p` 是假 omp（fake-omp-print.ts 的 pet 模式）。
 // 拖动靠真实光标（主进程按 screen.getCursorScreenPoint 挪窗口），Playwright 的鼠标事件挪不动系统光标，这里不测，见 pet.md「验证」。
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -41,6 +42,19 @@ const petWindowInfo = (launched: LaunchedApp) =>
       area: screen.getDisplayMatching(bounds).workArea,
     };
   });
+
+/** 宠物窗口的 Win32 扩展样式（GWL_EXSTYLE）。 */
+async function petExStyle(launched: LaunchedApp): Promise<number> {
+  const handle = await launched.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().endsWith("/pet.html"))!
+      .getNativeWindowHandle()
+      .readBigUInt64LE()
+      .toString(),
+  );
+  const script = `(Add-Type -Name Win -PassThru -MemberDefinition '[DllImport("user32.dll")] public static extern int GetWindowLong(System.IntPtr window, int index);')::GetWindowLong([System.IntPtr]${handle}, -20)`;
+  return Number(execFileSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }));
+}
 
 const readPet = async (userDataDir: string) =>
   JSON.parse(await readFile(path.join(userDataDir, "pet.json"), "utf8")) as {
@@ -102,6 +116,15 @@ test("宠物窗口：置顶不抢焦点、拿不到主窗口的接口；孵化�
     // 主窗口的 /pet 同一个入口：打开属性卡。
     await launched.page.evaluate(() => globalThis.studio.petAction("card"));
     await expect(pet.getByTestId("pet-name")).toHaveText("Pixel");
+    // 不进任务栏（#49）：WS_EX_TOOLWINDOW（0x80）在、WS_EX_APPWINDOW（0x40000）不在，改名时临时可聚焦也一样。
+    if (process.platform === "win32") {
+      expect((await petExStyle(launched)) & 0x40080).toBe(0x80);
+      await pet.getByTestId("pet-name").click();
+      await expect.poll(async () => (await petWindowInfo(launched)).focusable).toBe(true);
+      expect((await petExStyle(launched)) & 0x40080).toBe(0x80);
+      await pet.getByTestId("pet-rename-input").press("Escape");
+      await expect.poll(async () => (await petWindowInfo(launched)).focusable).toBe(false);
+    }
     await pet.getByTestId("pet-card-close").click();
     await expect(pet.getByTestId("pet-card")).toHaveCount(0);
 

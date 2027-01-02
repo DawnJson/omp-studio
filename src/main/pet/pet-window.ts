@@ -207,6 +207,8 @@ function installIpc(): void {
   on("setEditing", (target, editing) => {
     // 平时不可聚焦（点宠物不抢走用户正在打字的窗口）；改名、确认框打开时临时可聚焦并拿到焦点，结束还回去。
     target.setFocusable(editing === true);
+    // Electron 在 Windows 上让 setFocusable(true) 顺带 setSkipTaskbar(false)：任务栏冒出宠物图标（#49）。
+    target.setSkipTaskbar(true);
     if (editing === true) target.focus();
   });
 }
@@ -242,6 +244,9 @@ export function openPetWindow(position: PetPosition | null, next: PetWindowHandl
     alwaysOnTop: true,
     // mac：NSPanel 才能浮在别的应用的全屏 Space 上，又不用把整个应用变成没有 Dock 图标、菜单栏的后台应用（#16，下面 skipTransformProcessType）。
     ...(process.platform === "darwin" ? { type: "panel" } : {}),
+    // Windows：toolbar = WS_EX_TOOLWINDOW，系统任何时候都不给它任务栏按钮。skipTaskbar 只是删一次按钮，
+    // 之后的 AddTab、任务栏重建不受它约束（#49）。
+    ...(process.platform === "win32" ? { type: "toolbar" } : {}),
     webPreferences: {
       preload: path.join(import.meta.dirname, "..", "preload", "pet.cjs"),
       contextIsolation: true,
