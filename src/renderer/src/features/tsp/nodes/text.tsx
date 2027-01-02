@@ -34,8 +34,8 @@ import { useFoldState } from "../fold-context.ts";
 import { TspIcon } from "../icons.tsx";
 import { nodeDomProps } from "../node-dom.ts";
 import type { NodeProps } from "../node-props.ts";
-import { plainText, cleanGlyphs, spansHaveLink, TspSpans } from "../spans.tsx";
-import { fleetActionEvent, fleetStatusIcon, mdMarks } from "../span-tokens.ts";
+import { plainText, cleanGlyphs, TspSpans } from "../spans.tsx";
+import { fleetActionEvent, fleetStatusIcon, mdMarks, spanTokens } from "../span-tokens.ts";
 import { asArray, previewToLines } from "../props-util.ts";
 import { codeLineNumbers, codeRows } from "../../../../../shared/tsp/code-rows.ts";
 import { isRecord } from "../../../../../shared/type-guards.ts";
@@ -74,8 +74,14 @@ export function Text(props: NodeProps) {
       : undefined,
   });
   if ((truncate !== null || lines !== null) && dom.title === undefined) dom.title = plainText(content);
-  // 来源卡里含链接的文字是标题格，不含的是域名格（tsp.css 靠 data-linked 区分）。
-  if (inSourceRow(props) && spansHaveLink(content)) dom["data-linked"] = "";
+  if (inSourceRow(props)) {
+    // 摘录是网页原文，里面常有 markdown 链接和网址：画成纯文字。来源卡整张是标题链接的点击区，
+    // 摘录里再有链接会同样铺满整张卡，点哪儿打开的都是它。
+    if (p.role === "omp.tool.excerpt") return <div {...dom}>{plainText(content)}</div>;
+    // 标题带 link 样式（没有网址时也带），域名和日期那段不带；tsp.css 靠 data-title 分格。
+    if (typeof content !== "string" && content.some((span) => spanTokens(span.s).includes("link")))
+      dom["data-title"] = "";
+  }
   if (oneLine && truncate === "middle") {
     const parts: TspSpan[] = typeof content === "string" ? [{ t: content }] : [...content];
     let head: readonly TspSpan[];

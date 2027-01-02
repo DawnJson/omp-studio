@@ -17,8 +17,8 @@ export interface NodeDomProps extends HTMLAttributes<HTMLElement> {
   "data-grow"?: "";
   /** col / row 没有可显示的子节点（node-blank.ts）：CSS 里收起。 */
   "data-blank"?: "";
-  /** text 在来源卡（omp.tool.source）里且含链接：tsp.css 把它排到标题格（Text 节点设置）。 */
-  "data-linked"?: "";
+  /** text 是来源卡（omp.tool.source）的标题：tsp.css 把它排到标题格（Text 节点设置）。 */
+  "data-title"?: "";
   "data-anchor"?: "";
   /** 规范的布局过渡（layout-transition.ts）：容器、它的时长、后代的身份。 */
   "data-transition"?: string;

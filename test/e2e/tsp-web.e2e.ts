@@ -8,7 +8,7 @@ import os from "node:os";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { expect, test, type Frame, type Page } from "@playwright/test";
-import { launchApp, testOmp } from "./launch.ts";
+import { launchApp, openTaskRow, testOmp } from "./launch.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const PLACEHOLDER = "http://127.0.0.1:1/";
@@ -129,6 +129,94 @@ test("回答里内嵌的网页：不点不交互，点了拿焦点、Esc 离开�
   } finally {
     await launched.close();
     server.close();
+    await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+// omp 19.9.2：搜索没有合成回答时（如 Parallel），每个来源行自带 omp.tool.excerpt 网页摘录（issue #50）。
+// 录制里没有这种帧：给 resume 里 web_search 的前两个来源各补一段，一段带 markdown 链接，一段没有网址。
+test("带摘录的搜索来源卡片：摘录排在标题下面不重叠、不画链接；点摘录打开的是来源", async () => {
+  const work = await mkdtemp(path.join(os.tmpdir(), "omp tsp web-"));
+  const project = path.join(work, "项目");
+  await mkdir(project);
+  const excerpts = [
+    "[OVERVIEW](https://example.com/overview) [SPECIFICATIONS](https://example.com/spec)\n* [GALLERY](https://example.com/gallery)\n> [SUPPORT](https://example.com/support)",
+    "|Chipset |INTEL B760 |\n|CPU |Support Intel Core 14th / 13th / 12th Gen Processors |\n|Memory |2x DDR5 |",
+  ];
+  interface Node {
+    id: string;
+    k: string;
+    p: Record<string, unknown>;
+    c?: Node[];
+  }
+  let added = 0;
+  const addExcerpts = (node: Node) => {
+    if (node.p["role"] === "omp.tool.source" && added < excerpts.length)
+      node.c!.push({
+        id: `${node.id}/excerpt`,
+        k: "text",
+        p: { role: "omp.tool.excerpt", spans: [{ s: "muted", t: excerpts[added++] }], wrap: "word", lines: 3 },
+      });
+    node.c?.forEach(addExcerpts);
+  };
+  const recorded = await readFile(path.join(root, "fixtures", "tsp", "resume.jsonl"), "utf8");
+  const lines = recorded.split("\n").map((line) => {
+    if (!line.includes('"omp.tool.source"')) return line;
+    const entry = JSON.parse(line) as { body: { ops: unknown[][] } };
+    for (const op of entry.body.ops) if (op[0] === "add") addExcerpts(op[4] as Node);
+    return JSON.stringify(entry);
+  });
+  expect(added).toBe(excerpts.length);
+  const fixture = path.join(work, "excerpt.jsonl");
+  await writeFile(fixture, lines.join("\n"), "utf8");
+  const launched = await launchApp({ STUDIO_TEST_OMP: testOmp(fixture) });
+  try {
+    const { page, app } = launched;
+    await app.evaluate(({ dialog, shell }, dir) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
+      const opened: string[] = [];
+      (globalThis as unknown as { opened: string[] }).opened = opened;
+      shell.openExternal = async (url: string) => {
+        opened.push(url);
+      };
+    }, project);
+    await page.getByTestId("sidebar-open-folder").click();
+    await expect(page.getByTestId("empty-state")).toHaveAttribute("data-kind", "project");
+    await page.evaluate(async () => {
+      // 逐张看工具卡：关掉"连续的工具调用合成一组"。
+      await globalThis.studio.setGroupToolCalls(false);
+      const [first] = await globalThis.studio.listProjects();
+      await globalThis.studio.createTask({ projectId: first!.id });
+    });
+    await openTaskRow(page);
+    const sources = page.locator('[data-testid="tsp-view"] [data-role="omp.tool.source"]');
+    await expect(sources).toHaveCount(5, { timeout: 30_000 });
+
+    for (const index of [0, 1]) {
+      const card = sources.nth(index);
+      await card.scrollIntoViewIfNeeded();
+      // 一帧里量四个子节点（徽章、标题、域名、摘录）：域名、标题、摘录依次往下。
+      const boxes = await card.evaluate((element) => {
+        type Child = { getBoundingClientRect(): { top: number; bottom: number } };
+        // e2e 的类型里没有 DOM lib：只声明用到的两样。
+        const { children } = element as unknown as { children: ArrayLike<Child> };
+        return Array.from(children, (child) => {
+          const { top, bottom } = child.getBoundingClientRect();
+          return { top, bottom };
+        });
+      });
+      const [, title, domain, excerpt] = boxes;
+      expect(domain!.bottom).toBeLessThanOrEqual(title!.top);
+      expect(title!.bottom).toBeLessThanOrEqual(excerpt!.top);
+      await expect(card.locator(".tsp-link")).toHaveCount(1);
+    }
+
+    await sources.nth(0).locator('[data-role="omp.tool.excerpt"]').click({ force: true });
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
+      .toEqual(["https://www.python.org/downloads/release/python-31117"]);
+  } finally {
+    await launched.close();
     await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

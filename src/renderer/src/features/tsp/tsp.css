@@ -2659,8 +2659,9 @@ button.tsp-sh-fold:focus-visible {
   box-shadow: none;
 }
 
-/* 搜索来源（web_search 的 omp.tool.source）：照 Tern 排成等宽卡片网格，每张卡第一行徽章 + 域名，第二行标题；
- * 标题链接的 ::after 铺满整张卡，点卡片任何地方都打开链接（链接还是那一个，键盘和读屏不变） */
+/* 搜索来源（web_search 的 omp.tool.source）：照 Tern 排成等宽卡片网格，每张卡第一行徽章 + 域名，第二行标题，
+ * 没有回答时第三行是网页摘录（omp.tool.excerpt，纯文字）；标题链接的 ::after 铺满整张卡，点卡片任何地方都打开链接
+ * （链接还是那一个，键盘和读屏不变） */
 .tsp-col[data-cards] {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -2674,6 +2675,8 @@ button.tsp-sh-fold:focus-visible {
   grid-template-areas:
     "badge domain"
     "title title";
+  /* 同一行的卡片等高：行高不跟着拉伸 */
+  align-content: start;
   align-items: center;
   gap: var(--space-1) var(--space-1-5);
   padding: var(--space-2) var(--space-3);
@@ -2695,10 +2698,15 @@ button.tsp-sh-fold:focus-visible {
   min-width: calc(var(--space-4) + var(--space-0-5));
   padding: 0;
 }
-.tsp-row[data-role="omp.tool.source"] > .tsp-text[data-linked] {
+.tsp-row[data-role="omp.tool.source"] > .tsp-text[data-title] {
   grid-area: title;
 }
-.tsp-row[data-role="omp.tool.source"] > .tsp-text:not([data-linked]) {
+.tsp-row[data-role="omp.tool.source"] > .tsp-text[data-role="omp.tool.excerpt"] {
+  grid-column: 1 / -1;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.tsp-row[data-role="omp.tool.source"] > .tsp-text:not([data-title], [data-role="omp.tool.excerpt"]) {
   grid-area: domain;
   font-family: var(--font-mono);
   font-size: var(--fs-code-sm);
