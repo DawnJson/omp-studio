@@ -237,15 +237,17 @@ const ompFallback = { images: false, contextWindow: 128_000 };
 
 /**
  * 用公开模型目录查到的能力填还是"自动"的格子。思考按目录填"支持"或"不支持"：omp 的兜底会变（18.22.2 把认不出的模型当思考模型），
- * 留自动不等于不支持。图片输入只填"支持"（兜底只收文字，目录说不支持的留自动）；上下文填目录的值。
+ * 留自动不等于不支持。图片输入只填"支持"（兜底只收文字，目录说不支持的留自动）；只有新模型的上下文填目录的值。
  */
-function prefillRow(row: ModelRow, caps: ModelCapabilities): ModelRow {
+function prefillRow(row: ModelRow, caps: ModelCapabilities, newModel: boolean): ModelRow {
   return {
     ...row,
     reasoning: row.reasoning === null ? caps.reasoning : row.reasoning,
     images: row.images === null && caps.images ? true : row.images,
     contextWindow:
-      row.contextWindow === "" && caps.contextWindow !== null ? String(caps.contextWindow) : row.contextWindow,
+      newModel && row.contextWindow === "" && caps.contextWindow !== null
+        ? String(caps.contextWindow)
+        : row.contextWindow,
   };
 }
 
@@ -322,7 +324,7 @@ export function CustomProviderForm({ mode, provider, onSaved, onClose }: CustomP
   };
   // 已保存的模型里，omp 给"自动"的项补出了不是兜底的值 = omp 认识它（内置表里有），不拿公开目录的值覆盖。
   // 不看最大输出：开了自动发现时 omp 会用中转站 /models 给的 max_completion_tokens，认不出的模型也可能不是 16384。
-  // 不看思考：见 ompFallback。只收文字、128K 的已知模型因此会被当成认不出、按公开目录预填，值和 omp 的同源，只是写进了文件。
+  // 不看思考：见 ompFallback。只收文字、128K 的已知模型因此会被当成认不出，按公开目录预填允许预填的项。
   const ompKnows = (modelId: string): boolean => {
     const live = loaded.get(modelId);
     if (live === undefined) return false;
@@ -337,8 +339,8 @@ export function CustomProviderForm({ mode, provider, onSaved, onClose }: CustomP
   const apiRef = useRef(api);
   apiRef.current = api;
 
-  // 每个模型 id 查一次公开模型目录（models.dev），omp 认不出的模型按查到的值预填还是"自动"的格子；新加的模型目录说是生图模型的，
-  // 类型填成生图。保存才写进文件。编辑时等 omp 的模型列表读完（判断 omp 认不认识要用它）再查。
+  // 每个模型 id 查一次公开模型目录（models.dev），omp 认不出的模型按查到的值预填；已保存模型的空上下文保留为"自动"。
+  // 新加的模型目录说是生图模型的，类型填成生图。保存才写进文件。编辑时等 omp 的模型列表读完（判断 omp 认不认识要用它）再查。
   const settled =
     provider === undefined || accounts.kind === "error" || (accounts.kind === "ready" && !accounts.refreshing);
   const looked = useRef(new Set<string>());
@@ -358,12 +360,16 @@ export function CustomProviderForm({ mode, provider, onSaved, onClose }: CustomP
             // 发现的模型写不了生图（那要写进 models[]），只预填能力参数。
             if (row.image === undefined && row.discovered !== true && catalogSaysImage(apiRef.current, caps))
               return { ...row, ...imageRowPatch };
-            return prefillRow(row, caps);
+            const saved =
+              provider?.models.some((model) => model.id === row.id) === true ||
+              (row.discovered === true &&
+                (provider?.discovery === true || provider?.overrides.some((model) => model.id === row.id) === true));
+            return prefillRow(row, caps, !saved);
           }),
         ),
       )
       .catch((error: unknown) => reportErrorNow(error));
-  }, [idsKey, settled]);
+  }, [idsKey, settled, provider]);
 
   const keyInput = (): CustomKeyInput => {
     if (keyMode === "literal") return { kind: "literal", value: keyText };

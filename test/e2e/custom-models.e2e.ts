@@ -716,7 +716,8 @@ test("自定义提供商：认得出的生图模型类型自动填成生图（�
 
     await page.getByTestId("custom-edit-auto-img").click();
     await expect(kind("relay-img")).toContainText("生图");
-    await expect(page.getByTestId("custom-model-contextWindow-dall-e-x")).toHaveValue("4096", { timeout: 30_000 });
+    await expect(page.getByTestId("custom-model-reasoning-dall-e-x")).not.toContainText("自动", { timeout: 30_000 });
+    await expect(page.getByTestId("custom-model-contextWindow-dall-e-x")).toHaveValue("");
     await expect(kind("dall-e-x")).toContainText("对话");
   } finally {
     await launched.close();
@@ -725,7 +726,7 @@ test("自定义提供商：认得出的生图模型类型自动填成生图（�
   }
 });
 
-test("自定义提供商：omp 认不出的模型按公开模型目录预填思考、图片输入、上下文（已保存留自动的和新拉取的）；omp 认识的不动", async () => {
+test("自定义提供商：已保存模型的自动上下文不预填，新模型按公开目录预填；omp 认识的不动", async () => {
   // kimi-k3 在 omp 的内置表里（能思考、1M 上下文），目录里故意写成别的值：不能拿来覆盖。
   // 认不出的那个用虚构 id：真实模型名迟早进 omp 的内置表（omp 18.20.2 已认识 kimi-k3.1-pro），前提就不成立了。
   const catalog = {
@@ -759,23 +760,31 @@ test("自定义提供商：omp 认不出的模型按公开模型目录预填思�
     const { page } = launched;
     await setLocaleTheme(page, "zh-CN", "light");
 
-    // 已保存、全是自动：omp 认不出的 kimi-e2e-unlisted 预填，omp 认识的 kimi-k3 还是自动（后面是 omp 的值）。
+    // 已保存、全是自动：等目录预填完思考和图片输入，上下文仍留自动；omp 认识的 kimi-k3 也不动。
     await page.getByTestId("custom-edit-saved-relay").click();
-    await expect(page.getByTestId("custom-model-contextWindow-kimi-e2e-unlisted")).toHaveValue("1048576", {
-      timeout: 30_000,
-    });
     for (const column of ["reasoning", "images"]) {
       const cell = page.getByTestId(`custom-model-${column}-kimi-e2e-unlisted`);
+      await expect(cell).not.toContainText("自动", { timeout: 30_000 });
       await expect(cell).toContainText("支持");
-      await expect(cell).not.toContainText("自动");
     }
+    await expect(page.getByTestId("custom-model-contextWindow-kimi-e2e-unlisted")).toHaveValue("");
+    await expect(page.getByTestId("custom-model-contextWindow-kimi-e2e-unlisted")).toHaveAttribute(
+      "placeholder",
+      /^自动/,
+    );
+    expect(await modelsOf("saved-relay")).toEqual([{ id: "kimi-e2e-unlisted" }, { id: "kimi-k3" }]);
     await expect(page.getByTestId("custom-model-reasoning-kimi-k3")).toContainText("自动 · 支持");
     await expect(page.getByTestId("custom-model-contextWindow-kimi-k3")).toHaveValue("");
+    // 在已有 provider 中手动新增的模型仍预填，不能简单地按 provider 是否已保存判断。
+    await page.getByTestId("custom-manual-model").fill("plain-e2e-unlisted");
+    await page.getByTestId("custom-manual-add").click();
+    await expect(page.getByTestId("custom-model-contextWindow-plain-e2e-unlisted")).toHaveValue("32000");
     await page.getByTestId("custom-save").click();
     await expect(page.getByTestId("custom-provider-form")).toHaveCount(0);
     expect(await modelsOf("saved-relay")).toEqual([
-      { id: "kimi-e2e-unlisted", reasoning: true, input: ["text", "image"], contextWindow: 1_048_576 },
+      { id: "kimi-e2e-unlisted", reasoning: true, input: ["text", "image"] },
       { id: "kimi-k3" },
+      { id: "plain-e2e-unlisted", reasoning: false, contextWindow: 32_000 },
     ]);
 
     // 新拉取的：目录里有的预填，没有的还是自动。
@@ -797,6 +806,88 @@ test("自定义提供商：omp 认不出的模型按公开模型目录预填思�
       { id: "plain-e2e-unlisted", reasoning: false, contextWindow: 32_000 },
       { id: "house-plain" },
     ]);
+
+    // 清空已保存的 1M 并重开；思考也暂设自动，用它确认重开后目录查询已经完成。
+    await page.getByTestId("custom-edit-new-relay").click();
+    await expect(page.getByTestId("custom-model-contextWindow-kimi-e2e-unlisted")).toHaveValue("1048576");
+    await page.getByTestId("custom-model-contextWindow-kimi-e2e-unlisted").fill("");
+    await page.getByTestId("custom-model-reasoning-kimi-e2e-unlisted").click();
+    await page
+      .getByTestId("custom-model-reasoning-kimi-e2e-unlisted-list")
+      .getByRole("option", { name: /^自动/ })
+      .click();
+    await page.getByTestId("custom-save").click();
+    await expect(page.getByTestId("custom-provider-form")).toHaveCount(0);
+    expect((await modelsOf("new-relay"))?.[0]).toEqual({ id: "kimi-e2e-unlisted", input: ["text", "image"] });
+
+    await page.getByTestId("custom-edit-new-relay").click();
+    await expect(page.getByTestId("custom-model-reasoning-kimi-e2e-unlisted")).not.toContainText("自动", {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("custom-model-contextWindow-kimi-e2e-unlisted")).toHaveValue("");
+    await page.getByTestId("custom-save").click();
+    await expect(page.getByTestId("custom-provider-form")).toHaveCount(0);
+    expect((await modelsOf("new-relay"))?.[0]).toEqual({
+      id: "kimi-e2e-unlisted",
+      reasoning: true,
+      input: ["text", "image"],
+    });
+
+    // 新 provider 的自动发现预览也是新模型，仍按目录预填。
+    await page.getByTestId("custom-add").click();
+    await page.getByTestId("custom-id").fill("new-discovery");
+    await page.getByTestId("custom-base-url").fill(fake.baseUrl);
+    await page.getByTestId("custom-key-mode-none").click();
+    await page.getByTestId("custom-discovery").click();
+    await expect(page.getByTestId("custom-model-contextWindow-kimi-e2e-unlisted")).toHaveValue("1048576", {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("custom-model-contextWindow-plain-e2e-unlisted")).toHaveValue("32000");
+    await page.getByTestId("custom-cancel").click();
+    await expect(page.getByTestId("custom-provider-form")).toHaveCount(0);
+  } finally {
+    await launched.close();
+    await fake.close();
+    await rm(agentDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+test("自定义提供商：已发现模型清空上下文并保存后，重新编辑仍为自动", async () => {
+  const modelId = "discovery-e2e-unlisted";
+  const catalog = {
+    vendor: { models: { [modelId]: { reasoning: true, limit: { context: 1_048_576 } } } },
+  };
+  const fake = await startFakeOpenAi({ models: [modelId], catalog });
+  const { launched, agentDir } = await launchSettings({
+    catalogUrl: fake.catalogUrl,
+    prepare: (dir) =>
+      writeFile(
+        path.join(dir, "models.yml"),
+        `providers:\n  saved-discovery:\n    baseUrl: ${fake.baseUrl}\n    auth: none\n    api: openai-completions\n    discovery: { type: openai-models-list }\n    modelOverrides:\n      ${modelId}:\n        contextWindow: 1048576\n`,
+      ),
+  });
+  const file = path.join(agentDir, "models.yml");
+  try {
+    const { page } = launched;
+    await setLocaleTheme(page, "zh-CN", "light");
+    await page.getByTestId("custom-edit-saved-discovery").click();
+    const context = page.getByTestId(`custom-model-contextWindow-${modelId}`);
+    const reasoning = page.getByTestId(`custom-model-reasoning-${modelId}`);
+    await expect(context).toHaveValue("1048576", { timeout: 30_000 });
+    await expect(reasoning).not.toContainText("自动", { timeout: 30_000 });
+    await context.fill("");
+    await reasoning.click();
+    await page.getByTestId(`custom-model-reasoning-${modelId}-list`).getByRole("option", { name: /^自动/ }).click();
+    await page.getByTestId("custom-save").click();
+    await expect(page.getByTestId("custom-provider-form")).toHaveCount(0);
+    expect(await readFile(file, "utf8")).not.toContain("contextWindow");
+
+    await page.getByTestId("custom-edit-saved-discovery").click();
+    await expect(reasoning).not.toContainText("自动", { timeout: 30_000 });
+    await expect(context).toHaveValue("");
+    await page.getByTestId("custom-save").click();
+    await expect(page.getByTestId("custom-provider-form")).toHaveCount(0);
+    expect(await readFile(file, "utf8")).not.toContain("contextWindow");
   } finally {
     await launched.close();
     await fake.close();
