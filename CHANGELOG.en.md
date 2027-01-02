@@ -10,6 +10,8 @@ How to write it:
 
 ## [Unreleased]
 
+## [0.15.9] - 2027-01-01
+
 ### Fixed
 
 - Fixed web search source cards where excerpts overlapped the title or domain; clicking a card now opens its source (#50).
